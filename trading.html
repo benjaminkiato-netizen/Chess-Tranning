@@ -1,0 +1,1412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Journal</title>
+<style>
+:root{
+  --bg:#0b0d10; --panel:#13171c; --panel2:#1a1f26; --line:#262d36; --text:#e6e9ee; --muted:#8b95a3;
+  --green:#22c55e; --green-bg:rgba(34,197,94,.14); --red:#ef4444; --red-bg:rgba(239,68,68,.14);
+  --gold:#f5b62b; --blue:#3b82f6; --accent:#3b82f6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:#0e1115;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px}
+header h1 span{color:var(--muted);font-weight:500}
+nav{display:flex;gap:4px;margin-left:8px}
+nav button{background:none;border:1px solid transparent;border-radius:8px;padding:6px 14px;cursor:pointer;color:var(--muted);font-weight:600}
+nav button.on{background:var(--panel2);border-color:var(--line);color:var(--text)}
+.hdr-right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+main{padding:20px;max-width:1400px;margin:0 auto}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:#3a4450}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{background:transparent;border-color:#5b2323;color:#ff8a8a}
+.btn.sm{padding:4px 10px;font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi .lab{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.kpi .val{font-size:24px;font-weight:700;margin-top:4px}
+.pos{color:var(--green)} .neg{color:var(--red)} .mut{color:var(--muted)}
+h2{font-size:15px;margin:0 0 12px;font-weight:700}
+h3{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px;position:sticky;top:0;background:var(--panel)}
+td.r,th.r{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel2)}
+.tablewrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.pill.win{background:var(--green-bg);color:var(--green);border-color:transparent}
+.pill.loss{background:var(--red-bg);color:var(--red);border-color:transparent}
+.pill.be{color:var(--muted)}
+.pill.warn{background:rgba(245,182,43,.14);color:var(--gold);border-color:transparent}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.toolbar select,.toolbar input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(59,130,246,.15);color:#9cc1ff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600}
+.chip button{background:none;border:0;color:inherit;cursor:pointer;font-size:15px;padding:0}
+.notes-cell{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+/* calendar */
+.cal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.cal-head .title{font-size:18px;font-weight:700;min-width:170px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr) 120px;gap:6px}
+.cal .dow{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;padding:0 6px}
+.day{min-height:92px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:2px;cursor:default}
+.day.other{opacity:.35}
+.day.has{cursor:pointer}
+.day.has:hover{border-color:#4a5563}
+.day.win{background:linear-gradient(0deg,var(--green-bg),var(--green-bg)),var(--panel);border-color:rgba(34,197,94,.35)}
+.day.loss{background:linear-gradient(0deg,var(--red-bg),var(--red-bg)),var(--panel);border-color:rgba(239,68,68,.35)}
+.day.today .dn{color:var(--accent);font-weight:700}
+.day .dn{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.ddot{width:9px;height:9px;border-radius:3px;display:inline-block}
+/* discipline heatmap */
+.hm-wrap{overflow-x:auto;padding-bottom:6px}
+.hm{display:grid;grid-auto-flow:column;grid-template-rows:16px repeat(7,15px);gap:3px;width:max-content}
+.hm .c{width:15px;height:15px;border-radius:3px;cursor:pointer;outline-offset:1px}
+.hm .c:hover{outline:1px solid #8b95a3}
+.hm .c.out{visibility:hidden}
+.hm .c.today{outline:1px solid var(--accent)}
+.hm .ml{font-size:11px;color:var(--muted);white-space:nowrap;height:16px;line-height:16px}
+.hm-dows{display:grid;grid-template-rows:16px repeat(7,15px);gap:3px;margin-right:6px;font-size:10px;color:var(--muted)}
+.hm-legend{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap;margin-top:10px}
+.hm-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.st-none,.hm .c.st-none{background:#1b2028}.st-auto,.hm .c.st-auto{background:#0e4429}.st-ok,.hm .c.st-ok{background:#26a641}.st-clean,.hm .c.st-clean{background:#39d353}.st-bad,.hm .c.st-bad{background:#da3633}
+.rule-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:var(--panel2);cursor:pointer}
+.rule-row input{width:18px;height:18px;margin-top:2px}
+.viol{color:#ff8a8a;font-size:13px}
+/* edge / behavior */
+.status-chip{border-radius:999px;font-weight:800;font-size:12px;padding:5px 12px;cursor:pointer;border:1px solid var(--line);background:var(--panel2)}
+.status-chip.keep{color:#3ddc84;border-color:rgba(34,197,94,.45)}
+.status-chip.caution{color:var(--gold);border-color:rgba(245,182,43,.5)}
+.status-chip.stop{color:#ff6b6b;border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.12)}
+.status-chip.na{color:var(--muted)}
+.banner{border-radius:12px;padding:16px 18px;border:1px solid var(--line);margin-bottom:14px}
+.banner.keep{background:rgba(34,197,94,.10);border-color:rgba(34,197,94,.4)}
+.banner.caution{background:rgba(245,182,43,.10);border-color:rgba(245,182,43,.45)}
+.banner.stop{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.55)}
+.banner .big{font-size:22px;font-weight:800}
+.matrix{display:grid;grid-template-columns:110px 1fr 1fr;gap:6px;font-size:13px}
+.matrix div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
+.matrix .hd{background:none;border:0;color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;padding:4px}
+.matrix .on{outline:2px solid var(--accent);background:rgba(59,130,246,.12)}
+.exseg{display:flex;gap:4px}
+.exseg button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:4px 10px;cursor:pointer;font-weight:700;font-size:13px;min-width:34px}
+.exseg button.on.y{background:#15803d;border-color:#15803d;color:#fff}
+.exseg button.on.n{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.exrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.exrow .cat{color:var(--muted);font-size:12px}
+.score{display:inline-block;min-width:38px;text-align:center;border-radius:6px;padding:1px 6px;font-weight:800;font-size:12px}
+.score.g{background:var(--green-bg);color:var(--green)}.score.m{background:rgba(245,182,43,.14);color:var(--gold)}.score.b{background:var(--red-bg);color:var(--red)}
+.day .pnl{font-size:16px;font-weight:700;margin-top:auto}
+.day .sub{font-size:12px;color:var(--muted)}
+.week{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;justify-content:center}
+.week .lab{font-size:11px;color:var(--muted);text-transform:uppercase}
+.week .pnl{font-size:15px;font-weight:700}
+.month-sum{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px}
+.month-sum div span{display:block;color:var(--muted);font-size:12px}
+.month-sum div b{font-size:17px}
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;overflow:auto;z-index:20}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(760px,100%);padding:20px}
+.modal .row{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin-bottom:12px}
+.modal .row label{color:var(--muted);font-weight:600;font-size:13px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:600;font-size:13px}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg button.on.g{background:#15803d;border-color:#15803d}
+.seg button.on.r{background:#b91c1c;border-color:#b91c1c}
+.modal input[type=text],.modal input[type=number],.modal input[type=date],.modal input[type=time],.modal textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+.modal textarea{min-height:80px;resize:vertical}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;background:var(--panel2);border-radius:10px;padding:12px;margin-bottom:16px}
+.facts div span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase}
+.facts div b{font-size:15px}
+.drop{border:1.5px dashed #3a4450;border-radius:10px;padding:14px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--accent);color:var(--text)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs .t{position:relative}
+.thumbs img{height:90px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;display:block}
+.thumbs .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.75);border:0;border-radius:6px;color:#fff;cursor:pointer;padding:0 6px}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
+.viewer img{max-width:96vw;max-height:94vh}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr))}
+.card{min-width:0;overflow-x:auto}
+.bar{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.bar i{display:block;height:100%}
+.verdict{font-size:18px;font-weight:700;margin:4px 0 6px}
+.hint{color:var(--muted);font-size:13px}
+.importbox{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+ol.steps{margin:6px 0 0 18px;padding:0;color:var(--muted)}
+ol.steps li{margin:3px 0}
+ol.steps b{color:var(--text)}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.settings-grid label{display:block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:4px}
+.settings-grid input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+svg text{fill:var(--muted);font-size:11px}
+.acct-sel{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:600;max-width:240px}
+.acct-tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.acct-tag.Prop{background:rgba(168,85,247,.18);color:#c9a2ff}.acct-tag.Practice{background:rgba(59,130,246,.15);color:#9cc1ff}.acct-tag.Live{background:var(--green-bg);color:var(--green)}
+.prop{margin-bottom:14px}
+.prop .rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:8px}
+.prop .bar{height:10px;margin:6px 0 4px}
+.prop .status{font-weight:800;font-size:15px}
+.acct-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px}
+.acct-card .settings-grid input,.acct-card .settings-grid select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+@media (max-width:760px){
+  main{padding:12px}
+  .cal{grid-template-columns:repeat(7,1fr)}
+  .cal .weekcol{display:none}
+  .day{min-height:64px;padding:5px}
+  .day .pnl{font-size:12px}
+  .day .sub{display:none}
+  .modal .row{grid-template-columns:1fr}
+  header{gap:8px;padding:10px 12px}
+  nav{order:3;width:100%;margin-left:0;overflow-x:auto}
+  nav button{padding:6px 10px}
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn sm" href="index.html" style="text-decoration:none">← Home</a>
+  <h1>Trade Journal <span id="hdrSub"></span></h1>
+  <nav id="nav">
+    <button data-v="calendar">Calendar</button>
+    <button data-v="log">Trades</button>
+    <button data-v="stats">Stats</button>
+    <button data-v="edge">Edge</button>
+    <button data-v="discipline">Discipline</button>
+    <button data-v="import">Import</button>
+    <button data-v="settings">Settings</button>
+  </nav>
+  <div class="hdr-right">
+    <button id="statusChip" class="status-chip na" title="Trade status: open the Edge tab">…</button>
+    <select id="acctSel" class="acct-sel" title="Which account to show"></select>
+    <button class="btn sm" id="addBtn">+ Add trade</button>
+    <button class="btn sm" id="backupBtn" title="Save a backup file of everything (including screenshots)">Backup</button>
+  </div>
+</header>
+<main id="main"></main>
+
+<script>
+"use strict";
+// ======================================================================
+// Storage (IndexedDB, all on this computer)
+// ======================================================================
+const DB_NAME = "nq-trade-journal";
+let db;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r = indexedDB.open(DB_NAME,1);
+    r.onupgradeneeded = ()=>{ const d=r.result; d.createObjectStore("trades",{keyPath:"id"}); d.createObjectStore("kv"); };
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+  });
+}
+function tx(store,mode,fn){
+  return new Promise((res,rej)=>{
+    const t = db.transaction(store,mode); const s=t.objectStore(store);
+    let out; const r = fn(s); if(r) r.onsuccess=()=>{out=r.result};
+    t.oncomplete=()=>res(out); t.onerror=()=>rej(t.error); t.onabort=()=>rej(t.error);
+  });
+}
+const getAll = ()=>tx("trades","readonly",s=>s.getAll());
+const putTrade = t=>tx("trades","readwrite",s=>s.put(t));
+const delTrade = id=>tx("trades","readwrite",s=>s.delete(id));
+async function delMany(ids){ await new Promise((res,rej)=>{ const t=db.transaction("trades","readwrite"); const s=t.objectStore("trades"); ids.forEach(id=>s.delete(id)); t.oncomplete=res; t.onerror=()=>rej(t.error); }); }
+const clearTrades = ()=>tx("trades","readwrite",s=>s.clear());
+const kvGet = k=>tx("kv","readonly",s=>s.get(k));
+const kvSet = (k,v)=>tx("kv","readwrite",s=>s.put(v,k));
+async function putMany(list){
+  await new Promise((res,rej)=>{
+    const t=db.transaction("trades","readwrite"); const s=t.objectStore("trades");
+    list.forEach(x=>s.put(x)); t.oncomplete=res; t.onerror=()=>rej(t.error);
+  });
+}
+
+// ======================================================================
+// State
+// ======================================================================
+const DEFAULTS = {tickSize:0.25, targetTicks:40, stopTicks:35, pointValue:20, commission:5.76, beTicks:2,
+  maxTradesDay:3, maxLossesDay:2, cooldownMin:5, rulesStart:"", hmWeeks:26,
+  goodScore:80, rollTrades:20, behaviorWindow:10,
+  rules:["No revenge trading","No more than 3 trades today","Was patient: only took valid setups",
+         "Done for the day if not filled after a loss","Waited for the right candle to form"]};
+const S = {trades:[], accounts:[], acct:"all", checkins:{}, settings:{...DEFAULTS}, view:"calendar", cal:null, dayFilter:null, onlyUntagged:false,
+           fDir:"", fSetup:"", seedDone:false};
+const OPTS = {
+  setup:["Range","Staircase","Other"],
+  meter:["RANGE","LONG DIRECTIONAL","SHORT DIRECTIONAL","WAIT","LONG","SHORT","Off"],
+  loc:["Bottom","Middle","Top"],
+  followed:["Yes","No"],
+  outcome:["Target","Stop","Breakeven","Manual"],
+  dir:["Long","Short"]
+};
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+// ---- Accounts ----
+// Each account has its own contract ($ per point), commission and, for prop accounts, the rules to pass.
+const INSTRUMENTS = {NQ:20, MNQ:2};
+const KINDS = ["Practice","Prop","Live"];
+const DEFAULT_ACCOUNT = {id:"acc-playback", name:"Playback (practice)", kind:"Practice", ntName:"Playback101", instrument:"NQ", pointValue:20, commission:5.76,
+  profitTarget:null, maxDrawdown:null, dailyLoss:null, startDate:""};
+const newAccount = o=>({id:uid(), name:"New account", kind:"Prop", ntName:"", instrument:"MNQ", pointValue:2, commission:1.50,
+  profitTarget:null, maxDrawdown:null, dailyLoss:null, startDate:"", ...o});
+const acctById = id=>S.accounts.find(a=>a.id===id)||S.accounts[0]||DEFAULT_ACCOUNT;
+const defaultAcctId = ()=>S.acct!=="all"&&S.accounts.some(a=>a.id===S.acct)?S.acct:(S.accounts[0]||DEFAULT_ACCOUNT).id;
+const pvOf = t=>t.pv||INSTRUMENTS[t.instrument]||acctById(t.accountId).pointValue;
+async function saveAccounts(){ await kvSet("accounts",S.accounts); fillAcctSelect(); }
+function fillAcctSelect(){
+  const sel=$("#acctSel"); if(!sel) return;
+  sel.innerHTML=`<option value="all">All accounts</option>`+S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)} · ${a.instrument}</option>`).join("");
+  sel.value=S.acct;
+  const sub=$("#hdrSub"); if(sub){ const a=S.acct==="all"?null:acctById(S.acct); sub.innerHTML=a?`· ${a.instrument}<span class="acct-tag ${a.kind}">${a.kind}</span>`:"· all accounts"; }
+}
+
+// ======================================================================
+// Helpers
+// ======================================================================
+const $ = (sel,root=document)=>root.querySelector(sel);
+const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = v=>(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const moneyShort = v=>(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const pts = v=>(v>0?"+":"")+(+v).toFixed(2);
+const pct = v=>isFinite(v)?(v*100).toFixed(1)+"%":"–";
+const cls = v=>v>0?"pos":v<0?"neg":"mut";
+const pad = n=>String(n).padStart(2,"0");
+const dayKey = d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+// CME trading day (what Lucid / Tradovate use): the session starts 5:00 PM New York time.
+// Anything at or after 5 PM ET counts toward the next day; Sunday evening counts toward Monday.
+const _etFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",hourCycle:"h23"});
+function tradeDay(d,noTime){
+  if(noTime) return dayKey(d);
+  const p={}; _etFmt.formatToParts(d).forEach(x=>p[x.type]=+x.value);
+  const u=new Date(Date.UTC(p.year,p.month-1,p.day,p.hour+7));
+  const dow=u.getUTCDay(); if(dow===6) u.setUTCDate(u.getUTCDate()+2); else if(dow===0) u.setUTCDate(u.getUTCDate()+1);
+  return u.getUTCFullYear()+"-"+pad(u.getUTCMonth()+1)+"-"+pad(u.getUTCDate());
+}
+const tday = t=>tradeDay(t.date||new Date(t.entryTime),t.noTime);
+const todayTD = ()=>tradeDay(new Date());
+const fmtDate = d=>d.toLocaleDateString("en-US",{month:"2-digit",day:"2-digit",year:"numeric"});
+const fmtTime = d=>d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit"});
+function toast(msg,ms=3200){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),ms); }
+function download(name,blob){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500); }
+function pvFor(instr){
+  const s=(instr||"").toUpperCase().trim();
+  const map=[["MNQ",2],["NQ",20],["MES",5],["ES",50],["MYM",0.5],["YM",5],["M2K",5],["RTY",50],["MCL",100],["CL",1000],["MGC",10],["GC",100],["SIL",1000],["SI",5000]];
+  for(const [k,v] of map) if(s.startsWith(k)) return v;
+  return S.settings.pointValue;
+}
+
+// ======================================================================
+// Trade math
+// ======================================================================
+// Every trade: {id, source:'nt'|'manual', entryTime (ISO), noTime, dir, qty, instrument, ...tags}
+// NinjaTrader trades carry their own points / net / MAE / MFE from the export.
+// Manual trades are worked out from Outcome + Settings (target/stop ticks, $ per point, commission).
+const isImported = t=>t.source==="nt"||t.source==="tv";
+const srcName = t=>t.source==="nt"?"NinjaTrader":t.source==="tv"?"Tradovate":"Manual";
+function calc(t){
+  const st=S.settings;
+  let points, net;
+  if(t.source==="tv"){
+    // Tradovate exports have no fees: net always uses the account's current commission per contract
+    const q=t.qty||1, com=+acctById(t.accountId).commission||0;
+    points=t.points; net=Math.round((points*(t.pv||pvOf(t))*q - com*q)*100)/100;
+  } else if(isImported(t)){
+    points=t.points; net=t.net;
+  } else {
+    const q=t.qty||1, pv=pvOf(t), com=acctById(t.accountId).commission;
+    if(t.outcome==="Target") points=st.targetTicks*st.tickSize;
+    else if(t.outcome==="Stop") points=-st.stopTicks*st.tickSize;
+    else if(t.outcome==="Breakeven") points=0;
+    else points=+t.manualPts||0;
+    net=points*pv*q - com*q;
+  }
+  const beBand = st.beTicks*st.tickSize;
+  const result = points>beBand?"Win":points< -beBand?"Loss":"BE";
+  return {points,net,result};
+}
+function enrich(t){ const c=calc(t); return {...t,...c,date:new Date(t.entryTime)}; }
+
+// ======================================================================
+// NinjaTrader CSV import
+// ======================================================================
+function parseCSV(text){
+  text=text.replace(/^﻿/,"");
+  const first=text.split(/\r?\n/)[0]||"";
+  const delim=[",",";","\t"].map(d=>[d,first.split(d).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[]; let row=[], f="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){f+='"';i++} else q=false } else f+=c; }
+    else if(c==='"') q=true;
+    else if(c===delim){ row.push(f); f=""; }
+    else if(c==="\n"){ row.push(f); rows.push(row); row=[]; f=""; }
+    else if(c!=="\r") f+=c;
+  }
+  if(f!==""||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()!==""));
+}
+const norm = s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
+function num(s){
+  if(s==null) return NaN; s=String(s).trim(); if(!s) return NaN;
+  let neg=false;
+  if(/^\(.*\)$/.test(s)){neg=true; s=s.slice(1,-1);}
+  s=s.replace(/[$€£\s]/g,"");
+  if(s.startsWith("-")){neg=!neg; s=s.slice(1);}
+  // 1.234,56 (EU) vs 1,234.56 (US)
+  if(/,\d{1,2}$/.test(s) && s.indexOf(".")<s.lastIndexOf(",")) s=s.replace(/\./g,"").replace(",",".");
+  else s=s.replace(/,/g,"");
+  const v=parseFloat(s); return isNaN(v)?NaN:(neg?-v:v);
+}
+function parseDate(s){
+  s=String(s||"").trim(); if(!s) return null;
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if(m) return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0));
+  m=s.match(/^(\d{1,2})([\/.])(\d{1,2})\2(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?/);
+  if(m){
+    let mo,dd; if(m[2]==="."){dd=+m[1];mo=+m[3]} else {mo=+m[1];dd=+m[3]}
+    let y=+m[4]; if(y<100) y+=2000;
+    let h=+m[5]; const ap=(m[8]||"").toUpperCase();
+    if(ap==="PM"&&h<12) h+=12; if(ap==="AM"&&h===12) h=0;
+    return new Date(y,mo-1,dd,h,+m[6],+(m[7]||0));
+  }
+  const d=new Date(s); return isNaN(d)?null:d;
+}
+function importNinjaCSV(text){
+  const rows=parseCSV(text);
+  if(rows.length<2) throw new Error("That file has no trade rows.");
+  const H=rows[0].map(norm);
+  const col=(...names)=>{ for(const n of names){ const i=H.indexOf(n); if(i>=0) return i; } return -1; };
+  const C={
+    num:col("tradenumber","trade"), instr:col("instrument"), acct:col("account"),
+    pos:col("marketpos","marketposition","position"), qty:col("qty","quantity"),
+    ep:col("entryprice"), xp:col("exitprice"), et:col("entrytime"), xt:col("exittime"),
+    en:col("entryname"), xn:col("exitname"), profit:col("profit","netprofit"),
+    cum:col("cumnetprofit","cumulativenetprofit"), com:col("commission"),
+    fees:["clearingfee","exchangefee","ipfee","nfafee"].map(n=>H.indexOf(n)).filter(i=>i>=0),
+    mae:col("mae"), mfe:col("mfe"), bars:col("bars")
+  };
+  const need=["pos","ep","xp","et","profit"].filter(k=>C[k]<0);
+  if(need.length) throw new Error("This doesn't look like a NinjaTrader Trades export (missing: "+need.join(", ")+"). Export from Trade Performance → Trades tab.");
+  const data=rows.slice(1).filter(r=>r[C.et]&&r[C.pos]);
+  const get=(r,i)=>i>=0?r[i]:"";
+  // Is "Profit" already after commission? Check against the cumulative net profit column.
+  let profitIsNet=false;
+  if(C.cum>=0 && data.length>1){
+    let match=0, tot=0;
+    for(let i=1;i<data.length;i++){
+      const d=num(get(data[i],C.cum))-num(get(data[i-1],C.cum)), p=num(get(data[i],C.profit));
+      if(isFinite(d)&&isFinite(p)){ tot++; if(Math.abs(d-p)<0.011) match++; }
+    }
+    profitIsNet = tot>0 && match/tot>0.6;
+  }
+  const existing=new Set(S.trades.filter(t=>t.key).map(t=>t.key));
+  const out=[]; let dup=0, bad=0; const unlinked={};
+  for(const r of data){
+    const et=parseDate(get(r,C.et)), xt=parseDate(get(r,C.xt));
+    const ep=num(get(r,C.ep)), xp=num(get(r,C.xp));
+    if(!et||!isFinite(ep)||!isFinite(xp)){ bad++; continue; }
+    const posTxt=get(r,C.pos).toLowerCase(); const dir=posTxt.includes("short")?"Short":"Long";
+    const qty=Math.abs(num(get(r,C.qty)))||1;
+    const instrument=get(r,C.instr).trim(), account=get(r,C.acct).trim();
+    const key=[account,instrument,get(r,C.et),get(r,C.xt),ep,xp,qty,dir].join("|");
+    if(existing.has(key)){ dup++; continue; } existing.add(key);
+    const pv=pvFor(instrument);
+    const profit=num(get(r,C.profit))||0;
+    let com=Math.abs(num(get(r,C.com))||0); C.fees.forEach(i=>{ com+=Math.abs(num(r[i])||0); });
+    const net = profitIsNet ? profit : profit-com;
+    const points=(xp-ep)*(dir==="Long"?1:-1);
+    const xn=get(r,C.xn).trim();
+    const tick=S.settings.tickSize, beBand=S.settings.beTicks*tick;
+    let outcome = /target|profit/i.test(xn)?"Target": /stop|trail/i.test(xn)?"Stop":"Manual";
+    if(Math.abs(points)<=beBand) outcome="Breakeven";
+    const maeD=Math.abs(num(get(r,C.mae))), mfeD=Math.abs(num(get(r,C.mfe)));
+    const linked=S.accounts.find(a=>a.ntName&&a.ntName.trim().toLowerCase()===account.toLowerCase());
+    const accountId=linked?linked.id:defaultAcctId();
+    if(!linked&&account) unlinked[account]=(unlinked[account]||0)+1;
+    out.push({
+      id:uid(), source:"nt", key, account, accountId, instrument, dir, qty, pv,
+      entryTime:et.toISOString(), exitTime:xt?xt.toISOString():null,
+      entryPrice:ep, exitPrice:xp, entryName:get(r,C.en).trim(), exitName:xn,
+      points:Math.round(points/tick)*tick, net:Math.round(net*100)/100, commission:com,
+      outcome, maePts:isFinite(maeD)?maeD/(pv*qty):null, mfePts:isFinite(mfeD)?mfeD/(pv*qty):null,
+      bars:num(get(r,C.bars))||null,
+      setup:"", meter:"", loc:"", atr:null, followed:"", notes:"", images:[]
+    });
+  }
+  return {trades:out,dup,bad,profitIsNet,unlinked};
+}
+
+// ======================================================================
+// Tradovate CSV import (Performance export: one row per buy/sell fill pairing)
+// ======================================================================
+function isTradovateRows(rows){ const H=(rows[0]||[]).map(norm); return H.includes("buyfillid")&&H.includes("sellfillid"); }
+const idLess=(a,b)=>{ a=String(a).trim(); b=String(b).trim(); return a.length!==b.length?a.length<b.length:a<b; };
+function tvDefaultAcctId(){
+  const a=S.accounts.find(x=>x.id===S.tvAcct)||(S.acct!=="all"&&S.accounts.find(x=>x.id===S.acct&&x.kind!=="Practice"))||S.accounts.find(x=>x.kind!=="Practice")||S.accounts[0]||DEFAULT_ACCOUNT;
+  return a.id;
+}
+function isTradovateOrders(rows){ const H=(rows[0]||[]).map(norm); return H.includes("bs")&&H.includes("filltime")&&H.includes("type"); }
+const TV_MATCH_MS=3000;
+// Is there already an imported Tradovate trade for these fills? (same account + direction, entry within 3 s)
+const findTvTwin=(accountId,dir,entry)=>S.trades.find(t=>t.source==="tv"&&t.accountId===accountId&&t.dir===dir&&Math.abs(new Date(t.entryTime)-entry)<=TV_MATCH_MS);
+// New imported trades take over trades you logged by hand.
+// Same day + same number of trades -> paired in time order. Otherwise nearest same-direction trade within 15 min.
+function mergeHandLogged(cands,accountId,notes){
+  const byDay={}; cands.forEach(c=>(byDay[tday(c)]??=[]).push(c));
+  const out=[]; let merged=0;
+  for(const [day,list] of Object.entries(byDay)){
+    list.sort((a,b)=>a.entryTime<b.entryTime?-1:1);
+    const hand=S.trades.filter(t=>t.source==="manual"&&!t.noTime&&t.accountId===accountId&&tday(t)===day).sort((a,b)=>a.entryTime<b.entryTime?-1:1);
+    const pairs=new Map();
+    if(hand.length&&hand.length===list.length) list.forEach((c,i)=>pairs.set(c,hand[i]));
+    else { const used=new Set(); for(const c of list){ let best=null,bd=15*60000;
+      for(const h of hand){ if(used.has(h.id)||h.dir!==c.dir) continue; const d=Math.abs(new Date(h.entryTime)-new Date(c.entryTime)); if(d<=bd){best=h;bd=d;} }
+      if(best){ used.add(best.id); pairs.set(c,best); } } }
+    for(const c of list){ const h=pairs.get(c);
+      if(h){ merged++; if(h.dir!==c.dir) notes.push(`${fmtDate(new Date(c.entryTime))} ${fmtTime(new Date(c.entryTime))}: you logged ${h.dir}, the fills say ${c.dir}`);
+        out.push({...h,...c,id:h.id}); }
+      else out.push({...c,id:uid(),setup:"",meter:"",loc:"",atr:null,followed:"",notes:"",images:[]}); }
+  }
+  return {out,merged};
+}
+function outcomeFor(points,exitType){
+  const st=S.settings, beBand=st.beTicks*st.tickSize;
+  if(Math.abs(points)<=beBand) return "Breakeven";
+  if(exitType){ if(/stop|trail/i.test(exitType)) return "Stop"; if(/limit/i.test(exitType)) return "Target"; return "Manual"; }
+  const tick=st.tickSize;
+  if(Math.abs(points-st.targetTicks*tick)<=beBand) return "Target";
+  if(Math.abs(points+st.stopTicks*tick)<=beBand) return "Stop";
+  return "Manual";
+}
+function importTradovateCSV(text,accountId){
+  const rows=parseCSV(text);
+  if(rows.length<2) throw new Error("That file has no trade rows.");
+  const H=rows[0].map(norm);
+  const C={sym:H.indexOf("symbol"),bid:H.indexOf("buyfillid"),sid:H.indexOf("sellfillid"),qty:H.indexOf("qty"),
+    bp:H.indexOf("buyprice"),sp:H.indexOf("sellprice"),pnl:H.indexOf("pnl"),bt:H.indexOf("boughttimestamp"),st:H.indexOf("soldtimestamp")};
+  const need=Object.entries(C).filter(([k,v])=>v<0&&k!=="pnl").map(([k])=>k);
+  if(need.length) throw new Error("This doesn't look like a Tradovate Performance export (missing: "+need.join(", ")+").");
+  const acct=acctById(accountId);
+  // Group fill pairings by the entry fill: one entry fill = one trade
+  const groups=new Map(); let bad=0;
+  for(const r of rows.slice(1)){
+    const bt=parseDate(r[C.bt]), st=parseDate(r[C.st]);
+    const bp=num(r[C.bp]), sp=num(r[C.sp]), q=Math.abs(num(r[C.qty]))||0;
+    const bid=String(r[C.bid]||"").trim(), sid=String(r[C.sid]||"").trim(), sym=String(r[C.sym]||"").trim();
+    if(!bt||!st||!isFinite(bp)||!isFinite(sp)||!q||!bid||!sid){ bad++; continue; }
+    const short = st<bt || (+st===+bt && idLess(sid,bid));
+    const key="tv|"+sym+"|"+(short?sid:bid);
+    let g=groups.get(key);
+    if(!g){ g={key,sym,dir:short?"Short":"Long",entryTime:short?st:bt,exitTime:short?bt:st,entryPrice:short?sp:bp,qty:0,exitSum:0}; groups.set(key,g); }
+    const xt=short?bt:st; if(xt>g.exitTime) g.exitTime=xt;
+    g.qty+=q; g.exitSum+=(short?bp:sp)*q;
+  }
+  const existing=new Set(S.trades.filter(t=>t.key).map(t=>t.key));
+  const tick=S.settings.tickSize;
+  const cands=[], updates=[]; let dup=0;
+  for(const g of groups.values()){
+    if(existing.has(g.key)){ dup++; continue; } existing.add(g.key);
+    const qty=g.qty, exitPrice=g.exitSum/qty;
+    const points=Math.round((exitPrice-g.entryPrice)*(g.dir==="Long"?1:-1)*10000)/10000;
+    const fills={source:"tv", key:g.key, account:acct.name, accountId, instrument:g.sym, dir:g.dir, qty, pv:pvFor(g.sym),
+      entryTime:g.entryTime.toISOString(), exitTime:g.exitTime.toISOString(), noTime:false,
+      entryPrice:g.entryPrice, exitPrice:Math.round(exitPrice/tick)*tick, entryName:"", exitName:"",
+      points, outcome:outcomeFor(points), manualPts:null, maePts:null, mfePts:null, bars:null};
+    // Trade already built from Orders.csv: fill in the exact fills, keep its exit type and your tags
+    const twin=findTvTwin(accountId,g.dir,g.entryTime);
+    if(twin&&!updates.some(u=>u.id===twin.id)){ updates.push({...twin,...fills,id:twin.id,exitName:twin.exitName,outcome:twin.exitName?outcomeFor(points,twin.exitName):fills.outcome}); continue; }
+    cands.push(fills);
+  }
+  const notes=[]; const {out,merged}=mergeHandLogged(cands,accountId,notes);
+  return {trades:[...out,...updates],dup,bad,merged:merged+updates.length,notes,unlinked:{}};
+}
+// Orders.csv: rebuild trades from filled orders so we know HOW each one closed (Limit = target, Stop = stop, Market = by hand)
+function importTradovateOrders(text,accountId){
+  const rows=parseCSV(text);
+  if(rows.length<2) throw new Error("That file has no orders.");
+  const H=rows[0].map(norm), c=n=>H.indexOf(n);
+  const C={id:c("orderid"),side:c("bs"),contract:c("contract"),status:c("status"),type:c("type"),qty:c("filledqty"),price:c("avgfillprice"),price2:c("avgprice"),time:c("filltime"),ts:c("timestamp"),acct:c("account")};
+  const acct=acctById(accountId);
+  const orders=[]; let bad=0;
+  for(const r of rows.slice(1)){
+    const g=i=>i>=0?String(r[i]??"").trim():"";
+    if(!/filled/i.test(g(C.status))) continue;
+    const qty=Math.abs(num(g(C.qty))), price=isFinite(num(g(C.price2)))?num(g(C.price2)):num(g(C.price)), time=parseDate(g(C.time))||parseDate(g(C.ts));
+    if(!qty||!isFinite(price)||!time){ bad++; continue; }
+    orders.push({id:g(C.id),side:/^b/i.test(g(C.side))?1:-1,contract:g(C.contract),type:g(C.type),qty,price,time,acct:g(C.acct)});
+  }
+  if(!orders.length) throw new Error("No filled orders in that file.");
+  orders.sort((a,b)=>a.time-b.time||(idLess(a.id,b.id)?-1:1));
+  // Walk the position: flat -> open = entry, back to flat = trade done
+  const pos={}, open={}, built=[];
+  for(const o of orders){
+    const k=o.acct+"|"+o.contract; let p=pos[k]||0, q=o.qty;
+    while(q>0){
+      if(p===0) open[k]={dir:o.side>0?"Long":"Short",entryId:o.id,contract:o.contract,entryTime:o.time,lastEntry:o.time,eSum:0,eQty:0,xSum:0,xQty:0,exitTime:o.time,exitType:""};
+      const t=open[k];
+      if(p===0||Math.sign(p)===o.side){ t.eSum+=o.price*q; t.eQty+=q; t.lastEntry=o.time; p+=o.side*q; q=0; }
+      else { const n=Math.min(q,Math.abs(p)); t.xSum+=o.price*n; t.xQty+=n; t.exitTime=o.time; t.exitType=o.type; p+=o.side*n; q-=n;
+        if(p===0){ built.push(t); delete open[k]; } }
+    }
+    pos[k]=p;
+  }
+  const tick=S.settings.tickSize, existing=new Set(S.trades.filter(t=>t.key).map(t=>t.key));
+  const cands=[], updates=[]; let dup=0;
+  for(const t of built){
+    // Keep exact average fill prices (e.g. 26940.125). Rounding to a tick made P&L drift from the broker by $1-2
+    const entryPrice=Math.round(t.eSum/t.eQty*10000)/10000, exitPrice=Math.round(t.xSum/t.xQty*10000)/10000;
+    const points=Math.round((exitPrice-entryPrice)*(t.dir==="Long"?1:-1)*10000)/10000;
+    const outcome=outcomeFor(points,t.exitType);
+    // Trades already imported from Performance.csv: just set how they closed
+    const twins=S.trades.filter(x=>x.source==="tv"&&x.accountId===accountId&&x.dir===t.dir&&new Date(x.entryTime)>=t.entryTime-TV_MATCH_MS&&new Date(x.entryTime)<=+t.lastEntry+TV_MATCH_MS);
+    if(twins.length){ twins.forEach(x=>{ const o=outcomeFor(x.points,t.exitType); if(x.outcome!==o||x.exitName!==t.exitType) updates.push({...x,outcome:o,exitName:t.exitType}); else dup++; }); continue; }
+    const key="tvo|"+t.contract+"|"+t.entryId;
+    if(existing.has(key)){ dup++; continue; } existing.add(key);
+    cands.push({source:"tv",key,account:acct.name,accountId,instrument:t.contract,dir:t.dir,qty:t.eQty,pv:pvFor(t.contract),
+      entryTime:t.entryTime.toISOString(),exitTime:t.exitTime.toISOString(),noTime:false,entryPrice,exitPrice,entryName:"",exitName:t.exitType,
+      points,outcome,manualPts:null,maePts:null,mfePts:null,bars:null});
+  }
+  const notes=[]; const {out,merged}=mergeHandLogged(cands,accountId,notes);
+  const stillOpen=Object.keys(open).length;
+  if(stillOpen) notes.push(`${stillOpen} position${stillOpen>1?"s were":" was"} still open at the end of the file and was skipped`);
+  return {trades:[...out,...updates],dup,bad,merged:merged+updates.length,notes,unlinked:{}};
+}
+
+// ======================================================================
+// Your 20 trades from the Excel log (dates only, no times)
+// ======================================================================
+const SEED = [];
+async function importSeed(){
+  const list=SEED.map((s,i)=>{
+    const [y,m,d]=s.date.split("-").map(Number);
+    return {id:uid(), source:"manual", accountId:(S.accounts.find(a=>a.id==="acc-playback")||acctById(defaultAcctId())).id, entryTime:new Date(y,m-1,d,0,0,i).toISOString(), noTime:true, dir:s.dir, qty:1,
+      instrument:"NQ", outcome:s.outcome, manualPts:null, setup:s.setup, meter:s.meter, loc:s.loc, atr:s.atr,
+      followed:s.followed, notes:s.notes, images:[]};
+  });
+  await putMany(list); await kvSet("seedDone",true); S.seedDone=true;
+  await reload(); toast("Added your 20 trades from the Excel log.");
+}
+
+// ======================================================================
+// Views
+// ======================================================================
+function setView(v){ S.view=v; document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
+function render(){
+  const m=$("#main");
+  ({calendar:renderCalendar,log:renderLog,stats:renderStats,edge:renderEdge,discipline:renderDiscipline,import:renderImport,settings:renderSettings})[S.view](m);
+  updateStatusChip();
+}
+const inAcct = t=>S.acct==="all"||t.accountId===S.acct;
+const allEnriched = ()=>S.trades.filter(inAcct).map(enrich).sort((a,b)=>a.date-b.date);
+
+// ---------------- Prop account progress ----------------
+function propCard(){
+  if(S.acct==="all") return "";
+  const a=acctById(S.acct);
+  if(!(a.profitTarget||a.maxDrawdown||a.dailyLoss)) return "";
+  let T=allEnriched(); if(a.startDate) T=T.filter(t=>tday(t)>=a.startDate);
+  let cum=0, peak=0, worstDD=0; T.forEach(t=>{ cum+=t.net; peak=Math.max(peak,cum); worstDD=Math.max(worstDD,peak-cum); });
+  const curDD=peak-cum;
+  const byDay={}; T.forEach(t=>{const k=tday(t); byDay[k]=(byDay[k]||0)+t.net;});
+  const todayK=todayTD(), today=byDay[todayK]||0;
+  const badDays=a.dailyLoss?Object.entries(byDay).filter(([k,v])=>v<=-a.dailyLoss).length:0;
+  const breached=(a.maxDrawdown&&worstDD>=a.maxDrawdown)||badDays>0;
+  const passed=!breached&&a.profitTarget&&cum>=a.profitTarget;
+  const status=breached?`<span class="status neg">RULE BROKEN</span>`:passed?`<span class="status pos">TARGET REACHED</span>`:`<span class="status" style="color:#c9a2ff">IN PROGRESS</span>`;
+  const bar=(v,max,col)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,v/max*100))}%;background:${col}"></i></div>`;
+  let rows="";
+  if(a.profitTarget) rows+=`<div><h3>Profit target</h3><b class="num ${cls(cum)}">${money(cum)}</b> <span class="hint">of ${money(a.profitTarget)}</span>${bar(cum,a.profitTarget,"#22c55e")}
+    <div class="hint">${cum>=a.profitTarget?"Reached":money(a.profitTarget-cum)+" to go"}</div></div>`;
+  if(a.maxDrawdown) rows+=`<div><h3>Drawdown from peak</h3><b class="num ${curDD>0?"neg":""}">${money(-curDD)}</b> <span class="hint">limit ${money(a.maxDrawdown)}</span>${bar(curDD,a.maxDrawdown,curDD>=a.maxDrawdown*0.7?"#ef4444":"#f5b62b")}
+    <div class="hint">Room left: <b>${money(Math.max(0,a.maxDrawdown-curDD))}</b> · worst so far ${money(-worstDD)}</div></div>`;
+  if(a.dailyLoss) rows+=`<div><h3>Today</h3><b class="num ${cls(today)}">${money(today)}</b> <span class="hint">daily loss limit ${money(a.dailyLoss)}</span>${bar(Math.max(0,-today),a.dailyLoss,"#ef4444")}
+    <div class="hint">${today<0?"Room left today: <b>"+money(Math.max(0,a.dailyLoss+today))+"</b>":"No loss today"}${badDays?` · <span class="neg">${badDays} day(s) hit the limit</span>`:""}</div></div>`;
+  return `<div class="card prop"><div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0">${esc(a.name)}<span class="acct-tag ${a.kind}">${a.kind}</span></h2><span style="margin-left:auto">${status}</span></div>
+    <div class="rows">${rows}</div><p class="hint" style="margin:10px 0 0">From closed trades in the journal${a.startDate?" since "+a.startDate:""}. Many prop firms trail the drawdown on open P&L during the trade, so keep a buffer and check your firm's dashboard.</p></div>`;
+}
+
+// ---------------- Edge & behavior (from the Google Sheet idea, v2) ----------------
+// Two separate questions, like the sheet's SOP:
+//   EDGE slipping?     Last N trades (default 20) vs your long-run numbers, in R (1R = your stop in $).
+//                      Flag only when the recent average falls below the normal range for N trades
+//                      (one-sided 95%), so ordinary losing streaks don't set it off.
+//   BEHAVIOR slipping? Judged only by whether you followed the rules (behavior score), never by P&L.
+//                      Recent average score below the bar, or a revenge trade today = stop.
+// Status: STOP if behavior is slipping, a revenge trade today, or the edge is below normal AND negative.
+//         CAUTION if the edge is below normal but still positive. Otherwise KEEP TRADING.
+const EXEC=[
+  {k:"setup",  label:"A / B+ setup only",   cat:"Trade quality",     pen:30},
+  {k:"fomo",   label:"No FOMO entry",       cat:"Entry quality",     pen:30},
+  {k:"size",   label:"Correct size",        cat:"Risk management",   pen:30},
+  {k:"early",  label:"No early close",      cat:"Trade management",  pen:30},
+  {k:"revenge",label:"No revenge trade",    cat:"Psychology",        pen:60}];
+function behaviorScore(t){
+  const ex=t.exec||{}, rated=EXEC.filter(r=>ex[r.k]==="y"||ex[r.k]==="n");
+  if(!rated.length) return null;
+  let s=rated.filter(r=>ex[r.k]==="y").length/rated.length*100;
+  EXEC.forEach(r=>{ if(ex[r.k]==="n") s-=r.pen; });
+  return Math.max(0,Math.min(100,Math.round(s)));
+}
+const scoreText=s=>s==null?"not rated":s+" / 100";
+function scoreBadge(s){ if(s==null) return '<span class="mut">–</span>'; const g=S.settings.goodScore; return `<span class="score ${s>=g?"g":s>=50?"m":"b"}">${s}</span>`; }
+// 1R = the stop in dollars for that trade (stop ticks × tick × $/pt × contracts)
+const oneR=t=>{ const st=S.settings, pv=isImported(t)?(t.pv||pvOf(t)):pvOf(t); return st.stopTicks*st.tickSize*pv*(t.qty||1); };
+const rOf=t=>t.net/oneR(t);
+const fmtR=v=>isFinite(v)?(v>=0?"+":"")+v.toFixed(2)+"R":"–";
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+const sdev=a=>{ if(a.length<2) return NaN; const m=mean(a); return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)); };
+function edgeModel(){
+  const st=S.settings, T=allEnriched(), N=Math.max(5,st.rollTrades||20), BW=Math.max(3,st.behaviorWindow||10);
+  const R=T.map(rOf);
+  // ---- edge: recent N vs baseline (trades before them; all trades if history is short)
+  const enough=T.length>=N+10, recent=R.slice(-N), base=enough?R.slice(0,-N):R;
+  const recentAvg=mean(recent), baseAvg=mean(base), baseSd=sdev(R);
+  const lowerBand=baseAvg-1.645*baseSd/Math.sqrt(Math.max(1,recent.length));
+  let edge="na";
+  if(T.length>=Math.min(N,15)){
+    if(recentAvg<lowerBand) edge=recentAvg<0?"broken":"slipping"; else edge="ok";
+  }
+  const recentT=T.slice(-N), rw=recentT.filter(t=>t.result==="Win").length, rl=recentT.filter(t=>t.result==="Loss").length;
+  const bw_=T.slice(0,enough?-N:undefined), baseW=bw_.filter(t=>t.result==="Win").length, baseL=bw_.filter(t=>t.result==="Loss").length;
+  // ---- behavior: only the rule scores
+  const rated=T.filter(t=>behaviorScore(t)!=null), recentRated=rated.slice(-BW);
+  const recentScore=mean(recentRated.map(behaviorScore));
+  const lastDay=T.length?tday(T[T.length-1]):null;
+  const todayTrades=lastDay?T.filter(t=>tday(t)===lastDay):[];
+  // only counts for the real current day, so an old revenge trade doesn't block you forever
+  const revengeToday=lastDay===todayTD() && (todayTrades.some(t=>(t.exec||{}).revenge==="n") || (todayTrades.length&&autoViolations(todayTrades).some(v=>v.includes("re-entered"))));
+  let beh="na";
+  if(revengeToday) beh="revenge";
+  else if(recentRated.length>=3) beh=recentScore>=st.goodScore?"ok":"slipping";
+  // ---- status
+  const reasons=[]; let status="na";
+  if(beh==="revenge") reasons.push(`Revenge trade today: done for the day`);
+  if(beh==="slipping") reasons.push(`Behavior slipping: last ${recentRated.length} rated trades average ${Math.round(recentScore)} (need ${st.goodScore}+)`);
+  if(edge==="broken") reasons.push(`Edge below normal and negative: last ${recent.length} trades ${fmtR(recentAvg)} per trade (normal ≥ ${fmtR(lowerBand)})`);
+  if(reasons.length) status="stop";
+  else if(edge==="slipping"){ status="caution"; reasons.push(`Edge below normal: last ${recent.length} trades ${fmtR(recentAvg)} per trade vs usual ${fmtR(baseAvg)}`); }
+  else if(edge==="ok"||beh==="ok") status="keep";
+  // ---- info: good vs bad behavior (not used for status)
+  const good=rated.filter(t=>behaviorScore(t)>=st.goodScore), bad=rated.filter(t=>behaviorScore(t)<st.goodScore);
+  const rGood=mean(good.map(rOf)), rBad=mean(bad.map(rOf));
+  // ---- cost of each rule break, in R (only trusted with 5+ breaks)
+  const cost=EXEC.map(r=>{ const br=rated.filter(t=>(t.exec||{})[r.k]==="n"), ok=rated.filter(t=>(t.exec||{})[r.k]==="y");
+    const aB=mean(br.map(rOf)), aO=mean(ok.map(rOf));
+    return {...r, n:br.length, rated:br.length+ok.length, avgBroken:aB, avgOk:aO, cost:br.length&&ok.length?br.length*(aO-aB):NaN, trusted:br.length>=5&&ok.length>=5}; });
+  const rDollar=T.length?mean(T.slice(-N).map(oneR)):NaN;
+  // ---- streaks
+  let bw=0,bl=0,cw=0,cl=0; T.forEach(t=>{ if(t.result==="Win"){cw++;cl=0;bw=Math.max(bw,cw);} else if(t.result==="Loss"){cl++;cw=0;bl=Math.max(bl,cl);} });
+  return {T,R,N,BW,enough,recent,recentAvg,baseAvg,baseSd,lowerBand,edge,rw,rl,baseW,baseL,rated,recentRated,recentScore,beh,lastDay,
+    status,reasons,good,bad,rGood,rBad,cost,rDollar,bw,bl,cw,cl,
+    edgeUp:edge==="na"?null:edge==="ok", behUp:beh==="na"?null:beh==="ok"};
+}
+const STATUS_TXT={keep:"✅ KEEP TRADING",caution:"⚠️ CAUTION",stop:"⛔ STOP TRADING",na:"Not enough data"};
+function updateStatusChip(){
+  const c=$("#statusChip"); if(!c) return;
+  const m=edgeModel(); c.className="status-chip "+m.status; c.textContent=STATUS_TXT[m.status];
+  c.title=m.reasons.length?m.reasons.join("\n"):"Open the Edge tab";
+}
+function rollSVG(E){
+  const T=E.T, N=E.N, R=E.R;
+  if(T.length<N+1) return `<p class="hint">The chart shows after ${N+1} trades (you have ${T.length}).</p>`;
+  const W=900,H=210,P=44, vals=[];
+  for(let i=N-1;i<T.length;i++) vals.push(mean(R.slice(i-N+1,i+1)));
+  const lines=[0,E.baseAvg,E.lowerBand].filter(isFinite);
+  const mn=Math.min(...vals,...lines), mx=Math.max(...vals,...lines), span=(mx-mn)||1;
+  const x=i=>P+(W-P-10)*i/(T.length-1), y=v=>10+(H-30)*(1-(v-mn)/span);
+  const line=vals.map((v,j)=>(j?"L":"M")+x(j+N-1).toFixed(1)+","+y(v).toFixed(1)).join("");
+  const bars=T.map((t,i)=>{ const s=behaviorScore(t); return s==null?"":`<rect x="${(x(i)-3).toFixed(1)}" y="${(H-20-(H-30)*s/100).toFixed(1)}" width="6" height="${((H-30)*s/100).toFixed(1)}" fill="${s>=S.settings.goodScore?"#22c55e":s>=50?"#f5b62b":"#ef4444"}" opacity=".2"/>`; }).join("");
+  const hl=(v,col,dash,label)=>`<line x1="${P}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" ${dash?'stroke-dasharray="5 4"':""} opacity=".8"/><text x="2" y="${y(v)+4}">${label}</text>`;
+  const last=vals[vals.length-1];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none">${bars}
+    ${hl(0,"#3a4450",true,"0R")}${hl(E.baseAvg,"#3b82f6",false,fmtR(E.baseAvg))}${hl(E.lowerBand,"#f5b62b",true,fmtR(E.lowerBand))}
+    <path d="${line}" fill="none" stroke="${last>=E.lowerBand?"#22c55e":last>=0?"#f5b62b":"#ef4444"}" stroke-width="2.4"/></svg>
+    <p class="hint" style="margin:4px 0 0">Line: your average R over the last ${N} trades. <span style="color:#3b82f6">Blue</span> = your normal. <span style="color:var(--gold)">Yellow dashed</span> = bottom of the normal range. Below yellow = edge slipping. Faint bars = behavior scores.</p>`;
+}
+function renderEdge(m){
+  const st=S.settings, E=edgeModel();
+  if(!E.T.length){ m.innerHTML=`<div class="empty card">No trades in this account yet.</div>`; return; }
+  const diag = E.edgeUp==null||E.behUp==null ? null : E.edgeUp&&E.behUp?"hh":!E.edgeUp&&E.behUp?"eh":E.edgeUp&&!E.behUp?"bh":"ss";
+  const DIAG={hh:["Edge + execution healthy","Keep doing exactly this."],
+    eh:["Edge slipping","You're following the rules but the trades aren't following through. Stop and review the setups and market conditions, even though you're behaving well."],
+    bh:["Behavior slipping","The strategy still works. You're the problem right now: forcing, closing early or revenge trading. Stop, even though the strategy works."],
+    ss:["FULL STOP","Both the edge and your behavior are down. Done until you've reviewed."]};
+  const unrated=E.T.length-E.rated.length, rd=E.rDollar;
+  const costRows=E.cost.slice().sort((a,b)=>(b.trusted-a.trusted)||((isFinite(b.cost)?b.cost:-1e9)-(isFinite(a.cost)?a.cost:-1e9))).map(r=>`<tr>
+      <td>${esc(r.label)}<div class="hint">${r.cat}</div></td><td class="r num">${r.n} / ${r.rated}</td>
+      <td class="r num ${cls(r.avgBroken)}">${fmtR(r.avgBroken)}</td><td class="r num ${cls(r.avgOk)}">${fmtR(r.avgOk)}</td>
+      <td class="r num">${r.trusted&&isFinite(r.cost)?`<b class="${r.cost>0?"neg":"pos"}">${r.cost>0?"−":"+"}${Math.abs(r.cost).toFixed(1)}R</b>${isFinite(rd)?`<div class="hint">≈ ${money(-r.cost*rd)}</div>`:""}`:`<span class="hint">${r.n?"needs 5+ breaks":"never broken"}</span>`}</td></tr>`).join("");
+  const leak=E.cost.map(r=>{ const p=r.rated?r.n/r.rated:0; return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between"><span>${r.cat}</span><span class="num ${p>0?"neg":"pos"}">${r.rated?Math.round(p*100)+"% broken":"not rated"}</span></div>
+    <div class="bar"><i style="width:${p*100}%;background:#ef4444"></i></div></div>`; }).join("");
+  const edgeTxt={ok:"Inside your normal range",slipping:"Below normal (still positive)",broken:"Below normal and negative",na:"Not enough trades yet"}[E.edge];
+  const behTxt={ok:"Following the rules",slipping:"Slipping",revenge:"Revenge trade: done for the day",na:"Rate 3+ trades"}[E.beh];
+  m.innerHTML=`${propCard()}
+    <div class="banner ${E.status}"><div class="big">${STATUS_TXT[E.status]}</div>
+      <div style="margin-top:4px">${E.reasons.length?E.reasons.map(esc).join("<br>"):E.status==="keep"?"Edge is in its normal range and you're following your rules.":"Log and rate more trades to get a status."}</div>
+      <div class="hint" style="margin-top:6px">I trade only when this says KEEP TRADING. I stop immediately when it says STOP.</div></div>
+    <div class="grid two">
+      <div class="card"><h3>Edge: is the strategy still working?</h3>
+        <div class="verdict ${E.edge==="ok"?"pos":E.edge==="slipping"?"":E.edge==="broken"?"neg":"mut"}" style="${E.edge==="slipping"?"color:var(--gold)":""}">${edgeTxt}</div>
+        <p style="margin:6px 0">Last ${E.recent.length} trades: <b class="${cls(E.recentAvg)}">${fmtR(E.recentAvg)}</b> per trade · ${E.rw}W ${E.rl}L<br>
+          Your normal: <b>${fmtR(E.baseAvg)}</b> per trade${E.enough?` (the ${E.T.length-E.recent.length} trades before)`:" (all trades, history still short)"} · ${E.baseW}W ${E.baseL}L<br>
+          Normal range for ${E.recent.length} trades starts at <b>${fmtR(E.lowerBand)}</b></p>
+        <p class="hint" style="margin:0">1R = your ${st.stopTicks}-tick stop${isFinite(rd)?` (≈ ${money(rd)} right now)`:""}. A few losses in a row stay inside the normal range. That's variance, not a broken edge.</p></div>
+      <div class="card"><h3>Behavior: are you following your rules?</h3>
+        <div class="verdict ${E.beh==="ok"?"pos":E.beh==="na"?"mut":"neg"}">${behTxt}</div>
+        <p style="margin:6px 0">Last ${E.recentRated.length} rated trades average <b>${isFinite(E.recentScore)?Math.round(E.recentScore):"–"}</b> / 100 (bar: ${st.goodScore})</p>
+        <p class="hint" style="margin:0">Judged only on whether you followed the rules, never on whether the trade made money. Rate each trade right after you enter, before you know the result.</p></div>
+    </div>
+    ${unrated?`<p class="hint" style="color:var(--gold)">${unrated} of ${E.T.length} trades aren't rated yet. Open a trade → Execution to rate it.</p>`:""}
+    <div class="grid two" style="margin-top:14px">
+      <div class="card"><h3>What's slipping?</h3>
+        <div class="matrix">
+          <div class="hd"></div><div class="hd">Behavior ↑</div><div class="hd">Behavior ↓</div>
+          <div class="hd">Edge ↑</div><div class="${diag==="hh"?"on":""}"><b>Healthy</b><br><span class="hint">edge + execution</span></div><div class="${diag==="bh"?"on":""}"><b>Behavior slipping</b><br><span class="hint">it's you 🫵</span></div>
+          <div class="hd">Edge ↓</div><div class="${diag==="eh"?"on":""}"><b>Edge slipping</b><br><span class="hint">strategy / market</span></div><div class="${diag==="ss"?"on":""}"><b>Full stop</b><br><span class="hint">both down</span></div>
+        </div>
+        <p style="margin:12px 0 0">${diag?`<b>${DIAG[diag][0]}.</b> ${DIAG[diag][1]}`:`<span class="hint">Needs ${Math.min(E.N,15)}+ trades and 3+ rated trades.</span>`}</p></div>
+      <div class="card"><h3>Where you leak (by category)</h3>${leak}</div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>What each rule break costs you</h3>
+      <table><thead><tr><th>Rule</th><th class="r">Broken</th><th class="r">Avg when broken</th><th class="r">Avg when followed</th><th class="r">Cost</th></tr></thead><tbody style="cursor:default">${costRows}</tbody></table>
+      <p class="hint" style="margin:8px 0 0">Cost = times broken × (avg R when followed − avg R when broken). Only shown once a rule has been broken 5+ times. Fewer than that is luck, not a pattern.</p></div>
+    <div class="card" style="margin-top:14px"><h3>Is the edge slipping?</h3>${rollSVG(E)}</div>
+    <div class="grid kpis" style="margin-top:14px">
+      <div class="card kpi"><div class="lab">Avg R · good behavior</div><div class="val num ${cls(E.rGood)}">${fmtR(E.rGood)}</div><div class="hint">${E.good.length} trades (info only)</div></div>
+      <div class="card kpi"><div class="lab">Avg R · bad behavior</div><div class="val num ${cls(E.rBad)}">${fmtR(E.rBad)}</div><div class="hint">${E.bad.length} trades (info only)</div></div>
+      <div class="card kpi"><div class="lab">Best win streak</div><div class="val num pos">${E.bw}</div></div>
+      <div class="card kpi"><div class="lab">Worst loss streak</div><div class="val num neg">${E.bl}</div></div>
+      <div class="card kpi"><div class="lab">Current</div><div class="val num ${E.cw?"pos":E.cl?"neg":""}">${E.cw?E.cw+"W":E.cl?E.cl+"L":"–"}</div></div>
+    </div>
+    <p class="hint">Proudly hit the daily loss limit by following the rules. A rule-following loss is a good trade.</p>`;
+}
+
+// ---------------- Discipline (did I follow my rules?) ----------------
+// A day is:  clean  = checked in, every rule followed, no trades needed (waiting counts!)
+//            ok     = checked in, every rule followed, traded
+//            auto   = traded, numbers look fine (trade count, losses, re-entry), but no check-in yet
+//            bad    = any rule broken: by your check-in or by the numbers
+//            none   = nothing that day
+function autoViolations(list){
+  const st=S.settings, v=[];
+  if(st.maxTradesDay>0 && list.length>st.maxTradesDay) v.push(`${list.length} trades (max ${st.maxTradesDay})`);
+  let losses=0;
+  for(let i=0;i<list.length;i++){
+    if(st.maxLossesDay>0 && losses>=st.maxLossesDay){ v.push(`kept trading after ${st.maxLossesDay} losses`); break; }
+    if(list[i].result==="Loss") losses++;
+  }
+  if(st.cooldownMin>0) for(let i=1;i<list.length;i++){
+    const prev=list[i-1], cur=list[i];
+    if(prev.result!=="Loss"||prev.noTime||cur.noTime) continue;
+    const ref=prev.exitTime?new Date(prev.exitTime):prev.date, mins=(cur.date-ref)/60000;
+    if(mins>=0&&mins<st.cooldownMin){ v.push(`re-entered ${Math.max(0,Math.round(mins))} min after a loss (revenge?)`); break; }
+  }
+  return v;
+}
+function dayStatus(k,list){
+  const st=S.settings;
+  if(st.rulesStart && k<st.rulesStart) return {status:"none",auto:[],ci:null};
+  const ci=S.checkins[k], auto=list.length?autoViolations(list):[];
+  const broken=ci?ci.rules.filter(r=>!r.ok).map(r=>r.text):[];
+  let status="none";
+  if(auto.length||broken.length) status="bad";
+  else if(ci) status=list.length?"ok":"clean";
+  else if(list.length) status="auto";
+  return {status,auto,broken,ci};
+}
+function disciplineDays(){
+  const byDay={}; allEnriched().forEach(t=>{const k=tday(t);(byDay[k]=byDay[k]||[]).push(t);});
+  const keys=new Set([...Object.keys(byDay),...Object.keys(S.checkins)]);
+  return [...keys].sort().map(k=>{ const list=byDay[k]||[]; return {k,list,net:list.reduce((a,t)=>a+t.net,0),...dayStatus(k,list)}; }).filter(d=>d.status!=="none");
+}
+function renderDiscipline(m){
+  const st=S.settings, days=disciplineDays(), map={}; days.forEach(d=>map[d.k]=d);
+  // streaks: consecutive active days without a broken rule (days with nothing don't break it)
+  let cur=0,best=0,run=0; days.forEach(d=>{ if(d.status==="bad") run=0; else { run++; best=Math.max(best,run);} }); cur=run;
+  const good=days.filter(d=>d.status!=="bad"), bad=days.filter(d=>d.status==="bad");
+  const tdGood=good.filter(d=>d.list.length), tdBad=bad.filter(d=>d.list.length);
+  const avg=a=>a.length?a.reduce((x,d)=>x+d.net,0)/a.length:NaN;
+  const counts={}; bad.forEach(d=>{ d.auto.forEach(a=>{const key=a.includes("trades (max")?"Too many trades":a.includes("kept trading")?"Kept trading after the loss limit":a.includes("re-entered")?"Re-entered right after a loss":a; counts[key]=(counts[key]||0)+1;}); (d.broken||[]).forEach(b=>counts[b]=(counts[b]||0)+1); });
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  // heatmap grid: N weeks ending this week, columns = weeks, rows = Sun..Sat
+  const weeks=st.hmWeeks||26, today=new Date(); today.setHours(0,0,0,0);
+  const end=new Date(today); end.setDate(end.getDate()+(6-end.getDay()));
+  const start=new Date(end); start.setDate(start.getDate()-(weeks*7-1));
+  let cells="", lastMonth=-1;
+  for(let w=0;w<weeks;w++){
+    const wStart=new Date(start); wStart.setDate(start.getDate()+w*7);
+    const mo=wStart.getMonth(); cells+=`<div class="ml">${mo!==lastMonth?wStart.toLocaleDateString("en-US",{month:"short"}):""}</div>`; lastMonth=mo;
+    for(let d=0;d<7;d++){
+      const day=new Date(wStart); day.setDate(wStart.getDate()+d); const k=dayKey(day), info=map[k];
+      const future=day>today, stc=info?info.status:"none";
+      const tip=`${fmtDate(day)}: ${info?({clean:"Followed rules (no trades, waited)",ok:"Followed rules",auto:"Rules OK by the numbers, not checked in",bad:"Broke a rule"})[stc]+(info.list.length?` · ${info.list.length} trade${info.list.length>1?"s":""} · ${money(info.net)}`:""):"Nothing logged"}`;
+      cells+=`<div class="c st-${stc} ${future?"out":""} ${k===todayTD()?"today":""}" data-hd="${k}" title="${esc(tip)}"></div>`;
+    }
+  }
+  const recentBad=bad.slice(-8).reverse().map(d=>`<tr data-hd="${d.k}"><td class="num">${d.k.slice(5).replace("-","/")}</td><td class="viol">${esc([...d.auto,...(d.broken||[]).map(b=>"✗ "+b)].join(" · "))}</td><td class="r num ${cls(d.net)}">${d.list.length?money(d.net):"–"}</td></tr>`).join("");
+  m.innerHTML=`${propCard()}
+    <div class="grid kpis">
+      <div class="card kpi"><div class="lab">Current streak</div><div class="val num pos">${cur} day${cur===1?"":"s"}</div><div class="hint">in a row without breaking a rule</div></div>
+      <div class="card kpi"><div class="lab">Longest streak</div><div class="val num">${best}</div><div class="hint">days</div></div>
+      <div class="card kpi"><div class="lab">Followed rules</div><div class="val num">${days.length?Math.round(good.length/days.length*100):0}%</div><div class="hint">${good.length} of ${days.length} days</div></div>
+      <div class="card kpi"><div class="lab">Avg day, rules followed</div><div class="val num ${cls(avg(tdGood))}">${isFinite(avg(tdGood))?money(avg(tdGood)):"–"}</div><div class="hint">${tdGood.length} trading days</div></div>
+      <div class="card kpi"><div class="lab">Avg day, rules broken</div><div class="val num ${cls(avg(tdBad))}">${isFinite(avg(tdBad))?money(avg(tdBad)):"–"}</div><div class="hint">${tdBad.length} trading days</div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0">Did I follow my rules?</h2>
+        <select id="hmWeeks" class="acct-sel" style="margin-left:auto">${[13,26,52].map(n=>`<option value="${n}" ${n===weeks?"selected":""}>${n===13?"3 months":n===26?"6 months":"1 year"}</option>`).join("")}</select>
+        <button class="btn primary sm" id="ciToday">Check in today</button></div>
+      <div style="display:flex" class="hm-wrap"><div class="hm-dows"><span></span><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span></div><div class="hm">${cells}</div></div>
+      <div class="hm-legend"><i class="st-none"></i>nothing <i class="st-auto"></i>traded, not checked in <i class="st-ok"></i>followed rules <i class="st-clean"></i>followed rules, no trade (waited) <i class="st-bad"></i>broke a rule
+        <span style="margin-left:auto">Click any day to check in</span></div>
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card"><h3>Rules you break most</h3>${top.length?`<table><tbody style="cursor:default">${top.map(([k,n])=>`<tr><td>${esc(k)}</td><td class="r num">${n}×</td></tr>`).join("")}</tbody></table>`:`<p class="hint">Nothing broken yet. Keep it that way.</p>`}</div>
+      <div class="card"><h3>Recent days you broke a rule</h3>${recentBad?`<table><tbody>${recentBad}</tbody></table>`:`<p class="hint">None.</p>`}</div>
+    </div>
+    <p class="hint">"By the numbers" checks: more than ${st.maxTradesDay} trades, trading after ${st.maxLossesDay} losses, or re-entering within ${st.cooldownMin} min of a loss (only when trade times are known). Change these and your rules in Settings.${st.rulesStart?" Counting from "+st.rulesStart+".":""}</p>`;
+  m.querySelectorAll("[data-hd]").forEach(el=>el.onclick=()=>{ if(!el.classList.contains("out")) openCheckin(el.dataset.hd); });
+  $("#ciToday",m).onclick=()=>openCheckin(todayTD());
+  $("#hmWeeks",m).onchange=async e=>{ S.settings.hmWeeks=+e.target.value; await kvSet("settings",S.settings); render(); };
+}
+function openCheckin(k){
+  const st=S.settings, list=allEnriched().filter(t=>tday(t)===k), info=dayStatus(k,list), ci=S.checkins[k];
+  const rules=st.rules.map(text=>({text, ok: ci ? !!(ci.rules.find(r=>r.text===text)||{}).ok : false}));
+  const [y,mo,d]=k.split("-").map(Number); const date=new Date(y,mo-1,d);
+  const net=list.reduce((a,t)=>a+t.net,0), losses=list.filter(t=>t.result==="Loss").length;
+  const bg=document.createElement("div"); bg.className="modal-bg";
+  bg.innerHTML=`<div class="modal"><div style="display:flex;align-items:center;margin-bottom:12px"><h2 style="margin:0">Check in · ${date.toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric",year:"numeric"})}</h2><button class="btn sm" style="margin-left:auto" id="cX">✕</button></div>
+    <div class="facts"><div><span>Trades</span><b class="num">${list.length}</b></div><div><span>Losses</span><b class="num">${losses}</b></div><div><span>P&amp;L</span><b class="num ${cls(net)}">${list.length?money(net):"–"}</b></div>
+      <div><span>By the numbers</span><b class="${info.auto.length?"neg":"pos"}">${info.auto.length?"Broken":"OK"}</b></div></div>
+    ${info.auto.length?`<p class="viol" style="margin-top:0">${info.auto.map(esc).join("<br>")}</p>`:""}
+    <p class="hint" style="margin:0 0 8px">Tick every rule you followed today. Be honest. No trades because there was no valid setup? That's following the rules.</p>
+    ${rules.map((r,i)=>`<label class="rule-row"><input type="checkbox" data-r="${i}" ${r.ok?"checked":""}><span>${esc(r.text)}</span></label>`).join("")}
+    <div class="row" style="align-items:start;margin-top:10px"><label>Note</label><textarea id="cNote" placeholder="What went well, what to fix tomorrow">${esc(ci?ci.note:"")}</textarea></div>
+    <div style="display:flex;gap:8px">${ci?`<button class="btn danger" id="cDel">Remove check-in</button>`:""}<button class="btn" style="margin-left:auto" id="cAll">All followed</button><button class="btn primary" id="cSave">Save</button></div></div>`;
+  document.body.appendChild(bg);
+  const close=()=>bg.remove();
+  bg.onclick=e=>{ if(e.target===bg) close(); }; $("#cX",bg).onclick=close;
+  $("#cAll",bg).onclick=()=>bg.querySelectorAll("[data-r]").forEach(c=>c.checked=true);
+  const del=$("#cDel",bg); if(del) del.onclick=async()=>{ delete S.checkins[k]; await kvSet("checkins",S.checkins); close(); render(); };
+  $("#cSave",bg).onclick=async()=>{
+    S.checkins[k]={rules:rules.map((r,i)=>({text:r.text,ok:bg.querySelector(`[data-r="${i}"]`).checked})), note:$("#cNote",bg).value, saved:new Date().toISOString()};
+    await kvSet("checkins",S.checkins); close(); render();
+    const allOk=S.checkins[k].rules.every(r=>r.ok)&&!info.auto.length;
+    toast(allOk?"Checked in. Rules followed. Streak protected.":"Checked in. Tomorrow is a new day.");
+  };
+}
+
+// ---------------- Calendar ----------------
+function renderCalendar(m){
+  const T=allEnriched();
+  if(!S.cal){ const last=T.length?T[T.length-1].date:new Date(); S.cal={y:last.getFullYear(),m:last.getMonth()}; }
+  const {y,m:mo}=S.cal;
+  const byDay={};
+  T.forEach(t=>{ const k=tday(t); (byDay[k]=byDay[k]||[]).push(t); });
+  const first=new Date(y,mo,1), start=new Date(y,mo,1-first.getDay());
+  const monthName=first.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+  const todayK=todayTD();
+  let html=propCard()+`<div class="cal-head"><button class="btn sm" data-cal="-1">◀</button><div class="title">${monthName}</div><button class="btn sm" data-cal="1">▶</button>
+    <button class="btn sm" data-cal="0">Latest</button><span class="hint" style="margin-left:auto">Click a day to see its trades</span></div><div class="cal">`;
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d=>html+=`<div class="dow">${d}</div>`);
+  html+=`<div class="dow weekcol">Week</div>`;
+  let mNet=0,mTrades=0,green=0,red=0,best=null,worst=null;
+  for(let w=0;w<6;w++){
+    let wNet=0,wTr=0;
+    for(let d=0;d<7;d++){
+      const day=new Date(start.getFullYear(),start.getMonth(),start.getDate()+w*7+d);
+      const k=dayKey(day), list=byDay[k]||[], inMonth=day.getMonth()===mo;
+      const net=list.reduce((a,t)=>a+t.net,0), wins=list.filter(t=>t.result==="Win").length, dec=list.filter(t=>t.result!=="BE").length;
+      if(inMonth&&list.length){ mNet+=net; mTrades+=list.length; if(net>0)green++; else if(net<0)red++;
+        if(!best||net>best.net)best={k,net}; if(!worst||net<worst.net)worst={k,net}; }
+      if(list.length){ wNet+=net; wTr+=list.length; }
+      const c=["day",inMonth?"":"other",list.length?"has":"",list.length?(net>=0?"win":"loss"):"",k===todayK?"today":""].join(" ");
+      const ds=dayStatus(k,list).status;
+      const dot=ds==="none"?"":`<i class="ddot st-${ds}" title="${ds==="bad"?"Broke a rule":ds==="auto"?"Rules OK by the numbers (not checked in)":"Followed your rules"}"></i>`;
+      html+=`<div class="${c}" ${list.length?`data-day="${k}"`:""}><div class="dn"><span>${day.getDate()}</span>${dot}</div>${list.length?
+        `<div class="pnl num ${cls(net)}">${money(net)}</div><div class="sub">${list.length} trade${list.length>1?"s":""}${dec?" · "+Math.round(wins/dec*100)+"%":""}</div>`:""}</div>`;
+    }
+    html+=`<div class="week weekcol"><div class="lab">Week ${w+1}</div><div class="pnl num ${cls(wNet)}">${wTr?money(wNet):"–"}</div><div class="sub hint">${wTr?wTr+" trades":""}</div></div>`;
+    if(new Date(start.getFullYear(),start.getMonth(),start.getDate()+(w+1)*7).getMonth()!==mo && w>=3) break;
+  }
+  html+=`</div><div class="card month-sum">
+    <div><span>Month P&amp;L</span><b class="num ${cls(mNet)}">${money(mNet)}</b></div>
+    <div><span>Trades</span><b class="num">${mTrades}</b></div>
+    <div><span>Green days</span><b class="num pos">${green}</b></div>
+    <div><span>Red days</span><b class="num neg">${red}</b></div>
+    <div><span>Best day</span><b class="num ${best?cls(best.net):""}">${best?money(best.net):"–"}</b></div>
+    <div><span>Worst day</span><b class="num ${worst?cls(worst.net):""}">${worst?money(worst.net):"–"}</b></div></div>`;
+  if(!T.length) html+=`<div class="empty">No trades yet. Go to <b>Import</b> to load a NinjaTrader or Tradovate export, or your 20 logged trades.</div>`;
+  m.innerHTML=html;
+  m.querySelectorAll("[data-cal]").forEach(b=>b.onclick=()=>{
+    const v=+b.dataset.cal;
+    if(v===0){ S.cal=null; } else { const d=new Date(S.cal.y,S.cal.m+v,1); S.cal={y:d.getFullYear(),m:d.getMonth()}; }
+    render();
+  });
+  m.querySelectorAll("[data-day]").forEach(el=>el.onclick=()=>{ S.dayFilter=el.dataset.day; setView("log"); });
+}
+
+// ---------------- Trades list ----------------
+function filtered(){
+  return allEnriched().filter(t=>{
+    if(S.dayFilter && tday(t)!==S.dayFilter) return false;
+    if(S.onlyUntagged && t.setup) return false;
+    if(S.fDir && t.dir!==S.fDir) return false;
+    if(S.fSetup && (t.setup||"(none)")!==S.fSetup) return false;
+    return true;
+  });
+}
+function renderLog(m){
+  const all=allEnriched(), list=filtered().reverse();
+  const untagged=all.filter(t=>!t.setup).length;
+  const net=list.reduce((a,t)=>a+t.net,0);
+  let html=`<div class="toolbar">`;
+  if(S.dayFilter){ const [y,mo,d]=S.dayFilter.split("-"); html+=`<span class="chip">${mo}/${d}/${y}<button id="clrDay" title="Show all days">×</button></span>`; }
+  html+=`<select id="fDir"><option value="">All directions</option>${OPTS.dir.map(o=>`<option ${S.fDir===o?"selected":""}>${o}</option>`).join("")}</select>
+    <select id="fSetup"><option value="">All setups</option>${[...OPTS.setup,"(none)"].map(o=>`<option ${S.fSetup===o?"selected":""}>${o}</option>`).join("")}</select>
+    <label class="hint"><input type="checkbox" id="fUntag" ${S.onlyUntagged?"checked":""}> Needs tagging only</label>
+    ${untagged?`<span class="pill warn">${untagged} trade${untagged>1?"s":""} need tags</span>`:""}
+    <span style="margin-left:auto" class="hint">${list.length} trades · <b class="num ${cls(net)}">${money(net)}</b></span></div>`;
+  if(!list.length){ html+=`<div class="empty card">No trades here.</div>`; m.innerHTML=html; bindLog(m); return; }
+  html+=`<div class="tablewrap"><table><thead><tr><th>Date</th><th>Time</th><th>Dir</th><th class="r">Points</th><th class="r">Net</th><th>Result</th><th>Exit</th>
+    <th>Setup</th><th>Meter</th><th>Location</th><th class="r">ATR</th><th>Followed</th><th class="r">Score</th><th class="r">Max fav.</th><th class="r">Max adv.</th><th>📷</th><th>Notes</th></tr></thead><tbody>`;
+  for(const t of list){
+    html+=`<tr data-id="${t.id}"><td class="num">${fmtDate(t.date)}</td><td class="num mut">${t.noTime?"–":fmtTime(t.date)}</td>
+      <td>${t.dir}</td><td class="r num ${cls(t.points)}">${pts(t.points)}</td><td class="r num ${cls(t.net)}">${money(t.net)}</td>
+      <td><span class="pill ${t.result==="Win"?"win":t.result==="Loss"?"loss":"be"}">${t.result}</span></td>
+      <td class="mut">${esc(t.outcome)}</td>
+      <td>${t.setup?esc(t.setup):'<span class="pill warn">tag</span>'}</td><td>${esc(t.meter)}</td><td>${esc(t.loc)}</td>
+      <td class="r num">${t.atr??""}</td><td>${esc(t.followed)}</td><td class="r">${scoreBadge(behaviorScore(t))}</td>
+      <td class="r num mut">${t.mfePts!=null?t.mfePts.toFixed(2):""}</td><td class="r num mut">${t.maePts!=null?t.maePts.toFixed(2):""}</td>
+      <td>${t.images&&t.images.length?t.images.length:""}</td><td class="notes-cell mut">${t.link?"🔗 ":""}${esc(t.notes)}</td></tr>`;
+  }
+  html+=`</tbody></table></div><p class="hint">Click a trade to tag it, add notes or paste screenshots. Max fav. / Max adv. = how far it went for / against you (points, from NinjaTrader's MFE / MAE).</p>`;
+  m.innerHTML=html; bindLog(m);
+}
+function bindLog(m){
+  const c=$("#clrDay",m); if(c) c.onclick=()=>{S.dayFilter=null;render();};
+  $("#fDir",m).onchange=e=>{S.fDir=e.target.value;render();};
+  $("#fSetup",m).onchange=e=>{S.fSetup=e.target.value;render();};
+  $("#fUntag",m).onchange=e=>{S.onlyUntagged=e.target.checked;render();};
+  m.querySelectorAll("tbody tr").forEach(tr=>tr.onclick=()=>openEditor(S.trades.find(t=>t.id===tr.dataset.id)));
+}
+
+// ---------------- Stats ----------------
+function wilson(w,n){ if(!n) return [0,1]; const z=1.96,p=w/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d; return [Math.max(0,c-h),Math.min(1,c+h)]; }
+function summary(list){
+  const wins=list.filter(t=>t.result==="Win"), losses=list.filter(t=>t.result==="Loss");
+  const net=list.reduce((a,t)=>a+t.net,0), gp=list.filter(t=>t.net>0).reduce((a,t)=>a+t.net,0), gl=-list.filter(t=>t.net<0).reduce((a,t)=>a+t.net,0);
+  return {n:list.length, w:wins.length, l:losses.length, be:list.length-wins.length-losses.length, net, gp, gl,
+    pf: gl>0?gp/gl:(gp>0?Infinity:NaN), wr:(wins.length+losses.length)?wins.length/(wins.length+losses.length):NaN,
+    exp:list.length?net/list.length:0, pts:list.reduce((a,t)=>a+t.points,0),
+    avgW: wins.length?wins.reduce((a,t)=>a+t.net,0)/wins.length:NaN, avgL: losses.length?-losses.reduce((a,t)=>a+t.net,0)/losses.length:NaN};
+}
+function breakdown(title,list,keyFn,order){
+  const groups={}; list.forEach(t=>{ const k=keyFn(t)||"(not tagged)"; (groups[k]=groups[k]||[]).push(t); });
+  let keys=Object.keys(groups); if(order) keys.sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99));
+  let rows=keys.map(k=>{ const s=summary(groups[k]); return `<tr><td>${esc(k)}</td><td class="r num">${s.n}</td><td class="r num">${pct(s.wr)}</td>
+    <td class="r num ${cls(s.net)}">${money(s.net)}</td><td class="r num">${isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"–"}</td><td class="r num ${cls(s.exp)}">${money(s.exp)}</td></tr>`; }).join("");
+  return `<div class="card"><h3>${title}</h3><table><thead><tr><th></th><th class="r">Trades</th><th class="r">Win %</th><th class="r">Net</th><th class="r">PF</th><th class="r">Per trade</th></tr></thead><tbody style="cursor:default">${rows}</tbody></table></div>`;
+}
+function equitySVG(list){
+  if(list.length<2) return `<div class="hint">Equity curve shows after 2+ trades.</div>`;
+  const W=900,H=220,P=34; let cum=0; const pts_=[0,...list.map(t=>cum+=t.net)];
+  const mn=Math.min(0,...pts_), mx=Math.max(0,...pts_), span=(mx-mn)||1;
+  const x=i=>P+(W-P-10)*i/(pts_.length-1), y=v=>10+(H-30)*(1-(v-mn)/span);
+  const line=pts_.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)).join("");
+  const area=line+`L${x(pts_.length-1)},${y(0)}L${x(0)},${y(0)}Z`;
+  const last=pts_[pts_.length-1], col=last>=0?"#22c55e":"#ef4444";
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none">
+    <line x1="${P}" x2="${W-10}" y1="${y(0)}" y2="${y(0)}" stroke="#3a4450" stroke-dasharray="4 4"/>
+    <path d="${area}" fill="${col}" opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2"/>
+    <text x="2" y="${y(mx)+4}">${moneyShort(mx)}</text><text x="2" y="${y(mn)}">${moneyShort(mn)}</text>
+    <text x="${P}" y="${H-4}">trade 1</text><text x="${W-60}" y="${H-4}">trade ${list.length}</text></svg>`;
+}
+function renderStats(m){
+  const T=allEnriched();
+  if(!T.length){ m.innerHTML=`<div class="empty card">No trades yet.</div>`; return; }
+  const s=summary(T), st=S.settings;
+  const be = isFinite(s.avgW)&&isFinite(s.avgL) ? s.avgL/(s.avgW+s.avgL)
+           : (st.stopTicks*st.tickSize*st.pointValue+st.commission)/((st.targetTicks+st.stopTicks)*st.tickSize*st.pointValue);
+  const [lo,hi]=wilson(s.w,s.w+s.l);
+  let verdict, vcls;
+  if(s.w+s.l<10){ verdict="Too few trades to tell yet"; vcls="mut"; }
+  else if(lo>be){ verdict="Edge confirmed (95% confidence)"; vcls="pos"; }
+  else if(hi<be){ verdict="Losing: win rate is below break-even"; vcls="neg"; }
+  else { verdict="Looks positive, not proven yet"; vcls=""; }
+  const days=new Set(T.map(t=>tday(t))); const perDay={}; T.forEach(t=>{const k=tday(t);perDay[k]=(perDay[k]||0)+1;});
+  const maxDay=Math.max(...Object.values(perDay));
+  // Target what-if using MFE (only trades that have it)
+  const withMfe=T.filter(t=>t.mfePts!=null);
+  let whatIf="";
+  if(withMfe.length>=5){
+    const rows=[]; const cur=withMfe.reduce((a,t)=>a+t.net,0);
+    const maxTp=Math.floor(st.targetTicks*st.tickSize);
+    for(let tp=4;tp<=maxTp;tp++){
+      let net=0;
+      withMfe.forEach(t=>{
+        const pv=(t.pv||st.pointValue)*(t.qty||1), com=t.commission!=null?t.commission:st.commission*(t.qty||1);
+        if(t.mfePts>=tp) net+=tp*pv-com;   // price reached it, so a target this size would have filled
+        else net+=t.net;                   // otherwise the trade ends the same way it did
+      });
+      rows.push(`<tr><td class="num">${tp} pts</td><td class="r num ${cls(net)}">${money(net)}</td><td class="r num ${cls(net-cur)}">${money(net-cur)}</td></tr>`);
+    }
+    whatIf=`<div class="card"><h3>What if the target was smaller?</h3><p class="hint" style="margin-top:0">Uses each trade's max favorable move (MFE). ${withMfe.length} trades with MFE data. Actual: <b class="${cls(cur)}">${money(cur)}</b></p>
+      <table><thead><tr><th>Target</th><th class="r">Would have made</th><th class="r">vs actual</th></tr></thead><tbody style="cursor:default">${rows.join("")}</tbody></table></div>`;
+  }
+  const nearStop=T.filter(t=>t.result==="Win"&&t.maePts!=null&&t.maePts>=st.stopTicks*st.tickSize-1).length;
+  const nearTgt=T.filter(t=>t.result!=="Win"&&t.mfePts!=null&&t.mfePts>=st.targetTicks*st.tickSize-1).length;
+  const hourKey=t=>t.noTime?null:(()=>{const h=t.date.getHours();const ap=h<12?"AM":"PM";return ((h%12)||12)+" "+ap;})();
+  const atrKey=t=>t.atr==null||t.atr===""?null:t.atr<14?"Under 14":t.atr<16?"14–15.9":t.atr<18?"16–17.9":t.atr<=19?"18–19":"Over 19";
+  m.innerHTML=propCard()+`<div class="grid kpis">
+      <div class="card kpi"><div class="lab">Trades</div><div class="val num">${s.n}</div><div class="hint">${s.w}W · ${s.l}L · ${s.be} BE</div></div>
+      <div class="card kpi"><div class="lab">Win rate</div><div class="val num">${pct(s.wr)}</div><div class="hint">break-even ${pct(be)}</div></div>
+      <div class="card kpi"><div class="lab">Net P&amp;L</div><div class="val num ${cls(s.net)}">${money(s.net)}</div><div class="hint">${pts(s.pts)} pts</div></div>
+      <div class="card kpi"><div class="lab">Profit factor</div><div class="val num">${isFinite(s.pf)?s.pf.toFixed(2):"–"}</div><div class="hint">gross ${money(s.gp)} / ${money(s.gl)}</div></div>
+      <div class="card kpi"><div class="lab">Per trade</div><div class="val num ${cls(s.exp)}">${money(s.exp)}</div><div class="hint">avg win ${isFinite(s.avgW)?money(s.avgW):"–"} · loss ${isFinite(s.avgL)?money(s.avgL):"–"}</div></div>
+      <div class="card kpi"><div class="lab">Trading days</div><div class="val num">${days.size}</div><div class="hint">max ${maxDay} trades in one day</div></div>
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card"><h3>Is it an edge?</h3><div class="verdict ${vcls}">${verdict}</div>
+        <div class="hint">Your real win rate is likely between <b>${pct(lo)}</b> and <b>${pct(hi)}</b> (95% range, ${s.w+s.l} decided trades). You need more than <b>${pct(be)}</b> to make money.</div>
+        <div style="position:relative;margin-top:14px" class="bar"><i style="margin-left:${lo*100}%;width:${(hi-lo)*100}%;background:${lo>be?"#22c55e":hi<be?"#ef4444":"#f5b62b"}"></i></div>
+        <div style="position:relative;height:16px"><span style="position:absolute;left:${be*100}%;transform:translateX(-50%);font-size:11px;color:#8b95a3">▲ break-even</span></div>
+        ${maxDay/s.n>0.4&&s.n>=10?`<p class="hint" style="color:var(--gold)">${Math.round(maxDay/s.n*100)}% of your trades are from one day. Spread trades over more days for a fair test.</p>`:""}
+      </div>
+      <div class="card"><h3>Near misses</h3>
+        <p style="margin:0 0 6px">Wins that came within 1 pt of the stop: <b>${nearStop}</b></p>
+        <p style="margin:0 0 6px">Non-wins that got within 1 pt of the target: <b>${nearTgt}</b></p>
+        <p class="hint" style="margin:0">From NinjaTrader's MAE / MFE, so only imported trades count.</p></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>Equity curve</h3>${equitySVG(T)}</div>
+    <div class="grid two" style="margin-top:14px">
+      ${breakdown("By setup",T,t=>t.setup,OPTS.setup)}
+      ${breakdown("By location in range",T,t=>t.loc,OPTS.loc)}
+      ${breakdown("By meter reading",T,t=>t.meter,OPTS.meter)}
+      ${breakdown("Followed meter?",T,t=>t.followed,OPTS.followed)}
+      ${breakdown("By direction",T,t=>t.dir,OPTS.dir)}
+      ${breakdown("By ATR at entry",T,atrKey,["Under 14","14–15.9","16–17.9","18–19","Over 19"])}
+      ${breakdown("By exit",T,t=>t.outcome,OPTS.outcome)}
+      ${breakdown("By hour (entry)",T,hourKey,["12 AM","1 AM","2 AM","3 AM","4 AM","5 AM","6 AM","7 AM","8 AM","9 AM","10 AM","11 AM","12 PM","1 PM","2 PM","3 PM","4 PM","5 PM","6 PM","7 PM","8 PM","9 PM","10 PM","11 PM"])}
+      ${breakdown("By weekday",T,t=>t.date.toLocaleDateString("en-US",{weekday:"long"}),["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"])}
+      ${whatIf}
+    </div>
+    <p class="hint">Groups need about 30 trades each before the numbers mean much.</p>`;
+}
+
+// ---------------- Import ----------------
+function renderImport(m){
+  m.innerHTML=`<div class="importbox">
+    <div class="card"><h2>Import from NinjaTrader</h2>
+      <ol class="steps"><li>In NinjaTrader: <b>New → Trade Performance</b></li><li>Pick the account (e.g. <b>Playback101</b>) and dates, click <b>Generate</b></li>
+        <li>Open the <b>Trades</b> tab, right-click → <b>Export</b> → save the CSV</li><li>Drop that file below. Re-importing the same file never makes duplicates.</li></ol>
+      <div class="drop" id="dropCsv" style="margin-top:14px">Drop the CSV here, or <button class="btn sm" id="pickCsv">choose file</button></div>
+      <input type="file" id="csvFile" accept=".csv,.txt" hidden multiple>
+      <div id="impResult" class="hint" style="margin-top:10px"></div></div>
+    <div class="card"><h2>Import from Tradovate</h2>
+      <ol class="steps"><li>In Tradovate: open the <b>Performance</b> report for your account</li><li>Pick the dates and export it to CSV (<b>Performance.csv</b>)</li>
+        <li>Also export the <b>Orders</b> report (<b>Orders.csv</b>) for the same dates. It tells the journal how each trade closed: Limit = Target, Stop = Stop, Market = Manual</li>
+        <li>Choose the journal account, then drop both files below (one at a time or together, either order). Re-importing never makes duplicates.</li></ol>
+      <div class="row" style="margin-top:12px"><label>Into account</label><select id="tvAcct" class="acct-sel" style="max-width:none">${S.accounts.map(a=>`<option value="${a.id}" ${a.id===tvDefaultAcctId()?"selected":""}>${esc(a.name)} · ${a.instrument}</option>`).join("")}</select></div>
+      <div class="drop" id="dropTv" style="margin-top:10px">Drop Performance.csv and/or Orders.csv here, or <button class="btn sm" id="pickTv">choose file</button></div>
+      <input type="file" id="tvFile" accept=".csv,.txt" hidden multiple>
+      <p class="hint" style="margin:8px 0 0">Trades you already logged by hand get the real fills and keep your tags, notes and screenshots. Matching: same day with the same number of trades → paired in order; otherwise the nearest same-direction trade within 15 min.</p>
+      <div id="tvResult" class="hint" style="margin-top:10px"></div></div>
+    <div class="card"><h2>Your 20 trades from the Excel log</h2>
+      <p class="hint">Adds the 20 trades from NQ_Trade_Log (Oct 6–20) with all your tags and notes. They have dates but no times or MAE/MFE.</p>
+      ${S.seedDone?`<p class="pos" style="font-weight:600">Already added.</p>`:`<button class="btn primary" id="seedBtn">Add my 20 trades</button>`}</div>
+    <div class="card"><h2>Backup &amp; restore</h2>
+      <p class="hint">Your journal lives in this browser on this computer. Save a backup now and then (screenshots included).</p>
+      <div class="toolbar"><button class="btn" id="bk">Save backup (.json)</button><button class="btn" id="rs">Restore backup</button><button class="btn" id="csvOut">Export trades (.csv)</button></div>
+      <input type="file" id="rsFile" accept=".json" hidden></div>
+  </div>`;
+  const pick=$("#csvFile",m);
+  $("#pickCsv",m).onclick=()=>pick.click();
+  pick.onchange=()=>handleCsvFiles([...pick.files]);
+  const dz=$("#dropCsv",m);
+  dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")}; dz.ondragleave=()=>dz.classList.remove("over");
+  dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over");handleCsvFiles([...e.dataTransfer.files]);};
+  const tvSel=$("#tvAcct",m); tvSel.onchange=async()=>{ S.tvAcct=tvSel.value; await kvSet("tvAcct",S.tvAcct); };
+  const tvPick=$("#tvFile",m); $("#pickTv",m).onclick=()=>tvPick.click();
+  tvPick.onchange=()=>handleCsvFiles([...tvPick.files],"#tvResult");
+  const tz=$("#dropTv",m);
+  tz.ondragover=e=>{e.preventDefault();tz.classList.add("over")}; tz.ondragleave=()=>tz.classList.remove("over");
+  tz.ondrop=e=>{e.preventDefault();tz.classList.remove("over");handleCsvFiles([...e.dataTransfer.files],"#tvResult");};
+  const sb=$("#seedBtn",m); if(sb) sb.onclick=importSeed;
+  $("#bk",m).onclick=backup;
+  $("#rs",m).onclick=()=>$("#rsFile",m).click();
+  $("#rsFile",m).onchange=e=>restore(e.target.files[0]);
+  $("#csvOut",m).onclick=exportCSV;
+}
+async function handleCsvFiles(files,boxSel="#impResult"){
+  let added=0,dup=0,bad=0,merged=0,msgs=[],unl={},notes=[];
+  const tvSel=$("#tvAcct"); const tvAcct=tvSel?tvSel.value:tvDefaultAcctId();
+  for(const f of files){
+    try{ const text=await f.text(); const head=parseCSV(text.split(/\r?\n/)[0]||"");
+      const r=isTradovateRows(head)?importTradovateCSV(text,tvAcct):isTradovateOrders(head)?importTradovateOrders(text,tvAcct):importNinjaCSV(text);
+      (r.notes||[]).forEach(n=>notes.push(n)); merged+=r.merged||0; await putMany(r.trades); r.trades.forEach(t=>{ const i=S.trades.findIndex(x=>x.id===t.id); if(i>=0) S.trades[i]=t; else S.trades.push(t); }); added+=r.trades.length-(r.merged||0); dup+=r.dup; bad+=r.bad; Object.entries(r.unlinked).forEach(([k,v])=>unl[k]=(unl[k]||0)+v); }
+    catch(e){ msgs.push(f.name+": "+e.message); }
+  }
+  await reload();
+  const out=`Imported <b>${added}</b> new trade${added===1?"":"s"}${merged?`, updated <b>${merged}</b> existing trade${merged===1?"":"s"} with the real fills / exit type (your tags kept)`:""}${dup?`, skipped ${dup} already in the journal`:""}${bad?`, ${bad} rows couldn't be read`:""}.` + (msgs.length?`<br><span class="neg">${esc(msgs.join(" | "))}</span>`:"")
+    + (notes.length?`<br><span style="color:var(--gold)">${notes.map(esc).join("<br>")}</span>`:"")
+    + (added?` Now tag them in <b>Trades</b> (filter: Needs tagging only).`:"")
+    + (Object.keys(unl).length?`<br><span style="color:var(--gold)">NinjaTrader account ${Object.keys(unl).map(k=>"<b>"+esc(k)+"</b>").join(", ")} isn't linked to a journal account, so those trades went into <b>${esc(acctById(defaultAcctId()).name)}</b>. Link it in Settings → Accounts (NinjaTrader account name).</span>`:"");
+  const box=$(boxSel); if(box) box.innerHTML=out;
+  if(added||merged) toast(`Imported ${added} trades`+(merged?`, updated ${merged}`:""));
+}
+
+// ---------------- Settings ----------------
+function renderSettings(m){
+  const st=S.settings;
+  const f=(k,l,h)=>`<div><label>${l}</label><input type="number" step="any" data-k="${k}" value="${st[k]}"><div class="hint">${h}</div></div>`;
+  const af=(a,k,l,h,type="number")=>`<div><label>${l}</label><input type="${type}" ${type==="number"?'step="any"':""} data-a="${a.id}" data-f="${k}" value="${a[k]??""}" placeholder="${type==="number"?"not set":""}"><div class="hint">${h}</div></div>`;
+  const accts=S.accounts.map(a=>{ const n=S.trades.filter(t=>t.accountId===a.id).length; return `<div class="acct-card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b>${esc(a.name)}</b><span class="acct-tag ${a.kind}">${a.kind}</span><span class="hint">${n} trades</span>
+        <button class="btn sm" style="margin-left:auto" data-clear-acct="${a.id}" ${n?"":"disabled"}>Delete its trades</button><button class="btn sm danger" data-del-acct="${a.id}">Delete account</button></div>
+      <div class="settings-grid">
+        ${af(a,"name","Name","Shown in the account switcher","text")}
+        <div><label>Type</label><select data-a="${a.id}" data-f="kind">${KINDS.map(k=>`<option ${a.kind===k?"selected":""}>${k}</option>`).join("")}</select><div class="hint">Prop shows the pass-progress card</div></div>
+        <div><label>Contract</label><select data-a="${a.id}" data-f="instrument">${Object.keys(INSTRUMENTS).map(k=>`<option ${a.instrument===k?"selected":""}>${k}</option>`).join("")}</select><div class="hint">MNQ = $2/pt, NQ = $20/pt. Switching later keeps old trades as they were.</div></div>
+        ${af(a,"commission","Commission per contract (round turn)","Check your prop firm's fee")}
+        ${af(a,"ntName","NinjaTrader account name","Exactly as in NinjaTrader, so imports land here","text")}
+        ${af(a,"profitTarget","Profit target ($)","To pass the evaluation")}
+        ${af(a,"maxDrawdown","Max drawdown ($)","Trailing from the highest balance")}
+        ${af(a,"dailyLoss","Daily loss limit ($)","Leave blank if none")}
+        ${af(a,"startDate","Start date","Only count trades from this day","date")}
+      </div></div>`; }).join("");
+  m.innerHTML=`<div class="card"><h2>Accounts</h2><p class="hint" style="margin-top:0">Pick the account at the top right. Calendar, Trades and Stats only show that account (or choose All accounts).</p>
+    ${accts}<button class="btn" id="addAcct" style="margin-top:12px">+ Add account</button></div>
+    <div class="card" style="margin-top:14px"><h2>Trade settings</h2><p class="hint" style="margin-top:0">Used for trades you add by hand. Imported NinjaTrader and Tradovate trades use their real fills.</p>
+    <div class="settings-grid">
+      ${f("targetTicks","Target (ticks)","40 ticks = 10 pts")}
+      ${f("stopTicks","Stop (ticks)","35 ticks = 8.75 pts")}
+      ${f("tickSize","Tick size (points)","NQ = 0.25")}
+      ${f("beTicks","Breakeven band (ticks)","Trades within ± this count as BE")}
+    </div></div>
+    <div class="card" style="margin-top:14px"><h2>Discipline rules</h2><p class="hint" style="margin-top:0">These show up in the daily check-in (Discipline tab). One rule per line.</p>
+      <textarea id="rulesBox" style="width:100%;min-height:130px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px">${esc(st.rules.join("\n"))}</textarea>
+      <div class="settings-grid" style="margin-top:12px">
+        ${f("maxTradesDay","Max trades per day","More = rule broken (0 = off)")}
+        ${f("maxLossesDay","Stop after this many losses","Trading after = rule broken (0 = off)")}
+        ${f("cooldownMin","Break after a loss (min)","Re-entering sooner = revenge (0 = off)")}
+        ${f("goodScore","Good behavior score","Recent average below this = behavior slipping (sheet used 80)")}
+        ${f("rollTrades","Edge check: last N trades","Compared against your long-run numbers (20 recommended)")}
+        ${f("behaviorWindow","Behavior check: last N rated trades","Averaged for 'behavior slipping' (10 recommended)")}
+        <div><label>Count rules from</label><input type="date" id="rulesStart" value="${st.rulesStart||""}"><div class="hint">Leave blank to include all history</div></div>
+      </div></div>
+    <div class="card" style="margin-top:14px"><h2>Danger zone</h2><button class="btn danger" id="wipe">Delete all trades</button>
+      <span class="hint" style="margin-left:10px">Save a backup first.</span></div>`;
+  m.querySelectorAll("[data-k]").forEach(i=>i.onchange=async()=>{ const v=parseFloat(i.value); if(isFinite(v)){ S.settings[i.dataset.k]=v; await kvSet("settings",S.settings); toast("Saved"); }});
+  $("#rulesBox",m).onchange=async e=>{ const r=e.target.value.split("\n").map(x=>x.trim()).filter(Boolean); if(r.length){ S.settings.rules=r; await kvSet("settings",S.settings); toast("Rules saved"); } };
+  $("#rulesStart",m).onchange=async e=>{ S.settings.rulesStart=e.target.value; await kvSet("settings",S.settings); toast("Saved"); };
+  m.querySelectorAll("[data-a]").forEach(i=>i.onchange=async()=>{
+    const a=S.accounts.find(x=>x.id===i.dataset.a); if(!a) return; const f=i.dataset.f; let v=i.value;
+    if(i.type==="number") v=v===""?null:parseFloat(v);
+    a[f]=v;
+    if(f==="instrument"){ a.pointValue=INSTRUMENTS[v]; if(v==="MNQ"&&a.commission===5.76) a.commission=1.5; }
+    await saveAccounts(); toast("Saved"); if(["name","kind","instrument"].includes(f)) render();
+  });
+  $("#addAcct",m).onclick=async()=>{ const a=newAccount({name:"Prop account"}); S.accounts.push(a); await saveAccounts(); render(); toast("Account added. Fill in its details."); };
+  m.querySelectorAll("[data-del-acct]").forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.delAcct, n=S.trades.filter(t=>t.accountId===id).length;
+    if(S.accounts.length<=1){ alert("You need at least one account."); return; }
+    const name=acctById(id).name;
+    if(!confirm(n?`Delete "${name}" AND its ${n} trades (tags, notes and screenshots too)? This can't be undone. Save a backup first if you're not sure.`:`Delete "${name}"?`)) return;
+    if(n){ await delMany(S.trades.filter(t=>t.accountId===id).map(t=>t.id)); await reload(); }
+    S.accounts=S.accounts.filter(a=>a.id!==id); if(S.acct===id){ S.acct="all"; await kvSet("acct","all"); }
+    await saveAccounts(); render(); toast(n?`Deleted ${name} and ${n} trades`:`Deleted ${name}`);
+  });
+  m.querySelectorAll("[data-clear-acct]").forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.clearAcct, ids=S.trades.filter(t=>t.accountId===id).map(t=>t.id); if(!ids.length) return;
+    if(!confirm(`Delete all ${ids.length} trades in "${acctById(id).name}"? The account and its settings stay, so you can re-import. Tags, notes and screenshots on these trades will be lost. Save a backup first if you're not sure.`)) return;
+    await delMany(ids); await reload(); toast(`Deleted ${ids.length} trades. Re-import them from the Import tab.`);
+  });
+  $("#wipe",m).onclick=async()=>{ if(confirm("Delete ALL trades and screenshots? This can't be undone.")){ await clearTrades(); await kvSet("seedDone",false); S.seedDone=false; await reload(); toast("All trades deleted"); } };
+}
+
+// ======================================================================
+// Trade editor (tags, notes, screenshots)
+// ======================================================================
+let urlCache=new Map();
+function imgURL(img){ if(!urlCache.has(img.id)) urlCache.set(img.id,URL.createObjectURL(img.blob)); return urlCache.get(img.id); }
+function openEditor(trade){
+  const isNew=!trade;
+  const startAcct=acctById(defaultAcctId());
+  const t=trade?structuredClone(trade):{id:uid(),source:"manual",accountId:startAcct.id,entryTime:new Date().toISOString(),dir:"Long",qty:1,instrument:startAcct.instrument,outcome:"Target",manualPts:null,
+    setup:"",meter:"",loc:"",atr:null,followed:"",notes:"",images:[]};
+  const bg=document.createElement("div"); bg.className="modal-bg";
+  const seg=(field,opts,colorize)=>`<div class="seg" data-field="${field}">${opts.map(o=>`<button type="button" data-v="${esc(o)}" class="${t[field]===o?"on":""} ${colorize?colorize(o):""}">${esc(o)}</button>`).join("")}</div>`;
+  const e=enrich(t);
+  const d=new Date(t.entryTime);
+  const facts = isImported(t) ? `<div class="facts">
+      <div><span>Entry</span><b class="num">${fmtDate(e.date)} ${fmtTime(e.date)}</b></div>
+      <div><span>Direction</span><b>${t.dir} ${t.qty>1?"×"+t.qty:""}</b></div>
+      <div><span>Entry → Exit</span><b class="num">${t.entryPrice} → ${t.exitPrice}</b></div>
+      <div><span>Points</span><b class="num ${cls(e.points)}">${pts(e.points)}</b></div>
+      <div><span>Net</span><b class="num ${cls(e.net)}">${money(e.net)}</b></div>
+      <div><span>Exit</span><b>${esc(t.exitName||t.outcome)}</b></div>
+      <div><span>Max for / against</span><b class="num">${t.mfePts!=null?t.mfePts.toFixed(2):"–"} / ${t.maePts!=null?t.maePts.toFixed(2):"–"}</b></div>
+      <div><span>Account</span><b>${esc(t.account||"")}</b></div></div>` : "";
+  const acctField = `<div class="row"><label>Account</label><select id="eAcct" class="acct-sel" style="max-width:none">${S.accounts.map(a=>`<option value="${a.id}" ${a.id===t.accountId?"selected":""}>${esc(a.name)} · ${a.instrument}</option>`).join("")}</select></div>`;
+  const manualFields = acctField + (t.source==="manual" ? `
+      <div class="row"><label>Contract / qty</label><div style="display:flex;gap:10px;align-items:center">${seg("instrument",Object.keys(INSTRUMENTS))}<input type="number" min="1" step="1" id="eQty" value="${t.qty||1}" style="max-width:90px"><span class="hint">contracts</span></div></div>
+      <div class="row"><label>Date / time</label><div style="display:flex;gap:8px"><input type="date" id="eDate" value="${dayKey(d)}"><input type="time" id="eTime" step="1" value="${t.noTime?"":pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())}"></div></div>
+      <div class="row"><label>Direction</label>${seg("dir",OPTS.dir,o=>o==="Long"?"g":"r")}</div>
+      <div class="row"><label>Outcome</label>${seg("outcome",OPTS.outcome)}</div>
+      <div class="row" id="mpRow" style="${t.outcome==="Manual"?"":"display:none"}"><label>Points (manual exit)</label><input type="number" step="0.25" id="eMp" value="${t.manualPts??""}" placeholder="+4.5 or -6"></div>` : "");
+  bg.innerHTML=`<div class="modal">
+    <div style="display:flex;align-items:center;margin-bottom:14px"><h2 style="margin:0">${isNew?"Add trade":isImported(t)?srcName(t)+" trade":"Trade"}</h2>
+      <button class="btn sm" style="margin-left:auto" id="eClose">✕</button></div>
+    ${facts}${manualFields}
+    <div class="row"><label>Setup</label>${seg("setup",OPTS.setup)}</div>
+    <div class="row"><label>Meter said</label>${seg("meter",OPTS.meter)}</div>
+    <div class="row"><label>Location in range</label>${seg("loc",OPTS.loc)}</div>
+    <div class="row"><label>ATR at entry</label><input type="number" step="0.01" id="eAtr" value="${t.atr??""}" style="max-width:140px"></div>
+    <div class="row"><label>Followed meter?</label>${seg("followed",OPTS.followed,o=>o==="Yes"?"g":"r")}</div>
+    <div class="row" style="align-items:start"><label>Execution<br><span class="hint" style="font-weight:400">✓ followed · ✗ broke it<br>Rate right after entry, before you know the result</span></label><div>
+      ${EXEC.map(r=>`<div class="exrow"><div>${esc(r.label)} <span class="cat">· ${r.cat}${r.pen>30?" · counts double":""}</span></div>
+        <div class="exseg" data-ex="${r.k}">${[["y","✓"],["n","✗"],["","–"]].map(([v,l])=>`<button type="button" data-v="${v}" class="${v} ${((t.exec||{})[r.k]||"")===v?"on":""}">${l}</button>`).join("")}</div></div>`).join("")}
+      <div style="display:flex;align-items:center;gap:10px;margin-top:8px"><button type="button" class="btn sm" id="exAll">All followed</button><span class="hint">Behavior score: <b id="exScore">${scoreText(behaviorScore(t))}</b></span></div>
+    </div></div>
+    <div class="row"><label>Video / link</label><input type="text" id="eLink" value="${esc(t.link||"")}" placeholder="e.g. YouTube link with timestamp"></div>
+    <div class="row" style="align-items:start"><label>Notes</label><textarea id="eNotes">${esc(t.notes)}</textarea></div>
+    <div class="row" style="align-items:start"><label>Screenshots</label><div>
+      <div class="drop" id="eDrop">Paste a screenshot (<b>Ctrl+V</b>), drop an image here, or <button class="btn sm" id="ePick" type="button">choose</button></div>
+      <input type="file" id="eFile" accept="image/*" multiple hidden><div class="thumbs" id="eThumbs"></div></div></div>
+    <div style="display:flex;gap:8px;margin-top:8px">${isNew?"":`<button class="btn danger" id="eDel">Delete trade</button>`}
+      <button class="btn" style="margin-left:auto" id="eCancel">Cancel</button><button class="btn primary" id="eSave">Save</button></div></div>`;
+  document.body.appendChild(bg);
+  const close=()=>{ document.removeEventListener("paste",onPaste); document.removeEventListener("keydown",onKey); bg.remove(); };
+  const drawThumbs=()=>{ $("#eThumbs",bg).innerHTML=t.images.map(i=>`<div class="t"><img src="${imgURL(i)}" data-img="${i.id}"><button class="x" data-rm="${i.id}">×</button></div>`).join("");
+    bg.querySelectorAll("[data-img]").forEach(el=>el.onclick=()=>viewImage(imgURL(t.images.find(i=>i.id===el.dataset.img))));
+    bg.querySelectorAll("[data-rm]").forEach(el=>el.onclick=()=>{ t.images=t.images.filter(i=>i.id!==el.dataset.rm); drawThumbs(); }); };
+  const addFiles=files=>{ files.filter(f=>f.type.startsWith("image/")).forEach(f=>t.images.push({id:uid(),blob:f})); drawThumbs(); };
+  const onPaste=ev=>{ const items=[...(ev.clipboardData||{}).items||[]].filter(i=>i.type.startsWith("image/")); if(items.length){ ev.preventDefault(); addFiles(items.map(i=>i.getAsFile())); } };
+  const onKey=ev=>{ if(ev.key==="Escape") close(); };
+  t.exec={...(t.exec||{})};
+  const drawEx=()=>{ bg.querySelectorAll(".exseg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",(t.exec[g.dataset.ex]||"")===b.dataset.v)));
+    $("#exScore",bg).textContent=scoreText(behaviorScore(t)); };
+  setTimeout(()=>{
+    bg.querySelectorAll(".exseg").forEach(g=>g.onclick=ev=>{ const b=ev.target.closest("button"); if(!b) return; t.exec[g.dataset.ex]=b.dataset.v; drawEx(); });
+    $("#exAll",bg).onclick=()=>{ EXEC.forEach(r=>t.exec[r.k]="y"); drawEx(); };
+  },0);
+  document.addEventListener("paste",onPaste); document.addEventListener("keydown",onKey);
+  drawThumbs();
+  if(isNew) $("#eAcct",bg).onchange=ev=>{ const a=acctById(ev.target.value); t.instrument=a.instrument;
+    bg.querySelectorAll('.seg[data-field="instrument"] button').forEach(x=>x.classList.toggle("on",x.dataset.v===t.instrument)); };
+  bg.querySelectorAll(".seg").forEach(sg=>sg.onclick=ev=>{ const b=ev.target.closest("button"); if(!b) return; const f=sg.dataset.field;
+    t[f]= t[f]===b.dataset.v && !["dir","outcome","instrument"].includes(f) ? "" : b.dataset.v;
+    sg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.v===t[f]));
+    if(f==="outcome"){ const r=$("#mpRow",bg); if(r) r.style.display=t.outcome==="Manual"?"":"none"; } });
+  const dz=$("#eDrop",bg);
+  dz.ondragover=ev=>{ev.preventDefault();dz.classList.add("over")}; dz.ondragleave=()=>dz.classList.remove("over");
+  dz.ondrop=ev=>{ev.preventDefault();dz.classList.remove("over");addFiles([...ev.dataTransfer.files]);};
+  $("#ePick",bg).onclick=()=>$("#eFile",bg).click(); $("#eFile",bg).onchange=ev=>addFiles([...ev.target.files]);
+  $("#eClose",bg).onclick=close; $("#eCancel",bg).onclick=close;
+  bg.onclick=ev=>{ if(ev.target===bg) close(); };
+  const del=$("#eDel",bg); if(del) del.onclick=async()=>{ if(confirm("Delete this trade?")){ await delTrade(t.id); close(); await reload(); toast("Trade deleted"); } };
+  $("#eSave",bg).onclick=async()=>{
+    const atr=$("#eAtr",bg).value; t.atr=atr===""?null:parseFloat(atr);
+    t.accountId=$("#eAcct",bg).value;
+    t.notes=$("#eNotes",bg).value;
+    t.link=$("#eLink",bg).value.trim();
+    if(t.source==="manual"){
+      const ds=$("#eDate",bg).value, ts=$("#eTime",bg).value;
+      if(ds){ const [y,mo,dd]=ds.split("-").map(Number); const [h,mi,se]=(ts||"0:0:0").split(":").map(Number); t.entryTime=new Date(y,mo-1,dd,h||0,mi||0,se||0).toISOString(); t.noTime=!ts; }
+      const mp=$("#eMp",bg); if(mp) t.manualPts=mp.value===""?null:parseFloat(mp.value);
+      t.qty=Math.max(1,parseInt($("#eQty",bg).value)||1);
+      t.pv=INSTRUMENTS[t.instrument]||acctById(t.accountId).pointValue;
+    }
+    await putTrade(t); close(); await reload(); toast("Saved");
+  };
+}
+function viewImage(src){ const v=document.createElement("div"); v.className="viewer"; v.innerHTML=`<img src="${src}">`; v.onclick=()=>v.remove(); document.body.appendChild(v); }
+
+// ======================================================================
+// Backup / restore / CSV export
+// ======================================================================
+const blobToDataURL=b=>new Promise(r=>{const f=new FileReader(); f.onload=()=>r(f.result); f.readAsDataURL(b);});
+function dataURLToBlob(u){ const [h,d]=u.split(","); const mime=(h.match(/data:(.*?);/)||[])[1]||"image/png"; const bin=atob(d); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i); return new Blob([a],{type:mime}); }
+async function backup(){
+  const trades=[]; for(const t of S.trades){ const imgs=[]; for(const i of t.images||[]) imgs.push({id:i.id,data:await blobToDataURL(i.blob)}); trades.push({...t,images:imgs}); }
+  const out={app:"nq-trade-journal",version:2,saved:new Date().toISOString(),settings:S.settings,seedDone:S.seedDone,accounts:S.accounts,checkins:S.checkins,trades};
+  download(`trade-journal-backup-${dayKey(new Date())}.json`,new Blob([JSON.stringify(out)],{type:"application/json"}));
+  await kvSet("lastBackup",new Date().toISOString());
+}
+async function restore(file){
+  if(!file) return;
+  try{
+    const j=JSON.parse(await file.text()); if(j.app!=="nq-trade-journal") throw new Error("Not a Trade Journal backup.");
+    if(Array.isArray(j.accounts)){ j.accounts.forEach(a=>{ if(!S.accounts.some(x=>x.id===a.id)) S.accounts.push(a); }); await saveAccounts(); }
+    const fallback=(S.accounts.find(a=>a.id==="acc-playback")||S.accounts[0]).id;
+    const have=new Set(S.trades.map(t=>t.id)); let n=0;
+    const list=j.trades.filter(t=>!have.has(t.id)).map(t=>{n++; return {...t,accountId:t.accountId||fallback,images:(t.images||[]).map(i=>({id:i.id,blob:dataURLToBlob(i.data)}))};});
+    await putMany(list);
+    if(j.settings){ S.settings={...DEFAULTS,...j.settings}; await kvSet("settings",S.settings); }
+    if(j.seedDone){ S.seedDone=true; await kvSet("seedDone",true); }
+    if(j.checkins){ S.checkins={...j.checkins,...S.checkins}; await kvSet("checkins",S.checkins); }
+    await reload(); toast(`Restored ${n} trades`);
+  }catch(e){ alert("Couldn't restore: "+e.message); }
+}
+function exportCSV(){
+  const head=["Date","Time","Account","Contract","Direction","Qty","Points","Net","Result","Exit","Setup","Meter","Location","ATR","Followed meter","Behavior score",...EXEC.map(r=>r.label),"Max favorable pts","Max adverse pts","Notes","Link","Source"];
+  const q=v=>{ v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  const rows=allEnriched().map(t=>[fmtDate(t.date),t.noTime?"":fmtTime(t.date),acctById(t.accountId).name,isImported(t)?t.instrument:(t.instrument||""),t.dir,t.qty||1,t.points.toFixed(2),t.net.toFixed(2),t.result,t.outcome,t.setup,t.meter,t.loc,t.atr??"",t.followed,behaviorScore(t)??"",...EXEC.map(r=>({y:"Yes",n:"No"})[(t.exec||{})[r.k]]||""),
+    t.mfePts!=null?t.mfePts.toFixed(2):"",t.maePts!=null?t.maePts.toFixed(2):"",t.notes,t.link||"",srcName(t)].map(q).join(","));
+  download(`trades-${dayKey(new Date())}.csv`,new Blob([[head.join(","),...rows].join("\n")],{type:"text/csv"}));
+}
+
+// Dede's trades up to 11/01/2026 (loaded once, only into an empty journal)
+const PRELOAD = null;
+
+// ======================================================================
+// Start
+// ======================================================================
+async function reload(){ S.trades=await getAll()||[]; render(); }
+(async function init(){
+  try{ db=await openDB(); }
+  catch(e){ $("#main").innerHTML=`<div class="empty card">This browser blocked local storage, so the journal can't save. Open the file in Chrome or Edge.</div>`; return; }
+  const st=await kvGet("settings"); if(st) S.settings={...DEFAULTS,...st};
+  S.checkins=(await kvGet("checkins"))||{};
+  if(S.settings.rollDays!==undefined||S.settings.edgeMin!==undefined){ S.settings.rollTrades=20; delete S.settings.rollDays; delete S.settings.edgeMin; await kvSet("settings",S.settings); }
+  S.seedDone=!!(await kvGet("seedDone"));
+  S.tvAcct=await kvGet("tvAcct");
+  S.trades=await getAll()||[];
+  S.accounts=(await kvGet("accounts"))||[];
+  if(!S.accounts.length){ S.accounts=[{...DEFAULT_ACCOUNT}]; await kvSet("accounts",S.accounts); }
+  // Trades from before accounts existed go into the Playback account
+  const orphan=S.trades.filter(t=>!t.accountId||!S.accounts.some(a=>a.id===t.accountId));
+  if(orphan.length){ const def=(S.accounts.find(a=>a.id==="acc-playback")||S.accounts[0]).id; orphan.forEach(t=>t.accountId=def); await putMany(orphan); }
+  // First time on a new browser / empty journal: load the trades that came with this file
+  if(!S.trades.length && !(await kvGet("preloadDone")) && PRELOAD && PRELOAD.trades){
+    PRELOAD.accounts.forEach(pa=>{ if(!S.accounts.some(x=>x.id===pa.id)) S.accounts.push(pa); });
+    await kvSet("accounts",S.accounts);
+    const list=PRELOAD.trades.map(t=>({...t,images:(t.images||[]).map(i=>({id:i.id,blob:dataURLToBlob(i.data)}))}));
+    await putMany(list); S.trades=list;
+    await kvSet("seedDone",true); S.seedDone=true;
+  }
+  await kvSet("preloadDone",true);
+  const savedAcct=await kvGet("acct"); S.acct=savedAcct==="all"||S.accounts.some(a=>a.id===savedAcct)?savedAcct:S.accounts[0].id;
+  fillAcctSelect();
+  $("#acctSel").onchange=async e=>{ S.acct=e.target.value; S.cal=null; S.dayFilter=null; await kvSet("acct",S.acct); fillAcctSelect(); render(); };
+  document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{ if(b.dataset.v!=="log") S.dayFilter=null; setView(b.dataset.v); });
+  $("#addBtn").onclick=()=>openEditor(null);
+  $("#statusChip").onclick=()=>setView("edge");
+  $("#backupBtn").onclick=backup;
+  setView(S.trades.length?"calendar":"import");
+})();
+</script>
+</body>
+</html>
