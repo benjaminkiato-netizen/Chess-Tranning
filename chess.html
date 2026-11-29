@@ -268,7 +268,7 @@ a.playon:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .pl-bot b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pl-bot span{font:12px var(--mono);color:var(--muted)}
 .pl-botpick{font-weight:600;color:var(--accent)}
 .pl-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:820px){.pl-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (min-width:820px){.pl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:96px;border-radius:10px;border:1px solid var(--line);
   background:var(--bg);color:var(--fg);text-decoration:none;font-weight:400;padding:10px}
@@ -820,6 +820,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
       <p class="summary pl-note">Pick a bot, then a time control below. Bots are computer programs run by Lichess users: each one decides which games it accepts.</p>
     </div>
     <div class="pl-grid">
+      <div class="card"><h2>Classical</h2><div class="tcs" id="tcClassical"></div></div>
       <div class="card"><h2>Rapid</h2><div class="tcs" id="tcRapid"></div></div>
       <div class="card"><h2>Blitz</h2><div class="tcs" id="tcBlitz"></div>
         <p class="summary pl-note" id="blitzNote"></p></div>
@@ -5220,7 +5221,7 @@ setTimeout(function restoreView(){
 /* ---------- play live games on Lichess (Board API) ----------
    Lichess only lets outside apps seek Rapid/Classical against random players.
    Blitz works here against a friend or the Lichess computer; random blitz opens Lichess's own pairing. */
-const TCS = {rapid:[[10,0],[15,0],[10,5],[15,10]], blitz:[[3,0],[5,0],[3,2],[5,3]]};
+const TCS = {classical:[[30,0],[30,20]], rapid:[[10,0],[15,0],[10,5],[15,10]], blitz:[[3,0],[5,0],[3,2],[5,3]]};
 S.playOpp ??= "random"; S.playRated ??= true; S.playFriend ??= ""; S.playLevel ??= 3; S.playBot ??= "";
 // bots online right now (Lichess's public list, no login needed), refreshed at most every 2 minutes
 let BOTS = null, botsAt = 0;
@@ -5320,6 +5321,7 @@ function renderPlay(){
       return `<a class="tc ext" href="${LI}/#pool/${t}+${i}" target="_blank" rel="noopener">${label}<em>Opens Lichess ↗</em></a>`;
     return `<button class="tc" data-t="${t}" data-i="${i}" ${pending || !S.token ? "disabled" : ""}>${label}</button>`;
   };
+  $("tcClassical").innerHTML = TCS.classical.map(x => tile("classical", x)).join("");
   $("tcRapid").innerHTML = TCS.rapid.map(x => tile("rapid", x)).join("");
   $("tcBlitz").innerHTML = TCS.blitz.map(x => tile("blitz", x)).join("");
   $("blitzNote").textContent = S.playOpp === "random"
