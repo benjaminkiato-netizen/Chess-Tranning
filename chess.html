@@ -2355,7 +2355,8 @@ function sound(kind){
     else if(kind==="promote"){ if(!sample(ac, t, "cc-promote")) knock(ac, t, 1400, .06, 1.2); }
     else if(kind==="capture"){ if(!sample(ac, t, "cc-capture")){ knock(ac, t, 1000, .08, 1.6); knock(ac, t+.045, 1700, .05, .9); } }
     else if(kind==="check"){ if(!sample(ac, t, "cc-check")){ knock(ac, t, 1400, .06, 1.2); tone(ac, t+.03, 880, .18, .12, "triangle"); } }
-    else if(kind==="error") tone(ac, t, 160, .22, .25, "square");
+    // wrong move: a soft, quiet falling two-note "nope" (was a loud square-wave buzz)
+    else if(kind==="error"){ tone(ac, t, 392, .13, .06); tone(ac, t+.1, 311, .2, .05); }
     else if(kind==="solved") [523, 659, 784].forEach((f,i) => tone(ac, t+i*.09, f, .3, .18, "triangle"));
     else if(kind==="win") [523, 659, 784, 1047].forEach((f,i) => tone(ac, t+i*.11, f, i===3 ? .6 : .3, .2, "triangle"));
     else if(kind==="loss") [494, 392, 311].forEach((f,i) => tone(ac, t+i*.16, f, i===2 ? .6 : .35, .2, "triangle"));
