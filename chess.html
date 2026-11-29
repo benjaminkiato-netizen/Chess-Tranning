@@ -258,6 +258,15 @@ a.playon:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .pl-opp input[type=text],.pl-opp select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:14px}
 .pl-rated{display:flex;align-items:center;gap:8px}
 .pl-rated input{accent-color:var(--accent)}
+.pl-bots{margin-top:12px}
+.pl-bots-hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.pl-bots-hd b{margin-right:auto}
+.pl-bots-hd input,.pl-bots-hd select{font:inherit;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg)}
+.pl-bots-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;max-height:330px;overflow:auto;padding-right:4px}
+.pl-bot{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.pl-bot:hover{border-color:var(--muted)} .pl-bot.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.pl-bot b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pl-bot span{font:12px var(--mono);color:var(--muted)}
+.pl-botpick{font-weight:600;color:var(--accent)}
 .pl-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:820px){.pl-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .tcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -799,8 +808,16 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
           <input type="text" id="plFriend" placeholder="their Lichess username" autocomplete="off" spellcheck="false"></label>
         <label for="opp-ai"><input type="radio" name="opp" id="opp-ai" value="ai"> Lichess computer
           <select id="plLevel" aria-label="Computer level"></select></label>
+        <label for="opp-bot"><input type="radio" name="opp" id="opp-bot" value="bot"> A Lichess bot <span class="pl-botpick" id="plBotPick"></span></label>
       </fieldset>
       <label for="plRated" class="inline-check pl-rated"><input type="checkbox" id="plRated"> Rated</label>
+    </div>
+    <div class="card pl-bots" id="plBots" hidden>
+      <div class="pl-bots-hd"><b>Bots online now</b><input type="search" id="plBotQ" placeholder="Search bots…" autocomplete="off" spellcheck="false">
+        <select id="plBotSort" aria-label="Sort bots"><option value="blitz">Blitz rating</option><option value="rapid">Rapid rating</option><option value="name">Name</option></select>
+        <button id="plBotReload" title="Refresh the list">↻</button></div>
+      <div class="pl-bots-list" id="plBotList"><p class="summary">Loading…</p></div>
+      <p class="summary pl-note">Pick a bot, then a time control below. Bots are computer programs run by Lichess users: each one decides which games it accepts.</p>
     </div>
     <div class="pl-grid">
       <div class="card"><h2>Rapid</h2><div class="tcs" id="tcRapid"></div></div>
@@ -5204,7 +5221,29 @@ setTimeout(function restoreView(){
    Lichess only lets outside apps seek Rapid/Classical against random players.
    Blitz works here against a friend or the Lichess computer; random blitz opens Lichess's own pairing. */
 const TCS = {rapid:[[10,0],[15,0],[10,5],[15,10]], blitz:[[3,0],[5,0],[3,2],[5,3]]};
-S.playOpp ??= "random"; S.playRated ??= true; S.playFriend ??= ""; S.playLevel ??= 3;
+S.playOpp ??= "random"; S.playRated ??= true; S.playFriend ??= ""; S.playLevel ??= 3; S.playBot ??= "";
+// bots online right now (Lichess's public list, no login needed), refreshed at most every 2 minutes
+let BOTS = null, botsAt = 0;
+async function loadBots(force){
+  if(BOTS && !force && Date.now() - botsAt < 120e3) return BOTS;
+  $("plBotList").innerHTML = '<p class="summary">Loading…</p>';
+  try{
+    const r = await fetch(LI + "/api/bot/online?nb=200", {headers: {Accept: "application/x-ndjson"}});
+    BOTS = (await r.text()).split("\n").filter(Boolean).map(l => JSON.parse(l)).filter(b => !b.disabled && !b.tosViolation);
+    botsAt = Date.now();
+  }catch(e){ BOTS = BOTS || []; $("plBotList").innerHTML = '<p class="summary">Couldn\'t load the bot list from Lichess. Try ↻.</p>'; return BOTS; }
+  return BOTS;
+}
+function renderBots(){
+  if(!BOTS) return;
+  const q = $("plBotQ").value.trim().toLowerCase(), sort = $("plBotSort").value;
+  const r = (b, k) => b.perfs?.[k]?.rating ?? 0;
+  const list = BOTS.filter(b => !q || b.username.toLowerCase().includes(q))
+    .sort((a, b) => sort === "name" ? a.username.localeCompare(b.username) : r(b, sort) - r(a, sort));
+  $("plBotList").innerHTML = list.map(b => `<button class="pl-bot${b.username === S.playBot ? " on" : ""}" data-u="${esc(b.username)}" title="${esc(b.profile?.bio || "")}">
+      <b>${esc(b.username)}</b><span>Blitz ${r(b, "blitz") || "–"} · Rapid ${r(b, "rapid") || "–"}</span></button>`).join("")
+    || '<p class="summary">No bots match.</p>';
+}
 let evReady = null, evAbort = null, pending = null, live = null, liveTick = 0, pendTick = 0, ongoing = {};
 const FORM = {"Content-Type":"application/x-www-form-urlencoded"};
 const scopeHelp = st => (st === 401 || st === 403)
@@ -5248,7 +5287,7 @@ function onEvent(e){
     if(!$("play").hidden) renderPlay();
   } else if(e.type === "challengeDeclined" && pending?.kind === "friend" && e.challenge?.id === pending.id){
     pending = null; clearInterval(pendTick);
-    playMsg(`${esc(S.playFriend)} declined the challenge${e.challenge.declineReason ? `: ${esc(e.challenge.declineReason)}` : "."}`, true); renderPlay();
+    playMsg(`${esc(e.challenge.destUser?.name || S.playFriend)} declined the challenge${e.challenge.declineReason ? `: ${esc(e.challenge.declineReason)}` : "."}${S.playOpp === "bot" ? " Try another bot or time control." : ""}`, true); renderPlay();
   }
 }
 
@@ -5267,6 +5306,9 @@ function renderPlay(){
     playMsg(`Add your Lichess token first (Today tab → Choose themes and settings). It needs "Play games with the board API" and "Create, accept, decline challenges" ticked.`, true);
   }
   $("opp-"+S.playOpp).checked = true;
+  $("plBots").hidden = S.playOpp !== "bot";
+  $("plBotPick").textContent = S.playOpp === "bot" && S.playBot ? `· ${S.playBot}` : "";
+  if(S.playOpp === "bot") loadBots().then(renderBots);
   $("plFriend").value = S.playFriend; $("plRated").checked = S.playRated;
   $("plRated").disabled = S.playOpp === "ai";
   $("plRated").parentElement.title = S.playOpp === "ai" ? "Games against the computer are never rated" : "";
@@ -5281,7 +5323,7 @@ function renderPlay(){
   $("tcRapid").innerHTML = TCS.rapid.map(x => tile("rapid", x)).join("");
   $("tcBlitz").innerHTML = TCS.blitz.map(x => tile("blitz", x)).join("");
   $("blitzNote").textContent = S.playOpp === "random"
-    ? "Lichess doesn't let outside apps pair blitz with random players, so these open Lichess's own quick pairing. Pick a friend or the computer to play blitz here."
+    ? "Lichess doesn't let outside apps pair blitz with random players, so these open Lichess's own quick pairing. Pick a friend, a bot or the computer to play blitz here."
     : "";
   document.querySelectorAll("#play button.tc").forEach(b => b.onclick = () => startPlay(+b.dataset.t, +b.dataset.i));
   // waiting box
@@ -5290,7 +5332,7 @@ function renderPlay(){
   if(pending){
     const s = Math.floor((Date.now() - pending.started)/1000);
     const what = pending.kind === "seek" ? `Looking for an opponent · ${pending.t}+${pending.inc} ${S.playRated ? "rated" : "casual"}`
-      : pending.kind === "friend" ? `Waiting for ${esc(S.playFriend)} to accept · ${pending.t}+${pending.inc}`
+      : pending.kind === "friend" ? `Waiting for ${esc(pending.who || S.playFriend)} to accept · ${pending.t}+${pending.inc}`
       : `Starting a game against the computer · ${pending.t}+${pending.inc}`;
     pb.innerHTML = `<span class="spin" aria-hidden="true"></span><span>${what} · <span class="num">${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}</span></span><button id="plCancel">Cancel</button>`;
     $("plCancel").onclick = cancelPending;
@@ -5308,6 +5350,7 @@ async function startPlay(t, inc){
   catch(e){ playMsg(scopeHelp(e.status) || "Couldn't connect to Lichess. Check your internet connection.", true); return; }
   S.lastPlay = {t, inc, opp: S.playOpp}; save();
   if(S.playOpp === "friend") return vsFriend(t, inc);
+  if(S.playOpp === "bot"){ if(!S.playBot){ playMsg("Pick a bot from the list first.", true); return; } return vsFriend(t, inc, S.playBot); }
   if(S.playOpp === "ai") return vsComputer(t, inc);
   return seek(t, inc);
 }
@@ -5340,16 +5383,16 @@ async function vsComputer(t, inc){
     if(pending && pending.kind === "ai"){ pending = null; clearInterval(pendTick); openLive(g.id); }
   }catch(e){ failPending("Couldn't reach Lichess. Check your internet connection."); }
 }
-async function vsFriend(t, inc){
-  const u = S.playFriend.trim();
+async function vsFriend(t, inc, bot){
+  const u = (bot || S.playFriend).trim();
   if(!u){ playMsg("Type your friend's Lichess username first.", true); $("plFriend").focus(); return; }
   const body = new URLSearchParams({rated: String(S.playRated), "clock.limit": String(t*60), "clock.increment": String(inc), color: "random", variant: "standard"});
   try{
     const res = await fetch(`${LI}/api/challenge/${encodeURIComponent(u)}`, {method:"POST", headers: authHeaders(FORM), body});
     if(res.status === 404) return playMsg(`Lichess has no player called "${esc(u)}".`, true);
-    if(!res.ok) return playMsg(scopeHelp(res.status) || `Lichess didn't send the challenge (${res.status}). Your friend may not accept challenges.`, true);
+    if(!res.ok) return playMsg(scopeHelp(res.status) || `Lichess didn't send the challenge (${res.status}). ${bot ? "This bot may be busy or not taking challenges right now: try another one." : "Your friend may not accept challenges."}`, true);
     const d = await res.json(), c = d.challenge || d;
-    beginPending({kind:"friend", id: c.id, t, inc});
+    beginPending({kind:"friend", id: c.id, t, inc, who: u, bot: !!bot});
   }catch(e){ playMsg("Couldn't reach Lichess. Check your internet connection.", true); }
 }
 function cancelPending(){
@@ -5636,6 +5679,9 @@ $("board").addEventListener("wheel", e => {
 document.querySelectorAll('#play input[name="opp"]').forEach(r => r.onchange = () => { S.playOpp = r.value; save(); playMsg(""); renderPlay(); });
 $("plFriend").oninput = e => { S.playFriend = e.target.value.trim(); save(); };
 $("plFriend").onfocus = () => { if(S.playOpp !== "friend"){ S.playOpp = "friend"; save(); renderPlay(); } };
+$("plBotList").onclick = e => { const b = e.target.closest("[data-u]"); if(!b) return; S.playBot = b.dataset.u; S.playOpp = "bot"; save(); playMsg(""); renderPlay(); };
+$("plBotQ").oninput = renderBots; $("plBotSort").onchange = renderBots;
+$("plBotReload").onclick = () => loadBots(true).then(renderBots);
 $("plLevel").onchange = e => { S.playLevel = +e.target.value; S.playOpp = "ai"; save(); renderPlay(); };
 $("plRated").onchange = e => { S.playRated = e.target.checked; save(); };
 </script>
