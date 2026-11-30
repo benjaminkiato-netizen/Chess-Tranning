@@ -25,15 +25,12 @@
   ];
   const SETS = [
     { id: 'classic', name: 'Classic' },   // the site's original pieces
-    { id: 'cartoon', name: 'Cartoon' },
-    { id: 'geometric', name: 'Geometric' },
-    { id: 'outlined', name: 'Outlined' },
     { id: 'flat', name: 'Flat' },
     { id: 'soft', name: 'Soft', top: '-23%' },   // drawn lower in its image, so lifted more
   ];
   const KEYS = ['w', 'b'].flatMap((c) => [...'kqrbnp'].map((p) => c + p));
   const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
-  const curSet = () => { const s = read(PKEY, 'cartoon'); return SETS.some((x) => x.id === s) ? s : 'cartoon'; };
+  const curSet = () => { const s = read(PKEY, 'soft'); return SETS.some((x) => x.id === s) ? s : 'soft'; };
   const pieceUrl = (k, set) => `${BASE}${set || curSet()}/${k}.png?v=${V}`;
 
   function applyBoard(id) {
