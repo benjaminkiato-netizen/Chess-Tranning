@@ -52,6 +52,14 @@ tbody tr:hover{background:var(--panel2)}
 .toolbar select,.toolbar input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:rgba(59,130,246,.15);color:#9cc1ff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600}
 .chip button{background:none;border:0;color:inherit;cursor:pointer;font-size:15px;padding:0}
+.sess{margin-bottom:14px} .sess-hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sess input[type=text]{width:100%} .sess input[type=time]{width:auto;padding:4px 8px}
+.sess-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:12px;align-items:start}
+@media (max-width:900px){ .sess-grid{grid-template-columns:1fr} }
+.sess-side label input{margin-left:6px}
+.sess-list{display:flex;flex-direction:column;gap:4px;max-height:340px;overflow:auto}
+.sess-tr{display:grid;grid-template-columns:62px 1fr 56px auto auto;gap:8px;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.sess-at{font-family:ui-monospace,Menlo,monospace;color:var(--gold,#e3b45a);text-align:right} .sess-at.auto{opacity:.75;font-style:italic} .sess-at.none{color:var(--mut,#888)}
 .yt-box{margin-top:10px}
 .yt-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
 .yt-frame iframe, .yt-frame #ytPlayer{position:absolute;inset:0;width:100%;height:100%}
@@ -137,7 +145,7 @@ tr.sel td{background:rgba(59,130,246,.12)}
 .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .seg button.on.g{background:#15803d;border-color:#15803d}
 .seg button.on.r{background:#b91c1c;border-color:#b91c1c}
-.modal input[type=text],.modal input[type=number],.modal input[type=date],.modal input[type=time],.modal textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+.sess input[type=text],.sess input[type=time],.modal input[type=text],.modal input[type=number],.modal input[type=date],.modal input[type=time],.modal textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
 .modal textarea{min-height:80px;resize:vertical}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;background:var(--panel2);border-radius:10px;padding:12px;margin-bottom:16px}
 .facts div span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase}
@@ -254,7 +262,7 @@ const DEFAULTS = {tickSize:0.25, targetTicks:40, stopTicks:35, pointValue:20, co
   goodScore:80, rollTrades:20, behaviorWindow:10,
   rules:["No revenge trading","No more than 3 trades today","Was patient: only took valid setups",
          "Done for the day if not filled after a loss","Waited for the right candle to form"]};
-const S = {trades:[], accounts:[], acct:"all", checkins:{}, settings:{...DEFAULTS}, view:"calendar", cal:null, dayFilter:null, onlyUntagged:false, sel:new Set(),
+const S = {trades:[], accounts:[], acct:"all", checkins:{}, settings:{...DEFAULTS}, view:"calendar", cal:null, dayFilter:null, onlyUntagged:false, sel:new Set(), sessions:{},
            fDir:"", fSetup:"", seedDone:false};
 const OPTS = {
   setup:["Range","Staircase","Other"],
@@ -996,7 +1004,8 @@ function renderLog(m){
   const shown=new Set(list.map(t=>t.id)); for(const id of [...S.sel]) if(!shown.has(id)) S.sel.delete(id);
   html+=`<div class="selbar" id="selBar" hidden><b id="selN"></b><button class="btn sm danger" id="selDel">Delete selected</button><button class="btn sm" id="selClr">Clear</button>
     <span class="hint">Shift-click to select a range</span></div>`;
-  if(!list.length){ html+=`<div class="empty card">No trades here.</div>`; m.innerHTML=html; bindLog(m); return; }
+  if(S.dayFilter) html+=`<div class="card sess" id="sess"></div>`;
+  if(!list.length){ html+=`<div class="empty card">No trades here.</div>`; m.innerHTML=html; bindLog(m); if(S.dayFilter) drawSession($("#sess",m),S.dayFilter,list); return; }
   html+=`<div class="tablewrap"><table><thead><tr><th class="selcell"><input type="checkbox" id="selAll" title="Select every trade shown"></th><th>Date</th><th>Time</th><th>Dir</th><th class="r">Points</th><th class="r">Net</th><th>Result</th><th>Exit</th>
     <th>Setup</th><th>Location</th><th class="r">ATR</th><th class="r">Score</th><th class="r">Max fav.</th><th class="r">Max adv.</th><th>📷</th><th>Notes</th></tr></thead><tbody>`;
   for(const t of list){
@@ -1011,6 +1020,7 @@ function renderLog(m){
   }
   html+=`</tbody></table></div><p class="hint">Click a trade to tag it, add notes or paste screenshots. Max fav. / Max adv. = how far it went for / against you (points, from NinjaTrader's MFE / MAE).</p>`;
   m.innerHTML=html; bindLog(m);
+  if(S.dayFilter) drawSession($("#sess",m),S.dayFilter,list);
 }
 function bindLog(m){
   const c=$("#clrDay",m); if(c) c.onclick=()=>{S.dayFilter=null;render();};
@@ -1297,6 +1307,70 @@ function ytAPI(){
     const sc=document.createElement("script"); sc.src="https://www.youtube.com/iframe_api"; sc.onerror=()=>{ ytReady=null; rej(); }; document.head.appendChild(sc);
   });
 }
+// ======================================================================
+// Session video: one YouTube video for a whole day. Each of the day's trades gets a timestamp, set by hand
+// ("Set ⏱" at the right moment) or worked out from the clock time the recording started. Extra labelled
+// timestamps can be added too.
+// ======================================================================
+let sessYT=null, sessTick=0;
+const fmtVS=s=>{ s=Math.max(0,Math.floor(s)); const h=Math.floor(s/3600), mm=Math.floor(s%3600/60), x=s%60; return (h?h+":"+pad(mm):mm)+":"+pad(x); };
+const secOfDay=d=>d.getHours()*3600+d.getMinutes()*60+d.getSeconds();
+function sessTradeTime(sess,t){   // where trade t is in the session video: set by hand, or from the recording start time
+  if(sess.tstamp&&sess.tstamp[t.id]!=null) return {s:sess.tstamp[t.id],auto:false};
+  if(sess.rec&&!t.noTime){ const [h,mi,se]=sess.rec.split(":").map(Number); let off=secOfDay(t.date)-(h*3600+mi*60+(se||0));
+    if(off<0) off+=86400;   // the session ran past midnight
+    if(off<14*3600) return {s:off,auto:true}; }
+  return null;
+}
+async function saveSessions(){ await kvSet("sessions",S.sessions); }
+function drawSession(el,day,list){
+  try{ clearInterval(sessTick); sessYT&&sessYT.destroy(); }catch(e){} sessYT=null;
+  const sess=S.sessions[day]||{link:"",rec:"",stamps:[],tstamp:{}};
+  const trades=[...list].filter(t=>!t.noTime||true).sort((a,b)=>a.date-b.date);
+  const v=ytParse(sess.link);
+  const tagged=trades.filter(t=>sessTradeTime(sess,t)).length;
+  el.innerHTML=`<div class="sess-hd"><h3 style="margin:0">🎥 Session video</h3>
+      ${v&&trades.length?`<span class="pill ${tagged===trades.length?"win":"warn"}">${tagged} of ${trades.length} trade${trades.length>1?"s":""} tagged in the video</span>`:""}</div>
+    <input type="text" id="sLink" value="${esc(sess.link)}" placeholder="Paste the YouTube link of this day's recording (unlisted works)">
+    ${v?`<div class="sess-grid"><div><div class="yt-frame"><div id="sPlayer"></div></div></div>
+      <div class="sess-side">
+        <label class="hint">Recording started at (clock time) <input type="time" step="1" id="sRec" value="${esc(sess.rec||"")}"></label>
+        <p class="hint" style="margin:2px 0 8px">Fill this in and every trade's timestamp is worked out from its entry time. Or go to each trade in the video and press <b>Set ⏱</b>.</p>
+        <div class="sess-list" id="sTrades">${trades.map((t,i)=>{ const at=sessTradeTime(sess,t);
+          return `<div class="sess-tr" data-id="${t.id}"><b>Trade ${i+1}</b><span class="mut">${t.noTime?"":fmtTime(t.date)} · ${t.dir} · <span class="${cls(t.net)}">${money(t.net)}</span></span>
+            <span class="sess-at ${at?(at.auto?"auto":""):"none"}" title="${at?(at.auto?"Worked out from the recording start time":"Set by you"):"Not tagged yet"}">${at?fmtVS(at.s):"–:––"}</span>
+            <button type="button" class="btn sm" data-go="${t.id}" ${at?"":"disabled"} title="Jump to this trade">▶</button>
+            <button type="button" class="btn sm" data-set="${t.id}" title="This trade is at the video's current time">Set ⏱</button></div>`; }).join("")||'<p class="hint">No trades this day.</p>'}</div>
+        <div class="yt-add" style="margin-top:12px"><input type="text" id="sLabel" placeholder="Extra timestamp, e.g. Missed setup" maxlength="80"><button type="button" class="btn sm primary" id="sAdd">+ Timestamp</button></div>
+        <div class="yt-stamps" id="sStamps"></div>
+      </div></div>`:`<p class="hint" style="margin:6px 0 0">One video for the whole session. Each trade of the day gets its own timestamp.</p>`}`;
+  const store=async()=>{ if(sess.link||sess.rec||(sess.stamps||[]).length) S.sessions[day]=sess; else delete S.sessions[day]; await saveSessions(); };
+  $("#sLink",el).onchange=async e=>{ sess.link=e.target.value.trim(); await store(); drawSession(el,day,list); };
+  if(!v) return;
+  const cur=()=>{ try{ return sessYT&&sessYT.getCurrentTime?sessYT.getCurrentTime():0; }catch(e){ return 0; } };
+  const seek=s=>{ try{ sessYT.seekTo(s,true); sessYT.playVideo(); }catch(e){} };
+  const drawStamps=()=>{ sess.stamps=(sess.stamps||[]).sort((a,b)=>a.s-b.s);
+    $("#sStamps",el).innerHTML=sess.stamps.map((x,i)=>`<div class="yt-stamp" data-s="${x.s}"><b>${fmtVS(x.s)}</b><span>${esc(x.label||"")}</span><button type="button" class="x" data-rm="${i}">✕</button></div>`).join(""); };
+  drawStamps();
+  ytAPI().then(YT=>{ if(!document.body.contains(el)) return;
+    sessYT=new YT.Player($("#sPlayer",el),{videoId:v.id,playerVars:{start:S.sessSeek??v.start??0,rel:0,modestbranding:1,playsinline:1},
+      events:{onReady:()=>{ if(S.sessSeek!=null){ seek(S.sessSeek); S.sessSeek=null; } }}}); })
+    .catch(()=>{ $("#sPlayer",el).outerHTML=`<p class="hint" style="padding:16px;color:#fff">Couldn't load YouTube's player. <a href="${esc(sess.link)}" target="_blank" rel="noopener">Open the video ↗</a></p>`; });
+  sessTick=setInterval(()=>{ const b=$("#sAdd",el); if(!b){ clearInterval(sessTick); return; } b.textContent=sessYT?"+ Add at "+fmtVS(cur()):"+ Timestamp"; },400);
+  $("#sRec",el).onchange=async e=>{ sess.rec=e.target.value; await store(); drawSession(el,day,list); };
+  $("#sTrades",el).onclick=async ev=>{
+    const go=ev.target.closest("[data-go]"), set=ev.target.closest("[data-set]");
+    if(go){ const at=sessTradeTime(sess,trades.find(t=>t.id===go.dataset.go)); if(at) seek(at.s); return; }
+    if(set&&sessYT){ (sess.tstamp||={})[set.dataset.set]=Math.floor(cur()); await store();
+      const row=set.closest(".sess-tr"), at=sessTradeTime(sess,trades.find(t=>t.id===set.dataset.set)), lab=row.querySelector(".sess-at");
+      lab.textContent=fmtVS(at.s); lab.className="sess-at"; row.querySelector("[data-go]").disabled=false;
+      const n=trades.filter(t=>sessTradeTime(sess,t)).length, pill=el.querySelector(".sess-hd .pill"); if(pill){ pill.textContent=`${n} of ${trades.length} trade${trades.length>1?"s":""} tagged in the video`; pill.className="pill "+(n===trades.length?"win":"warn"); } }
+  };
+  const add=async()=>{ if(!sessYT) return; (sess.stamps||=[]).push({s:Math.floor(cur()),label:$("#sLabel",el).value.trim()}); $("#sLabel",el).value=""; await store(); drawStamps(); };
+  $("#sAdd",el).onclick=add; $("#sLabel",el).onkeydown=ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); add(); } };
+  $("#sStamps",el).onclick=async ev=>{ const rm=ev.target.closest("[data-rm]"); if(rm){ sess.stamps.splice(+rm.dataset.rm,1); await store(); drawStamps(); return; }
+    const st=ev.target.closest("[data-s]"); if(st) seek(+st.dataset.s); };
+}
 function openEditor(trade){
   const isNew=!trade;
   const startAcct=acctById(defaultAcctId());
@@ -1326,6 +1400,9 @@ function openEditor(trade){
     <div style="display:flex;align-items:center;margin-bottom:14px"><h2 style="margin:0">${isNew?"Add trade":isImported(t)?srcName(t)+" trade":"Trade"}</h2>
       <button class="btn sm" style="margin-left:auto" id="eClose">✕</button></div>
     ${facts}
+    ${(()=>{ const day=tday(enrich(t)), sess=S.sessions[day]; if(!sess||!ytParse(sess.link)) return "";
+      const at=sessTradeTime(sess,enrich(t));
+      return `<div class="row"><label>Session video</label><div><button type="button" class="btn sm" id="eSess">▶ Watch ${at?"this trade ("+fmtVS(at.s)+")":"the session"} in the day's video</button></div></div>`; })()}
     <div class="row" style="align-items:start"><label>Video / link</label><div>
       <input type="text" id="eLink" value="${esc(t.link||"")}" placeholder="Paste your YouTube link (unlisted works)">
       <div class="yt-box" id="ytBox" hidden><div class="yt-frame"><div id="ytPlayer"></div></div>
@@ -1410,6 +1487,8 @@ function openEditor(trade){
   dz.ondrop=ev=>{ev.preventDefault();dz.classList.remove("over");addFiles([...ev.dataTransfer.files]);};
   $("#ePick",bg).onclick=()=>$("#eFile",bg).click(); $("#eFile",bg).onchange=ev=>addFiles([...ev.target.files]);
   $("#eClose",bg).onclick=close; $("#eCancel",bg).onclick=close;
+  const es=$("#eSess",bg); if(es) es.onclick=()=>{ const et=enrich(t), sess=S.sessions[tday(et)], at=sessTradeTime(sess,et);
+    S.sessSeek=at?at.s:null; S.dayFilter=tday(et); close(); setView("log"); setTimeout(()=>$("#sess")?.scrollIntoView({behavior:"smooth",block:"start"}),50); };
   bg.onclick=ev=>{ if(ev.target===bg) close(); };
   const del=$("#eDel",bg); if(del) del.onclick=async()=>{ if(confirm("Delete this trade?")){ await delTrade(t.id); close(); await reload(); toast("Trade deleted"); } };
   $("#eSave",bg).onclick=async()=>{
@@ -1436,7 +1515,7 @@ const blobToDataURL=b=>new Promise(r=>{const f=new FileReader(); f.onload=()=>r(
 function dataURLToBlob(u){ const [h,d]=u.split(","); const mime=(h.match(/data:(.*?);/)||[])[1]||"image/png"; const bin=atob(d); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i); return new Blob([a],{type:mime}); }
 async function backup(){
   const trades=[]; for(const t of S.trades){ const imgs=[]; for(const i of t.images||[]) imgs.push({id:i.id,data:await blobToDataURL(i.blob)}); trades.push({...t,images:imgs}); }
-  const out={app:"nq-trade-journal",version:2,saved:new Date().toISOString(),settings:S.settings,seedDone:S.seedDone,accounts:S.accounts,checkins:S.checkins,trades};
+  const out={app:"nq-trade-journal",version:2,saved:new Date().toISOString(),settings:S.settings,seedDone:S.seedDone,accounts:S.accounts,checkins:S.checkins,sessions:S.sessions,trades};
   download(`trade-journal-backup-${dayKey(new Date())}.json`,new Blob([JSON.stringify(out)],{type:"application/json"}));
   await kvSet("lastBackup",new Date().toISOString());
 }
@@ -1452,6 +1531,7 @@ async function restore(file){
     if(j.settings){ S.settings={...DEFAULTS,...j.settings}; await kvSet("settings",S.settings); }
     if(j.seedDone){ S.seedDone=true; await kvSet("seedDone",true); }
     if(j.checkins){ S.checkins={...j.checkins,...S.checkins}; await kvSet("checkins",S.checkins); }
+    if(j.sessions){ S.sessions={...j.sessions,...S.sessions}; await kvSet("sessions",S.sessions); }
     await reload(); toast(`Restored ${n} trades`);
   }catch(e){ alert("Couldn't restore: "+e.message); }
 }
@@ -1475,6 +1555,7 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   catch(e){ $("#main").innerHTML=`<div class="empty card">This browser blocked local storage, so the journal can't save. Open the file in Chrome or Edge.</div>`; return; }
   const st=await kvGet("settings"); if(st) S.settings={...DEFAULTS,...st};
   S.checkins=(await kvGet("checkins"))||{};
+  S.sessions=(await kvGet("sessions"))||{};
   if(S.settings.rollDays!==undefined||S.settings.edgeMin!==undefined){ S.settings.rollTrades=20; delete S.settings.rollDays; delete S.settings.edgeMin; await kvSet("settings",S.settings); }
   S.seedDone=!!(await kvGet("seedDone"));
   S.tvAcct=await kvGet("tvAcct");
