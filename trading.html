@@ -62,6 +62,9 @@ tbody tr:hover{background:var(--panel2)}
 .yt-stamp b{font-family:ui-monospace,Menlo,monospace;color:var(--gold,#e3b45a);min-width:52px}
 .yt-stamp span{flex:1}
 .yt-stamp .x{all:unset;cursor:pointer;opacity:.6;padding:0 4px} .yt-stamp .x:hover{opacity:1}
+.selcell{width:34px;text-align:center;cursor:pointer} .selcell input{cursor:pointer;width:16px;height:16px;accent-color:var(--blue,#3b82f6)}
+tr.sel td{background:rgba(59,130,246,.12)}
+.selbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(59,130,246,.08)}
 .notes-cell{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .empty{padding:40px;text-align:center;color:var(--muted)}
 /* calendar */
@@ -251,7 +254,7 @@ const DEFAULTS = {tickSize:0.25, targetTicks:40, stopTicks:35, pointValue:20, co
   goodScore:80, rollTrades:20, behaviorWindow:10,
   rules:["No revenge trading","No more than 3 trades today","Was patient: only took valid setups",
          "Done for the day if not filled after a loss","Waited for the right candle to form"]};
-const S = {trades:[], accounts:[], acct:"all", checkins:{}, settings:{...DEFAULTS}, view:"calendar", cal:null, dayFilter:null, onlyUntagged:false,
+const S = {trades:[], accounts:[], acct:"all", checkins:{}, settings:{...DEFAULTS}, view:"calendar", cal:null, dayFilter:null, onlyUntagged:false, sel:new Set(),
            fDir:"", fSetup:"", seedDone:false};
 const OPTS = {
   setup:["Range","Staircase","Other"],
@@ -989,11 +992,15 @@ function renderLog(m){
     <label class="hint"><input type="checkbox" id="fUntag" ${S.onlyUntagged?"checked":""}> Needs tagging only</label>
     ${untagged?`<span class="pill warn">${untagged} trade${untagged>1?"s":""} need tags</span>`:""}
     <span style="margin-left:auto" class="hint">${list.length} trades · <b class="num ${cls(net)}">${money(net)}</b></span></div>`;
+  // selection: only trades shown right now can stay selected
+  const shown=new Set(list.map(t=>t.id)); for(const id of [...S.sel]) if(!shown.has(id)) S.sel.delete(id);
+  html+=`<div class="selbar" id="selBar" hidden><b id="selN"></b><button class="btn sm danger" id="selDel">Delete selected</button><button class="btn sm" id="selClr">Clear</button>
+    <span class="hint">Shift-click to select a range</span></div>`;
   if(!list.length){ html+=`<div class="empty card">No trades here.</div>`; m.innerHTML=html; bindLog(m); return; }
-  html+=`<div class="tablewrap"><table><thead><tr><th>Date</th><th>Time</th><th>Dir</th><th class="r">Points</th><th class="r">Net</th><th>Result</th><th>Exit</th>
+  html+=`<div class="tablewrap"><table><thead><tr><th class="selcell"><input type="checkbox" id="selAll" title="Select every trade shown"></th><th>Date</th><th>Time</th><th>Dir</th><th class="r">Points</th><th class="r">Net</th><th>Result</th><th>Exit</th>
     <th>Setup</th><th>Location</th><th class="r">ATR</th><th class="r">Score</th><th class="r">Max fav.</th><th class="r">Max adv.</th><th>📷</th><th>Notes</th></tr></thead><tbody>`;
   for(const t of list){
-    html+=`<tr data-id="${t.id}"><td class="num">${fmtDate(t.date)}</td><td class="num mut">${t.noTime?"–":fmtTime(t.date)}</td>
+    html+=`<tr data-id="${t.id}" class="${S.sel.has(t.id)?"sel":""}"><td class="selcell"><input type="checkbox" class="rsel" ${S.sel.has(t.id)?"checked":""}></td><td class="num">${fmtDate(t.date)}</td><td class="num mut">${t.noTime?"–":fmtTime(t.date)}</td>
       <td>${t.dir}</td><td class="r num ${cls(t.points)}">${pts(t.points)}</td><td class="r num ${cls(t.net)}">${money(t.net)}</td>
       <td><span class="pill ${t.result==="Win"?"win":t.result==="Loss"?"loss":"be"}">${t.result}</span></td>
       <td class="mut">${esc(t.outcome)}</td>
@@ -1010,7 +1017,31 @@ function bindLog(m){
   $("#fDir",m).onchange=e=>{S.fDir=e.target.value;render();};
   $("#fSetup",m).onchange=e=>{S.fSetup=e.target.value;render();};
   $("#fUntag",m).onchange=e=>{S.onlyUntagged=e.target.checked;render();};
-  m.querySelectorAll("tbody tr").forEach(tr=>tr.onclick=()=>openEditor(S.trades.find(t=>t.id===tr.dataset.id)));
+  const rows=[...m.querySelectorAll("tbody tr")];
+  rows.forEach(tr=>tr.onclick=ev=>{ if(ev.target.closest(".selcell")) return; openEditor(S.trades.find(t=>t.id===tr.dataset.id)); });
+  // selecting trades (checkboxes, shift-click for a range, header box for all shown)
+  let last=null;
+  const upd=()=>{
+    const n=S.sel.size, bar=$("#selBar",m); if(!bar) return;
+    bar.hidden=!n; $("#selN",m).textContent=`${n} trade${n===1?"":"s"} selected`;
+    rows.forEach(tr=>{ const on=S.sel.has(tr.dataset.id); tr.classList.toggle("sel",on); tr.querySelector(".rsel").checked=on; });
+    const all=$("#selAll",m); if(all){ all.checked=n>0&&n===rows.length; all.indeterminate=n>0&&n<rows.length; }
+  };
+  rows.forEach((tr,i)=>{ const cell=tr.querySelector(".selcell"); cell.onclick=ev=>{
+    ev.stopPropagation();
+    const id=tr.dataset.id, on=ev.target.matches(".rsel")?ev.target.checked:!S.sel.has(id);
+    if(ev.shiftKey&&last!=null){ const [a,b]=[Math.min(last,i),Math.max(last,i)]; for(let k=a;k<=b;k++) on?S.sel.add(rows[k].dataset.id):S.sel.delete(rows[k].dataset.id); }
+    else on?S.sel.add(id):S.sel.delete(id);
+    last=i; upd(); }; });
+  const all=$("#selAll",m); if(all) all.onchange=()=>{ rows.forEach(tr=>all.checked?S.sel.add(tr.dataset.id):S.sel.delete(tr.dataset.id)); upd(); };
+  const clr=$("#selClr",m); if(clr) clr.onclick=()=>{ S.sel.clear(); upd(); };
+  const del=$("#selDel",m); if(del) del.onclick=async()=>{
+    const ids=[...S.sel], n=ids.length; if(!n) return;
+    if(!confirm(`Delete ${n} trade${n===1?"":"s"}? Their tags, notes, screenshots and videos go too, and this can't be undone. (Save a backup first if you're not sure.)`)) return;
+    for(const id of ids) await delTrade(id);
+    S.sel.clear(); await reload(); toast(`${n} trade${n===1?"":"s"} deleted`);
+  };
+  upd();
 }
 
 // ---------------- Stats ----------------
