@@ -991,14 +991,14 @@ function renderLog(m){
     <span style="margin-left:auto" class="hint">${list.length} trades · <b class="num ${cls(net)}">${money(net)}</b></span></div>`;
   if(!list.length){ html+=`<div class="empty card">No trades here.</div>`; m.innerHTML=html; bindLog(m); return; }
   html+=`<div class="tablewrap"><table><thead><tr><th>Date</th><th>Time</th><th>Dir</th><th class="r">Points</th><th class="r">Net</th><th>Result</th><th>Exit</th>
-    <th>Setup</th><th>Meter</th><th>Location</th><th class="r">ATR</th><th>Followed</th><th class="r">Score</th><th class="r">Max fav.</th><th class="r">Max adv.</th><th>📷</th><th>Notes</th></tr></thead><tbody>`;
+    <th>Setup</th><th>Location</th><th class="r">ATR</th><th class="r">Score</th><th class="r">Max fav.</th><th class="r">Max adv.</th><th>📷</th><th>Notes</th></tr></thead><tbody>`;
   for(const t of list){
     html+=`<tr data-id="${t.id}"><td class="num">${fmtDate(t.date)}</td><td class="num mut">${t.noTime?"–":fmtTime(t.date)}</td>
       <td>${t.dir}</td><td class="r num ${cls(t.points)}">${pts(t.points)}</td><td class="r num ${cls(t.net)}">${money(t.net)}</td>
       <td><span class="pill ${t.result==="Win"?"win":t.result==="Loss"?"loss":"be"}">${t.result}</span></td>
       <td class="mut">${esc(t.outcome)}</td>
-      <td>${t.setup?esc(t.setup):'<span class="pill warn">tag</span>'}</td><td>${esc(t.meter)}</td><td>${esc(t.loc)}</td>
-      <td class="r num">${t.atr??""}</td><td>${esc(t.followed)}</td><td class="r">${scoreBadge(behaviorScore(t))}</td>
+      <td>${t.setup?esc(t.setup):'<span class="pill warn">tag</span>'}</td><td>${esc(t.loc)}</td>
+      <td class="r num">${t.atr??""}</td><td class="r">${scoreBadge(behaviorScore(t))}</td>
       <td class="r num mut">${t.mfePts!=null?t.mfePts.toFixed(2):""}</td><td class="r num mut">${t.maePts!=null?t.maePts.toFixed(2):""}</td>
       <td>${t.images&&t.images.length?t.images.length:""}</td><td class="notes-cell mut">${ytParse(t.link)?`🎥${t.stamps&&t.stamps.length?" "+t.stamps.length:""} `:t.link?"🔗 ":""}${esc(t.notes)}</td></tr>`;
   }
@@ -1104,8 +1104,6 @@ function renderStats(m){
     <div class="grid two" style="margin-top:14px">
       ${breakdown("By setup",T,t=>t.setup,OPTS.setup)}
       ${breakdown("By location in range",T,t=>t.loc,OPTS.loc)}
-      ${breakdown("By meter reading",T,t=>t.meter,OPTS.meter)}
-      ${breakdown("Followed meter?",T,t=>t.followed,OPTS.followed)}
       ${breakdown("By direction",T,t=>t.dir,OPTS.dir)}
       ${breakdown("By ATR at entry",T,atrKey,["Under 14","14–15.9","16–17.9","18–19","Over 19"])}
       ${breakdown("By exit",T,t=>t.outcome,OPTS.outcome)}
@@ -1305,10 +1303,8 @@ function openEditor(trade){
         <div class="yt-stamps" id="ytStamps"></div></div></div></div>
     ${manualFields}
     <div class="row"><label>Setup</label>${seg("setup",OPTS.setup)}</div>
-    <div class="row"><label>Meter said</label>${seg("meter",OPTS.meter)}</div>
     <div class="row"><label>Location in range</label>${seg("loc",OPTS.loc)}</div>
     <div class="row"><label>ATR at entry</label><input type="number" step="0.01" id="eAtr" value="${t.atr??""}" style="max-width:140px"></div>
-    <div class="row"><label>Followed meter?</label>${seg("followed",OPTS.followed,o=>o==="Yes"?"g":"r")}</div>
     <div class="row" style="align-items:start"><label>Execution<br><span class="hint" style="font-weight:400">✓ followed · ✗ broke it<br>Rate right after entry, before you know the result</span></label><div>
       ${EXEC.map(r=>`<div class="exrow"><div>${esc(r.label)} <span class="cat">· ${r.cat}${r.pen>30?" · counts double":""}</span></div>
         <div class="exseg" data-ex="${r.k}">${[["y","✓"],["n","✗"],["","–"]].map(([v,l])=>`<button type="button" data-v="${v}" class="${v} ${((t.exec||{})[r.k]||"")===v?"on":""}">${l}</button>`).join("")}</div></div>`).join("")}
@@ -1429,9 +1425,9 @@ async function restore(file){
   }catch(e){ alert("Couldn't restore: "+e.message); }
 }
 function exportCSV(){
-  const head=["Date","Time","Account","Contract","Direction","Qty","Points","Net","Result","Exit","Setup","Meter","Location","ATR","Followed meter","Behavior score",...EXEC.map(r=>r.label),"Max favorable pts","Max adverse pts","Notes","Link","Source"];
+  const head=["Date","Time","Account","Contract","Direction","Qty","Points","Net","Result","Exit","Setup","Location","ATR","Behavior score",...EXEC.map(r=>r.label),"Max favorable pts","Max adverse pts","Notes","Link","Source"];
   const q=v=>{ v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
-  const rows=allEnriched().map(t=>[fmtDate(t.date),t.noTime?"":fmtTime(t.date),acctById(t.accountId).name,isImported(t)?t.instrument:(t.instrument||""),t.dir,t.qty||1,t.points.toFixed(2),t.net.toFixed(2),t.result,t.outcome,t.setup,t.meter,t.loc,t.atr??"",t.followed,behaviorScore(t)??"",...EXEC.map(r=>({y:"Yes",n:"No"})[(t.exec||{})[r.k]]||""),
+  const rows=allEnriched().map(t=>[fmtDate(t.date),t.noTime?"":fmtTime(t.date),acctById(t.accountId).name,isImported(t)?t.instrument:(t.instrument||""),t.dir,t.qty||1,t.points.toFixed(2),t.net.toFixed(2),t.result,t.outcome,t.setup,t.loc,t.atr??"",behaviorScore(t)??"",...EXEC.map(r=>({y:"Yes",n:"No"})[(t.exec||{})[r.k]]||""),
     t.mfePts!=null?t.mfePts.toFixed(2):"",t.maePts!=null?t.maePts.toFixed(2):"",t.notes,t.link||"",srcName(t)].map(q).join(","));
   download(`trades-${dayKey(new Date())}.csv`,new Blob([[head.join(","),...rows].join("\n")],{type:"text/csv"}));
 }
