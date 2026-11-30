@@ -21,6 +21,7 @@
     { id: 'slate', name: 'Slate', l: '#c1cfdb', d: '#2f4252' },
     { id: 'iceblue', name: 'Ice Blue', l: '#e2e2e2', d: '#7690c6' },
     { id: 'sage', name: 'Sage', l: '#e9e5d4', d: '#6a994f' },
+    { id: 'taupe', name: 'Taupe', l: '#f2e2c9', d: '#7d6d61' },
   ];
   const SETS = [
     { id: 'classic', name: 'Classic' },   // the site's original pieces
