@@ -114,6 +114,8 @@ summary{cursor:pointer;font-weight:600}
 .board.cgb piece{background-size:92% 92%;background-position:center;background-repeat:no-repeat}
 .board.cgb cg-board square.last-move{background-color:rgba(214,40,40,.55)}
 .board.cgb cg-board square.last-move.great{background-color:rgba(60,140,235,.55)}
+.board.cgb cg-board square.last-move.q-good{background-color:rgba(95,174,78,.6)}
+.board.cgb cg-board square.last-move.q-ok{background-color:rgba(166,207,140,.6)}
 .board.cgb cg-board square.last-move.q-inacc{background-color:rgba(242,178,72,.55)}
 .board.cgb cg-board square.last-move.q-mist{background-color:rgba(226,112,22,.66)}
 .board.cgb cg-board square.last-move.q-blun{background-color:rgba(200,28,28,.72)}
@@ -1829,9 +1831,9 @@ function draw(badSq){
   if(badSq) custom.set(badSq, "bad");
     if(mode === "game" && analysis && viewIdx > 0 && mainline && mainline[viewIdx] && positions[viewIdx]?.fen === mainline[viewIdx].fen
      && positions[viewIdx].lm){
-    // the move's from/to squares take its colour: blue for an only move, yellow-orange for an inaccuracy,
+    // the move's from/to squares take its colour: blue for an only move, green for a good move, light green for an OK one, yellow-orange for an inaccuracy,
     // orange for a mistake, deep red for a blunder
-    const q = {only:"great", inacc:"q-inacc", mist:"q-mist", blun:"q-blun"}[moveKind(viewIdx)];
+    const q = {only:"great", good:"q-good", ok:"q-ok", inacc:"q-inacc", mist:"q-mist", blun:"q-blun"}[moveKind(viewIdx)];
     if(q) for(const sq of positions[viewIdx].lm) custom.set(sq, q);
   }
   mainCg.set({
