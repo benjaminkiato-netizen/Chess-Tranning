@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="sync.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Thailand · Dede's Practice Hub</title>
+<title>Trip · Dede's Practice Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
@@ -71,6 +71,15 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(-
 .btn{font:600 14px var(--body);min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer;margin-top:10px}
 .btn:hover{border-color:var(--muted)}
 .note{font-size:13px;color:var(--muted)}
+.aptdel{display:inline-block;margin-top:6px;font:600 12px var(--body);background:none;border:0;color:var(--muted);cursor:pointer;padding:4px 0}
+.aptdel:hover{color:#f87171}
+.aptnone{color:var(--muted);text-align:left!important;display:block!important}
+.aptadd{margin-top:10px}.aptadd summary{cursor:pointer;font-weight:600;color:var(--thai)}
+.aptadd form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 12px;margin-top:10px}
+.aptadd label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+.aptadd input{width:100%;min-height:40px;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.aptadd .wide{grid-column:1/-1}
+.aptio{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .apt thead{display:none}
 .apt tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 14px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
 .apt td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:10px;text-align:right}
@@ -172,13 +181,28 @@ footer{font-size:13px;color:var(--muted)}
 
     <div class="panel" id="apartments">
       <h2>Apartment shortlist</h2>
-      <p class="note">Buffer = your budget above with this rent swapped in. Gym = door to door to Watchara (Sukhumvit Soi 1, near BTS Phloen Chit). Each condo links to the site you found it on.</p>
+      <p class="note">Your list is private: it's saved in this browser and your encrypted sync, not in the page. Buffer = your budget above with this rent swapped in. Gym = door to door to Watchara (Sukhumvit Soi 1, near BTS Phloen Chit). Each condo links to the site you found it on.</p>
       <div class="scroll">
         <table class="apt">
           <thead><tr><th>Condo</th><th class="n">Rent</th><th class="n">Size</th><th>Gym</th><th class="n">Buffer</th></tr></thead>
           <tbody id="apts"></tbody>
         </table>
       </div>
+      <details class="aptadd" id="aptAdd"><summary>+ Add an apartment</summary>
+        <form id="aptForm">
+          <label>Condo<input name="name" required></label>
+          <label>Details<input name="details" placeholder="1-bed, 5th floor · 2015 · available Jan 1"></label>
+          <label>Rent ฿ / month<input name="rent" type="number" required step="100"></label>
+          <label>Size m²<input name="size" inputmode="decimal"></label>
+          <label>Gym, door to door<input name="gym" placeholder="~25 min"></label>
+          <label>Getting there<input name="transit" placeholder="BTS On Nut, 7 stops"></label>
+          <label>Warning<input name="warn" placeholder="Not ready until March"></label>
+          <label>Found on<input name="source" placeholder="FlexiRent · #001164"></label>
+          <label class="wide">Link<input name="link" type="url" placeholder="https://"></label>
+          <div class="wide"><button class="btn" type="submit">Add</button></div>
+        </form>
+      </details>
+      <div class="aptio"><button type="button" class="btn" id="aptImp">Import list</button><button type="button" class="btn" id="aptExp">Save a copy</button><input type="file" id="aptFile" accept=".json,application/json" hidden><span id="aptMsg" class="note"></span></div>
       <p class="note" style="margin-top:10px">Don't send a deposit before a live video walkthrough or viewing, and a signed contract with the owner's name. Ask each landlord for TM30 address paperwork.</p>
     </div>
   </section>
@@ -265,12 +289,16 @@ footer{font-size:13px;color:var(--muted)}
     ["US mail + phone number", "Keeps a US address for banks and the VA", 4, 0],
     ["ATM / transfer fees", "", 4, 0]
   ];
-  const APTS = [];
   const DEF = { va: 0, bal: 0, apy: 0, fx: 33, v: START.map(() => 0) };
   const clone = o => JSON.parse(JSON.stringify(o));
   let st = null;
   try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-  if (!st || !Array.isArray(st.v) || st.v.length !== START.length) st = clone(DEF);
+  if (!st || !Array.isArray(st.v) || st.v.length !== START.length) st = { ...clone(DEF), apts: st && st.apts };
+  // apartments live only in your browser and your encrypted sync, never in this page
+  if (!Array.isArray(st.apts)) st.apts = [];
+  const AK = ["name", "details", "rent", "size", "gym", "transit", "warn", "source", "link"];
+  const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
 
   const $ = id => document.getElementById(id);
   const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
@@ -310,14 +338,19 @@ footer{font-size:13px;color:var(--muted)}
       + `<li><i style="background:var(--buffer)"></i>Buffer<b>${usd(buf)}</b></li>`;
 
     const rent = num(st.v[0]);
-    const rows = APTS.map(a => { const b = inc - (cost - rent + a[2] / fx); return { a, b }; });
+    const rows = st.apts.map((a, i) => { const b = inc - (cost - rent + num(a.rent) / fx); return { a, b, i }; });
     const best = Math.max(...rows.map(r => r.b));
-    $("apts").innerHTML = rows.map(({ a, b }) =>
-      `<tr class="${b === best ? "best" : ""}"><td data-l="Condo"><b>${a[0]}</b><small>${a[1]}</small><a class="src" href="${a[8]}" target="_blank" rel="noopener">${a[7]} ↗</a>${a[6] ? `<span class="pill warn">${a[6]}</span>` : ""}</td>` +
-      `<td class="n" data-l="Rent">฿${a[2].toLocaleString("en-US")}<small>${usd(a[2] / fx)}</small></td>` +
-      `<td class="n" data-l="Size">${a[3]} m²</td>` +
-      `<td data-l="Gym">${a[4]}<small>${a[5]}</small></td>` +
-      `<td class="n bf" data-l="Buffer / mo"><b>${usd(b)}</b></td></tr>`).join("");
+    $("apts").innerHTML = rows.length ? rows.map(({ a, b, i }) => {
+      const link = safeUrl(a.link);
+      return `<tr class="${b === best ? "best" : ""}"><td data-l="Condo"><b>${esc(a.name)}</b><small>${esc(a.details)}</small>` +
+        (a.source || link ? (link ? `<a class="src" href="${esc(link)}" target="_blank" rel="noopener">${esc(a.source || "Listing")} ↗</a>` : `<span class="src">${esc(a.source)}</span>`) : "") +
+        (a.warn ? `<span class="pill warn">${esc(a.warn)}</span>` : "") +
+        `<button type="button" class="aptdel" data-del="${i}" aria-label="Remove ${esc(a.name)}">✕ Remove</button></td>` +
+        `<td class="n" data-l="Rent">฿${num(a.rent).toLocaleString("en-US")}<small>${usd(num(a.rent) / fx)}</small></td>` +
+        `<td class="n" data-l="Size">${a.size ? esc(a.size) + " m²" : "–"}</td>` +
+        `<td data-l="Gym">${esc(a.gym) || "–"}<small>${esc(a.transit)}</small></td>` +
+        `<td class="n bf" data-l="Buffer / mo"><b>${usd(b)}</b></td></tr>`;
+    }).join("") : `<tr><td colspan="5" class="aptnone">No apartments yet. Add one below, or import your list.</td></tr>`;
 
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
   };
@@ -329,7 +362,34 @@ footer{font-size:13px;color:var(--muted)}
     else return;
     draw(); if (id === "fx") conv();
   });
-  $("reset").addEventListener("click", () => { st = clone(DEF); fill(); draw(); conv(); });
+  $("reset").addEventListener("click", () => { st = { ...clone(DEF), apts: st.apts }; fill(); draw(); conv(); });
+
+  // apartments: add, remove, import, save a copy
+  $("aptForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const f = new FormData(e.target), a = Object.fromEntries(AK.map(k => [k, String(f.get(k) || "").trim()]));
+    a.rent = num(a.rent); st.apts.push(a); e.target.reset(); draw();
+  });
+  $("apts").addEventListener("click", e => {
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    const a = st.apts[+b.dataset.del]; if (a && confirm(`Remove ${a.name}?`)) { st.apts.splice(+b.dataset.del, 1); draw(); }
+  });
+  $("aptImp").addEventListener("click", () => $("aptFile").click());
+  $("aptFile").addEventListener("change", async e => {
+    const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+    try {
+      const j = JSON.parse(await file.text()), list = Array.isArray(j) ? j : j.apartments;
+      if (!Array.isArray(list)) throw 0;
+      const have = new Set(st.apts.map(a => a.name + "|" + a.rent)); let n = 0;
+      for (const x of list) { const a = Object.fromEntries(AK.map(k => [k, x[k] ?? ""])); a.rent = num(a.rent);
+        if (a.name && !have.has(a.name + "|" + a.rent)) { st.apts.push(a); have.add(a.name + "|" + a.rent); n++; } }
+      draw(); $("aptMsg").textContent = `Added ${n} apartment${n === 1 ? "" : "s"}.`;
+    } catch (_) { $("aptMsg").textContent = "That file isn't an apartment list."; }
+  });
+  $("aptExp").addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ app: "trip-apartments", version: 1, apartments: st.apts }, null, 1)], { type: "application/json" }));
+    const l = document.createElement("a"); l.href = url; l.download = "my-apartments.json"; l.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 
   // Baht <-> dollar converter, using the budget's ฿ per $ rate
   const CHIPS = [100, 500, 1000, 4300, 13500, 16500];
