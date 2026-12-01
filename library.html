@@ -224,7 +224,7 @@ const statusLabel = (s, type) => ({
   dropped:"Dropped"
 })[s];
 
-const SEED = [];
+const SEED = [];   // a new browser starts with an empty library (your list comes from sync)
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 function load(){

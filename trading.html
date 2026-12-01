@@ -1173,9 +1173,6 @@ function renderImport(m){
       <input type="file" id="tvFile" accept=".csv,.txt" hidden multiple>
       <p class="hint" style="margin:8px 0 0">Trades you already logged by hand get the real fills and keep your tags, notes and screenshots. Matching: same day with the same number of trades → paired in order; otherwise the nearest same-direction trade within 15 min.</p>
       <div id="tvResult" class="hint" style="margin-top:10px"></div></div>
-    <div class="card"><h2>Your 20 trades from the Excel log</h2>
-      <p class="hint">Adds the 20 trades from NQ_Trade_Log (Oct 6–20) with all your tags and notes. They have dates but no times or MAE/MFE.</p>
-      ${S.seedDone?`<p class="pos" style="font-weight:600">Already added.</p>`:`<button class="btn primary" id="seedBtn">Add my 20 trades</button>`}</div>
     <div class="card"><h2>Backup &amp; restore</h2>
       <p class="hint">Your journal lives in this browser on this computer. Save a backup now and then (screenshots included).</p>
       <div class="toolbar"><button class="btn" id="bk">Save backup (.json)</button><button class="btn" id="rs">Restore backup</button><button class="btn" id="csvOut">Export trades (.csv)</button></div>
@@ -1544,7 +1541,7 @@ function exportCSV(){
 }
 
 // Dede's trades up to 11/01/2026 (loaded once, only into an empty journal)
-const PRELOAD = null;
+const PRELOAD = null;   // no trades ship with the page: your journal lives in your browser (and your encrypted sync)
 
 // ======================================================================
 // Start
