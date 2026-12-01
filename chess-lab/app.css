@@ -64,6 +64,10 @@ cg-board { background-color: var(--sq-l,#eed5a4);
   background-size: 25% 25%; box-shadow: 0 0 0 2px #1d2b1b; border-radius: 2px; }
 .cg-wrap piece { background-size: 92% 92%; background-position: center; background-repeat: no-repeat; }
 cg-board square.last-move { background-color: rgba(214, 40, 40, .55); }
+cg-board square.last-move.q-inacc { background-color: rgba(242, 178, 72, .55); }
+cg-board square.last-move.q-mist { background-color: rgba(226, 112, 22, .66); }
+cg-board square.last-move.q-blun { background-color: rgba(200, 28, 28, .72); }
+cg-board square.last-move.q-only { background-color: rgba(60, 140, 235, .55); }
 cg-board square.selected { background-color: rgba(217, 180, 90, .7); }
 cg-board square.move-dest { background: radial-gradient(rgba(20, 30, 20, .28) 26%, transparent 27%); }
 cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 78%, rgba(20, 30, 20, .28) 79%); }
