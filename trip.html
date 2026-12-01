@@ -176,7 +176,7 @@ footer{font-size:13px;color:var(--muted)}
         </table>
       </div>
       <p class="note" style="margin-top:10px">The money left over each month is your emergency buffer. Edits save in this browser and sync with ☁ Sync.</p>
-      <button type="button" class="btn" id="reset">Reset to starting numbers</button>
+      <button type="button" class="btn" id="reset">Clear budget</button>
     </div>
 
     <div class="panel" id="apartments">
@@ -289,6 +289,7 @@ footer{font-size:13px;color:var(--muted)}
     ["US mail + phone number", "Keeps a US address for banks and the VA", 4, 0],
     ["ATM / transfer fees", "", 4, 0]
   ];
+  // no numbers ship with the page: a new browser starts blank, your figures come from this browser or your encrypted sync
   const DEF = { va: 0, bal: 0, apy: 0, fx: 33, v: START.map(() => 0) };
   const clone = o => JSON.parse(JSON.stringify(o));
   let st = null;
@@ -326,7 +327,7 @@ footer{font-size:13px;color:var(--muted)}
     $("cCost").textContent = usd(cost); $("cCostT").textContent = thb(cost * fx);
     $("cBuf").textContent = usd(buf); $("cBufT").textContent = thb(buf * fx);
     $("cBufCard").classList.toggle("neg", buf < 0);
-    $("headline").textContent = buf >= 0
+    $("headline").textContent = !inc && !cost ? "Your monthly budget" : buf >= 0
       ? `Bangkok leaves you about ${usd(buf)} a month as your buffer`
       : `This budget runs about ${usd(-buf)} a month short`;
 
