@@ -7,10 +7,12 @@
   const KEY = 'chesslab.rodentElos';
   const PICS = 'chesslab.rodentPics2';  // (rodentPics, the earlier choices, is no longer read)   // your own picture choices: personality -> portrait number (0 = initials)
   // portraits drawn for a named bot (file bots/<id>.png), then the unnamed set (bots/f01.png ... f16.png)
-  const NAMED = ['tarrasch', 'topalov', 'marshall', 'pedrita', 'preston', 'reti', 'amanda', 'rubinstein',
+  const SET2 = ['cloe', 'deborah', 'defender', 'dynamic', 'fischer', 'grumpy', 'pawnsacker', 'alekhine',
+    'karpov', 'kasparov', 'kortchnoi', 'larsen', 'lasker', 'morphy', 'petrosian', 'tal'];
+  const NAMED = [...SET2, 'tarrasch', 'topalov', 'marshall', 'pedrita', 'preston', 'reti', 'amanda', 'rubinstein',
     'simple', 'spassky', 'spitfire', 'steinitz', 'strangler', 'swapper'];
   const FACES = [...NAMED, ...Array.from({ length: 16 }, (_, i) => i + 1)];
-  const DEF_PICS = {};   // every bot starts with its initials
+  const DEF_PICS = Object.fromEntries(SET2.map(n => [n, n]));   // these start with their portrait; the rest with initials
   const face = n => typeof n === 'string' ? `bots/${n}.png?v=1` : `bots/f${String(n).padStart(2, '0')}.png?v=1`;
   const WINS = 'chesslab.rodentWins';   // per personality: highest rating beaten with no live eval (0 = full strength)
   const ELOS = [800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 0]; // 0 = full strength
