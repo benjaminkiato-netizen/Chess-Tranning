@@ -3157,6 +3157,7 @@ const isCC = g => g?.site === "chesscom";
 const siteName = () => S.gameSite === "chesscom" ? "Chess.com" : "Lichess";
 // Link to the game on the site it was played on (Lichess links can open from Black's side and jump to a move).
 function gameUrl(g, color, ply){
+  if(g?.site === "chesslab") return "chess-lab/";
   if(isCC(g)) return g.url + (ply != null ? `?move=${ply}` : "");
   return `${LI}/${g.id}${color === "b" ? "/black" : ""}${ply != null ? "#" + ply : ""}`;
 }
@@ -4613,6 +4614,20 @@ function snRenderLeaks(){
 const SN_BATCH = 50;
 S.sn.batches ??= [];      // [{n, ids:[gameId], from, to, created}]
 S.sn.speeds ??= (S.gameSpeeds || ["rapid","blitz"]).filter(x => x !== "bullet").length ? (S.gameSpeeds || []).filter(x => x !== "bullet") : ["rapid","blitz"];
+// Spar games from Chess Lab, saved there when played in Serious mode or with the live eval never on.
+// They join your batches next to your Lichess and Chess.com games, whatever the time-control boxes say.
+function sparGames(){
+  let log = []; try { log = JSON.parse(localStorage.getItem("chesslab.sparLog") || "[]") || []; } catch(e){}
+  return log.filter(x => x && x.moves && x.id).map(x => {
+    const me = {user: {name: "You", id: "you"}}, op = {user: {name: x.opp?.name || "Chess Lab bot", id: "chesslab-bot"}, rating: x.opp?.rating};
+    return {id: "spar-" + x.id, site: "chesslab", _acct: "you", variant: "standard", moves: x.moves,
+      status: x.res === "draw" ? "draw" : x.how === "time" ? "outoftime" : x.how === "resign" ? "resign" : "mate",
+      speed: x.mode === "serious" ? "classical" : "correspondence", sparMode: x.mode, createdAt: x.date, lastMoveAt: x.date,
+      clock: x.mode === "serious" ? {initial: 1800, increment: 0} : undefined,
+      players: x.you === "b" ? {white: op, black: me} : {white: me, black: op},
+      winner: x.res === "draw" ? undefined : (x.res === "win") === (x.you === "w") ? "white" : "black"};
+  });
+}
 // load your games from every site you have an account on, with the Mistake Drills time controls
 async function snLoadAll(){
   const keep = {site: S.gameSite, speeds: S.gameSpeeds, max: S.gameMax, sel: {...S.gameUserSel}}, all = [], errs = [];
@@ -4625,8 +4640,9 @@ async function snLoadAll(){
       if(gList) all.push(...gList);
     }
   } finally { S.gameSite = keep.site; S.gameSpeeds = keep.speeds; S.gameMax = keep.max; S.gameUserSel = keep.sel; gList = null; save(); }
+  all.push(...sparGames());
   const seen = new Set();
-  return {errs, games: all.filter(g => g.moves && g.status !== "started" && !snSkipped(g) && S.sn.speeds.includes(g.speed) && !seen.has(g.id) && seen.add(g.id))
+  return {errs, games: all.filter(g => g.moves && g.status !== "started" && !snSkipped(g) && (g.site === "chesslab" || S.sn.speeds.includes(g.speed)) && !seen.has(g.id) && seen.add(g.id))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))};
 }
 // games that would make up the next batch
@@ -4644,7 +4660,7 @@ async function snCheckNew(){
 }
 async function snAnalyseBatch(force){
   if(snJob) return;
-  if(!["lichess","chesscom"].some(s => (S.accounts[s] || []).length)){ snRenderCollect("Add your chess.com or Lichess username on the Games tab first."); return; }
+  if(!["lichess","chesscom"].some(s => (S.accounts[s] || []).length) && !sparGames().length){ snRenderCollect("Add your chess.com or Lichess username on the Games tab first."); return; }
   const games = await snCheckNew(), pick = snNextPick(games);
   if(!pick.length){ snRenderCollect("No new games since your last batch yet."); return; }
   if(pick.length < SN_BATCH && !force){ snRenderCollect(); return; }
@@ -4663,7 +4679,7 @@ async function snAnalyseBatch(force){
       storeAnalysis(g.id, fens, moves, res);
       A = gAnalysis(g);
     }
-    if(A){ if(!S.sn.done[g.id]) job.found += snCollectGame(g, A); snGameStats(g, A); S.sn.games[g.id].site = isCC(g) ? "chesscom" : "lichess"; S.sn.games[g.id].speed = g.speed; }
+    if(A){ if(!S.sn.done[g.id]) job.found += snCollectGame(g, A); snGameStats(g, A); S.sn.games[g.id].site = g.site === "chesslab" ? "chesslab" : isCC(g) ? "chesscom" : "lichess"; S.sn.games[g.id].speed = g.speed; }
     save(); snRenderCollect(); snRenderSummary();
   }
   snJob = null;
@@ -4678,7 +4694,7 @@ function snRenderCollect(msg){
   if($("snTabBatches")) $("snTabBatches").textContent = snJob ? `Batches ⏳ ${snJob.i}/${snJob.total}` : "Batches";
   const it = Object.values(S.sn.items), j = snJob, B = S.sn.batches, next = B.length + 1, p = S.sn.pending;
   const have = p ? p.count : null;
-  $("snCollect").innerHTML = `<div class="eyebrow">Batches of ${SN_BATCH} games · all your Lichess + Chess.com accounts</div>
+  $("snCollect").innerHTML = `<div class="eyebrow">Batches of ${SN_BATCH} games · all your Lichess + Chess.com accounts + Chess Lab Spar games</div>
     <div class="sn-stats">
       <div class="sn-stat"><b>${B.length}</b><span>batches</span></div>
       <div class="sn-stat"><b>${it.filter(x => x.kind !== "missed").length}</b><span>mistakes</span></div>
