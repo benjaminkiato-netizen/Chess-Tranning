@@ -1,7 +1,7 @@
 // Spar extras:
 //  - Serious mode: a 30-minute clock for you (the bot's time doesn't count), no live eval, no takebacks.
 //    Run out of time and you lose.
-//  - Game log: every finished Spar game played in Serious mode or with the live eval never on is saved to
+//  - Game log: every finished Spar game played in Serious mode, or with the live eval never on and no takebacks, is saved to
 //    chesslab.sparLog (synced). The chess page adds them to your 50-game batches in Learn from Mistakes,
 //    next to your Lichess and Chess.com games.
 (function () {
@@ -47,6 +47,7 @@
       const u = S.u, res = ev.detail?.res;
       if (!res || u.hold || u.fromPos) return;
       if (!(u.serious || !u.evalUsed)) return;              // the live eval was used: not logged
+      if (u.tookBack) return;                                // a takeback was used: not logged
       const moves = u.chess.history();
       if (moves.length < MIN_PLIES) return;
       const log = getLog();
