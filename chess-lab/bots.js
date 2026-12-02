@@ -5,6 +5,12 @@
 // (for as long as its rating is no higher than the one you beat).
 (function () {
   const KEY = 'chesslab.rodentElos';
+  const PICS = 'chesslab.rodentPics';   // your own picture choices: personality -> portrait number (0 = initials)
+  const FACES = 16;
+  // starting pictures; change any of them with "Change picture"
+  const DEF_PICS = { amanda: 1, cloe: 2, alekhine: 3, anand: 4, anderssen: 5, bosboom: 6, botvinnik: 7, fischer: 8,
+    karpov: 9, kasparov: 10, kortchnoi: 11, larsen: 12, lasker: 13, marshall: 14, morphy: 15, nimzowitsch: 16 };
+  const face = n => `bots/f${String(n).padStart(2, '0')}.png?v=1`;
   const WINS = 'chesslab.rodentWins';   // per personality: highest rating beaten with no live eval (0 = full strength)
   const ELOS = [800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 0]; // 0 = full strength
   const BANDS = [
@@ -25,7 +31,8 @@
   const label = e => e === undefined ? 'set' : e === 0 ? 'Full' : String(e);
   const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
-  let field, sel, slider, box, open = {};
+  let field, sel, slider, box, picker, bandsEl, open = {};
+  const picOf = id => { const m = get(PICS); return m[id] !== undefined ? m[id] : (DEF_PICS[id] || 0); };
 
   function initials(name) {
     const w = name.replace(/[^\p{L} ]/gu, '').trim().split(/\s+/);
@@ -36,7 +43,7 @@
     if (!sel.options.length) return;
     const elos = load(), wins = get(WINS), cur = sel.value;
     const bots = [...sel.options].map(o => ({ id: o.value, name: o.textContent, famous: o.parentElement.label === 'Famous players' }));
-    box.innerHTML = BANDS.map(([title, test]) => {
+    bandsEl.innerHTML = BANDS.map(([title, test]) => {
       const list = bots.filter(b => test(elos[b.id]))
         .sort((a, b) => ((elos[a.id] || 9999) - (elos[b.id] || 9999)) || a.name.localeCompare(b.name));
       if (!list.length) return '';
@@ -45,12 +52,21 @@
         list.map(b => {
           const e = elos[b.id];
           return `<button type="button" class="rb-bot${b.id === cur ? ' on' : ''}" data-id="${esc(b.id)}" title="${esc(b.name)}">` +
-            `<span class="rb-av" style="--h:${hue(b.id)}">${esc(initials(b.name))}</span>` +
+            (picOf(b.id) ? `<span class="rb-av pic" style="--h:${hue(b.id)}"><img src="${face(picOf(b.id))}" alt="" loading="lazy"></span>`
+              : `<span class="rb-av" style="--h:${hue(b.id)}">${esc(initials(b.name))}</span>`) +
             (starred(b.id, elos, wins) ? `<span class="rb-stars" aria-label="Beaten">★★★</span>` : '') +
             `<span class="rb-name">${esc(b.name)}</span>` +
             `<span class="rb-elo${e === undefined ? ' unset' : ''}">${label(e)}</span></button>`;
         }).join('') + '</div></details>';
     }).join('');
+  }
+
+  function renderPicker() {
+    if (!picker || picker.hidden) return;
+    const id = sel.value, cur = picOf(id), name = sel.selectedOptions[0]?.textContent || id;
+    picker.innerHTML = `<div class="rb-pk-head"><b>Picture for ${esc(name)}</b><button type="button" data-close>Done</button></div><div class="rb-pk-grid">` +
+      `<button type="button" class="rb-pk${cur === 0 ? ' on' : ''}" data-pic="0"><span class="rb-av" style="--h:${hue(id)}">${esc(initials(name))}</span></button>` +
+      Array.from({ length: FACES }, (_, i) => `<button type="button" class="rb-pk${cur === i + 1 ? ' on' : ''}" data-pic="${i + 1}"><span class="rb-av pic" style="--h:${hue(id)}"><img src="${face(i + 1)}" alt="Picture ${i + 1}"></span></button>`).join('') + '</div>';
   }
 
   function pick(id) {
@@ -71,6 +87,18 @@
     box.id = 'rodent-bots';
     box.className = 'rodent-bots' + (field.classList.contains('hidden') ? ' hidden' : '');
     field.after(box);
+    const tools = document.createElement('div');
+    tools.className = 'rb-tools';
+    tools.innerHTML = '<button type="button" class="rb-change">🖼 Change picture</button>';
+    picker = document.createElement('div'); picker.className = 'rb-picker'; picker.hidden = true;
+    bandsEl = document.createElement('div'); bandsEl.className = 'rb-bands';
+    box.append(tools, picker, bandsEl);
+    tools.addEventListener('click', () => { picker.hidden = !picker.hidden; renderPicker(); });
+    picker.addEventListener('click', e => {
+      if (e.target.closest('[data-close]')) { picker.hidden = true; return; }
+      const b = e.target.closest('[data-pic]'); if (!b) return;
+      const m = get(PICS); m[sel.value] = +b.dataset.pic; put(PICS, m); renderPicker(); render();
+    });
     field.classList.add('rb-has-grid');
 
     box.addEventListener('click', e => { const b = e.target.closest('.rb-bot'); if (b) pick(b.dataset.id); });
@@ -83,7 +111,7 @@
       const m = load(); if (m[sel.value] === e) return;
       m[sel.value] = e; save(m); render();
     });
-    sel.addEventListener('change', render);
+    sel.addEventListener('change', () => { render(); renderPicker(); });
 
     // follow the Rodent field showing/hiding, and the personality list being filled in
     new MutationObserver(() => { box.classList.toggle('hidden', field.classList.contains('hidden')); render(); })
@@ -93,7 +121,7 @@
       const e = load()[sel.value];   // first load: put the slider on the selected bot's rating
       if (e !== undefined && ELOS[+slider.value] !== e) { slider.value = ELOS.indexOf(e); slider.dispatchEvent(new Event('input', { bubbles: true })); }
     }).observe(sel, { childList: true });
-    window.addEventListener('storage', ev => { if (ev.key === KEY || ev.key === WINS) render(); });
+    window.addEventListener('storage', ev => { if (ev.key === KEY || ev.key === WINS || ev.key === PICS) render(); });
     // a clean win (checkmate, live eval never on) earns the stars at that rating
     window.addEventListener('rodent-win', ev => {
       const { pers, elo } = ev.detail || {}; if (!pers || elo === undefined) return;
