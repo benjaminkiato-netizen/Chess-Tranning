@@ -64,6 +64,7 @@ cg-board { background-color: var(--sq-l,#eed5a4);
   background-size: 25% 25%; box-shadow: 0 0 0 2px #1d2b1b; border-radius: 2px; }
 .cg-wrap piece { background-size: 92% 92%; background-position: center; background-repeat: no-repeat; }
 cg-board square.last-move { background-color: rgba(214, 40, 40, .55); }
+cg-board square.last-move.q-brill { background-color: rgba(25, 170, 164, .68); }
 cg-board square.last-move.q-best { background-color: rgba(47, 154, 72, .62); }
 cg-board square.last-move.q-good { background-color: rgba(95, 174, 78, .6); }
 cg-board square.last-move.q-ok { background-color: rgba(166, 207, 140, .6); }
@@ -158,7 +159,8 @@ details summary { cursor: pointer; color: var(--muted); margin-top: 12px; }
 .move-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
 .tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--panel-2); text-transform: capitalize; }
 .tag.blunder { background: #cc3a33; color: #fff; } .tag.mistake { background: #e4892b; color: #111; }
-.tag.inaccuracy { background: #e2b42b; color: #111; } .tag.best { background: #3f9b4f; color: #fff; }
+.tag.inaccuracy { background: #e2b42b; color: #111; } .tag.brilliant { background: #19aaa4; color: #fff; }
+.tag.best { background: #3f9b4f; color: #fff; }
 .tag.excellent { background: #5f9e5a; color: #fff; } .tag.good { background: #8a9f72; color: #fff; }
 .idea { color: var(--orange); }
 .legend { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
@@ -348,6 +350,7 @@ footer { color: var(--muted); font-size: 11px; position: fixed; right: 12px; bot
 .rv-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 18px; padding: 0 4px; border-radius: 4px; font-size: 11.5px; font-weight: 700; color: #111; }
 .rv-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
 .rv-legend .rv-chip { min-width: 10px; height: 10px; padding: 0; margin-right: 2px; }
+.rv-chip.brill, .rv-tag.brill { background: #19aaa4; color: #fff; }
 .rv-chip.best, .rv-tag.best { background: #7fd99a; } .rv-chip.good, .rv-tag.good { background: #a8c98a; }
 .rv-chip.only, .rv-tag.only { background: #6fa8ff; } .rv-tag.ok { background: #8a8a98; }
 .rv-chip.inacc, .rv-tag.inacc { background: #f2d36b; } .rv-chip.mist, .rv-tag.mist { background: #ffb86b; } .rv-chip.blun, .rv-tag.blun { background: #ff8a80; }

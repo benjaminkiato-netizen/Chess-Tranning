@@ -15,6 +15,7 @@
 .g-skip input{font:inherit;width:170px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg)}
 </style>
 <script src="chess-lab/vendor/chessground.iife.js"></script>
+<script src="brilliant.js?v=2"></script>
 <style>
 /* Layout: one narrow column. Home = theme checklist for today; Drill = board + controls. */
 :root{
@@ -114,6 +115,7 @@ summary{cursor:pointer;font-weight:600}
 .board.cgb piece{background-size:92% 92%;background-position:center;background-repeat:no-repeat}
 .board.cgb cg-board square.last-move{background-color:rgba(214,40,40,.55)}
 .board.cgb cg-board square.last-move.great{background-color:rgba(60,140,235,.55)}
+.board.cgb cg-board square.last-move.q-brill{background-color:rgba(25,170,164,.68)}
 .board.cgb cg-board square.last-move.q-best{background-color:rgba(47,154,72,.62)}
 .board.cgb cg-board square.last-move.q-good{background-color:rgba(95,174,78,.6)}
 .board.cgb cg-board square.last-move.q-ok{background-color:rgba(166,207,140,.6)}
@@ -1836,7 +1838,7 @@ function draw(badSq){
      && positions[viewIdx].lm){
     // the move's from/to squares take its colour: blue for an only move, dark green for the best move, green for a good move, light green for an OK one, yellow-orange for an inaccuracy,
     // orange for a mistake, deep red for a blunder
-    const q = {only:"great", best:"q-best", good:"q-good", ok:"q-ok", inacc:"q-inacc", mist:"q-mist", blun:"q-blun"}[moveKind(viewIdx)];
+    const q = {brill:"q-brill", only:"great", best:"q-best", good:"q-good", ok:"q-ok", inacc:"q-inacc", mist:"q-mist", blun:"q-blun"}[moveKind(viewIdx)];
     if(q) for(const sq of positions[viewIdx].lm) custom.set(sq, q);
   }
   mainCg.set({
@@ -3630,6 +3632,7 @@ const ICON = {
   check:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'
 };
 const BADGE = {
+  brill:{bg:"#19aaa4", html:"!!", t:"Brilliant: a sacrifice that's also one of the best moves"},
   best:{bg:"#2f9a48", html:ICON.star, t:"Best move"},
   good:{bg:"#5fae4e", html:ICON.thumb, t:"Good move: the engine's second choice"},
   ok:{bg:"#a6cf8c", html:ICON.check, t:"OK move"},
@@ -3665,8 +3668,8 @@ function renderReport(){
   const g = curGame, A = g && gAnalysis(g);
   if(mode !== "game" || !A){ box.hidden = true; return; }
   const n = mainline.length - 1;
-  const order = ["best", "good", "ok", "only", "inacc", "mist", "blun"];
-  const names = {best:"Best", good:"Good", ok:"OK", only:"Only move", inacc:"Inaccuracy", mist:"Mistake", blun:"Blunder"};
+  const order = ["brill", "best", "good", "ok", "only", "inacc", "mist", "blun"];
+  const names = {brill:"Brilliant", best:"Best", good:"Good", ok:"OK", only:"Only move", inacc:"Inaccuracy", mist:"Mistake", blun:"Blunder"};
   const cnt = {w:{}, b:{}}, moves = {w:0, b:0};
   for(let k = 1; k <= n; k++){
     const side = mainline[k-1].fen.split(" ")[1], kind = moveKind(k);
@@ -3875,7 +3878,8 @@ const COACH_TXT = {
   best: "Stockfish's top choice here.",
   good: "Stockfish's second choice. Close to the best move.",
   ok: "A playable move, but not one of Stockfish's top 3.",
-  only: "The only good move. Everything else loses ground."
+  only: "The only good move. Everything else loses ground.",
+  brill: "Brilliant! A real sacrifice that's also one of Stockfish's best moves."
 };
 function renderCoach(onMain, d, A, e){
   const box = $("gpCoach"); if(!box) return;
@@ -4197,6 +4201,10 @@ function buildAnalysis(fens, moves, res){
     // just as good as the engine's first choice (e.g. two different mates in 1) = best too
     const same = (a, b) => a && b && (a.mate !== undefined ? a.mate === b.mate : a.eval === b.eval);
     if(c !== "best" && c !== "only" && !e.judgment && ((idx > 0 && same(alts[idx], alts[0])) || (moves[k] && new Chess(fens[k]).in_checkmate()))) c = "best";
+    // brilliant: a best (or near-best) move that's a real sacrifice (see brilliant.js)
+    if(!e.judgment && (c === "best" || c === "only" || (c === "good" && drop < 0.04)) && window.Brilliant && Brilliant.check({
+      Ctor: Chess, fenBefore: fens[k-1], uci: played, cpBefore: cp(top)*s, cpAfter: cp(got)*s, pvAfter: res[k].pv || [], legal: res[k-1].legal,
+      mateAfter: got?.mate !== undefined && got.mate*s > 0 })) c = "brill";
     cls.push(c);
   }
   const sum = x => ({accuracy: x.n ? Math.round(lichessAcc(wp, x.list)) : null, acpl: x.n ? Math.round(x.loss/x.n) : 0,
