@@ -627,6 +627,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
 .gm-site button{padding:9px 12px}
 .gm-src{font-size:11px;font-weight:700;letter-spacing:.04em;padding:1px 5px;border-radius:4px;margin-right:6px;vertical-align:1px}
 .gm-src.cc{background:#81b64c;color:#10140c}
+.gm-src.lab{background:#8f83ff;color:#14112b}
 .seg.tr-tabs{margin-bottom:14px;display:inline-flex}
 .tr-head > div:first-child{flex:1 1 320px;min-width:0}
 .tr-tabs button{padding:8px 14px}
@@ -860,6 +861,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
           <label for="sp-blitz"><input type="checkbox" id="sp-blitz" value="blitz"> Blitz</label>
           <label for="sp-classical"><input type="checkbox" id="sp-classical" value="classical"> Classical</label>
           <label for="sp-ai" title="Show games against Lichess's computer (Stockfish levels), bots rated 2200+, and anyone on your skip list. Bots under 2200 always show as regular games."><input type="checkbox" id="sp-ai"> vs Stockfish</label>
+          <label for="sp-spar" title="Games you played in Chess Lab Spar, in Serious mode or with the live eval never on"><input type="checkbox" id="sp-spar"> Spar games</label>
           <label for="gSkip" class="g-skip" title="Opponents whose games are hidden like computer games and never drilled (comma-separated)">Skip: <input type="text" id="gSkip" placeholder="names, comma-separated" autocomplete="off" spellcheck="false"></label>
         </fieldset>
         <label for="gmMax">How many<select id="gmMax"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
@@ -2246,6 +2248,7 @@ function updateGameLink(){
   const a = $("engGameLink"); if(!a) return;
   if(mode !== "game" || !curGame){ a.hidden = true; return; }
   let ply = 0; while(ply < viewIdx && mainline[ply+1] && positions[ply+1]?.fen === mainline[ply+1].fen) ply++;
+  if(curGame.site === "chesslab"){ a.hidden = true; return; }   // a Spar game: there's no site to open it on
   a.href = gameUrl(curGame, color, ply);
   a.textContent = `Open this game on ${isCC(curGame) ? "Chess.com" : "Lichess"}${ply ? " at " + moveLabel(ply) : ""} ↗`;
   a.hidden = false;
@@ -3108,6 +3111,7 @@ S.gnotes ??= {};      // gameId -> {note, moves:{ply:text}}
 S.ganalysis ??= {};   // gameId -> analysis made by Stockfish in this browser
 let gList = null, gFilter = "all", curGame = null, gSan = [], gPly = 0, gLocal = null, gLoading = false;
 const SPEED = {bullet:"Bullet", blitz:"Blitz", rapid:"Rapid", classical:"Classical", correspondence:"Correspondence"};
+const speedText = g => g.site === "chesslab" ? (g.sparMode === "serious" ? "Spar · Serious" : "Spar") : (SPEED[g.speed] || g.speed);
 const STATUS = {mate:"checkmate", resign:"resignation", outoftime:"time", timeout:"abandonment", draw:"agreement",
   stalemate:"stalemate", insufficientMaterialClaim:"insufficient material", cheat:"fair-play violation", noStart:"no start", unknownFinish:"unknown"};
 const LOCAL_DEPTH = 16;
@@ -3243,6 +3247,7 @@ async function gamesTab(){
   setSiteUi();
   for(const s of ["bullet","rapid","blitz","classical"]) $("sp-"+s).checked = S.gameSpeeds.includes(s);
   $("sp-ai").checked = !!S.gameShowAI;
+  $("sp-spar").checked = S.gameShowSpar !== false;
   if(document.activeElement !== $("gSkip")) $("gSkip").value = (S.sn?.skip || []).join(", ");
   $("gmMax").value = String(S.gameMax);
   if(!S.accounts.lichess.length && S.token){
@@ -3471,7 +3476,8 @@ function renderGames(){
   // games against the computer (Stockfish levels) or bots are hidden unless "vs Stockfish" is ticked
   const vsComputer = g => computerOpp(g) || skippedOpp(g);
   const hiddenAI = S.gameShowAI ? 0 : gList.filter(vsComputer).length;
-  const gAll = gList;
+  // your Chess Lab Spar games join the list (untick "Spar games" to hide them)
+  const gAll = S.gameShowSpar === false ? gList : gList.concat(sparGames()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   { const gList = S.gameShowAI ? gAll : gAll.filter(g => !vsComputer(g));
   for(const g of gList){
     const o = outcome(g, myColor(g)); if(o==="win") w++; else if(o==="loss") l++; else d++;
@@ -3496,9 +3502,9 @@ function renderGames(){
       <span class="res ${o}">${o==="win"?"W":o==="loss"?"L":"½"}</span>
       <span class="gm-main">
         <span class="gm-opp"><i class="dot ${me}" title="You played ${me==="w"?"White":"Black"}"></i>vs ${esc(playerName(opp))} <span class="num muted">${opp.rating ?? ""}</span></span>
-        <span class="gm-open">${isCC(g) ? '<span class="gm-src cc" title="Played on Chess.com">C</span>' : ""}${S.gameUserSel[curSite()] === "*" && g._acct ? `<span class="gm-acct-tag">${esc((S.accounts[curSite()].find(a => a.toLowerCase() === g._acct)) || g._acct)}</span>` : ""}${esc(g.opening?.name || "Unknown opening")} · ${o==="draw" ? "draw" : (o==="win"?"won":"lost")} by ${g.drawWhy || STATUS[g.status] || g.status}</span>
+        <span class="gm-open">${isCC(g) ? '<span class="gm-src cc" title="Played on Chess.com">C</span>' : g.site === "chesslab" ? '<span class="gm-src lab" title="Played in Chess Lab Spar">S</span>' : ""}${S.gameUserSel[curSite()] === "*" && g._acct ? `<span class="gm-acct-tag">${esc((S.accounts[curSite()].find(a => a.toLowerCase() === g._acct)) || g._acct)}</span>` : ""}${esc(g.opening?.name || "Unknown opening")} · ${o==="draw" ? "draw" : (o==="win"?"won":"lost")} by ${g.drawWhy || STATUS[g.status] || g.status}</span>
       </span>
-      <span class="gm-meta"><span>${SPEED[g.speed]||g.speed} ${tcText(g)}</span><span>${date}</span></span>
+      <span class="gm-meta"><span>${speedText(g)} ${tcText(g)}</span><span>${date}</span></span>
       <span class="gm-badges">
         ${rd != null ? `<span class="num rd ${rd>=0?"up":"down"}">${rd>=0?"+":""}${rd}</span>` : ""}
         ${acc != null ? `<span class="acc num">${acc}%</span>` : '<span class="tt">Not analysed</span>'}
@@ -3523,15 +3529,15 @@ function openGame(g){
   mainline = positions.slice(); viewIdx = 0;
   setDrillMode("game");
   $("d-theme").textContent = `${playerName(g.players.white)} vs ${playerName(g.players.black)}`;
-  $("d-count").textContent = `${SPEED[g.speed]||g.speed} ${tcText(g)} · ${new Date(g.createdAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}`;
+  $("d-count").textContent = `${speedText(g)} ${tcText(g)} · ${new Date(g.createdAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}`;
   $("gpLink").href = gameUrl(g, color);
-  $("gpLink").textContent = isCC(g) ? "Open on Chess.com" : "Open on Lichess";
+  $("gpLink").textContent = g.site === "chesslab" ? "Open Chess Lab" : isCC(g) ? "Open on Chess.com" : "Open on Lichess";
   $("gpNote").value = S.gnotes[g.id]?.note || "";
   show("drill");
   renderGameTop(); renderMoveList();
   setView(0);
   if(!S.ganalysis[g.id]?.cls && !gLocal) analyzeLocal(g);
-  if(!isCC(g) && !(g.analysis && g.analysis.length)) checkLichessAnalysis(g, true);
+  if(!isCC(g) && g.site !== "chesslab" && !(g.analysis && g.analysis.length)) checkLichessAnalysis(g, true);
 }
 
 function renderGameTop(){
@@ -3602,7 +3608,7 @@ function renderAnalyzeBox(){
   if(A){
     box.innerHTML = `<p class="muted">${A.source === "lichess"
       ? `Mistakes and accuracy from Lichess's computer analysis. ${A.cls ? "Move ratings by Stockfish 19 in your browser." : `<button class="link" id="gpRedo">Rate every move with Stockfish</button>`}`
-      : isCC(g) ? `Analysed by Stockfish 19 in your browser (depth ${A.depth}). <button class="link" id="gpRedo">Run again</button>`
+      : isCC(g) || g.site === "chesslab" ? `Analysed by Stockfish 19 in your browser (depth ${A.depth}). <button class="link" id="gpRedo">Run again</button>`
       : `Analysed by Stockfish 19 in your browser (depth ${A.depth}). Lichess's own analysis is deeper and replaces this when it exists.
          <button class="link" id="gpCheck">Check Lichess for analysis</button> · <button class="link" id="gpRedo">Run again</button>`}</p>
       <p class="muted" id="gpCheckMsg"></p>`;
@@ -3611,7 +3617,7 @@ function renderAnalyzeBox(){
     return;
   }
   box.innerHTML = `<button class="primary" id="gpRun">Analyse with Stockfish</button>
-    <p class="muted">Finds inaccuracies, mistakes and blunders in your browser.${isCC(g) ? "" : ` Or <a href="${LI}/${g.id}" target="_blank" rel="noopener">request it on Lichess</a>, then <button class="link" id="gpCheck">check Lichess for analysis</button>.`}</p>
+    <p class="muted">Finds inaccuracies, mistakes and blunders in your browser.${isCC(g) || g.site === "chesslab" ? "" : ` Or <a href="${LI}/${g.id}" target="_blank" rel="noopener">request it on Lichess</a>, then <button class="link" id="gpCheck">check Lichess for analysis</button>.`}</p>
     <p class="muted" id="gpCheckMsg"></p>`;
   $("gpCheck")?.addEventListener("click", () => checkLichessAnalysis(g, false));
   if(gLocal) { $("gpRun").disabled = true; $("gpRun").textContent = "Another game is being analysed…"; }
@@ -4217,6 +4223,7 @@ $("gmForm").onsubmit = e => {
   loadGames();
 };
 $("sp-ai").onchange = () => { S.gameShowAI = $("sp-ai").checked; save(); renderGames(); };
+$("sp-spar").onchange = () => { S.gameShowSpar = $("sp-spar").checked; save(); renderGames(); };
 $("gSkip").onchange = e => { S.sn.skip = e.target.value.split(",").map(x => x.trim()).filter(Boolean); snPurge(); save(); renderGames(); };
 $("gmFilter").querySelectorAll("button").forEach(b => b.onclick = () => {
   gFilter = b.dataset.f;
