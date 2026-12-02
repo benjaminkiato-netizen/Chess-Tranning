@@ -1,8 +1,11 @@
 // Rodent bot picker: every personality is a card, grouped by the strength you gave it.
 // Picking a card selects that personality and moves the strength slider to its saved rating;
 // moving the slider saves the rating for whoever is selected. Saved in chesslab.rodentElos (synced).
+// Beat a bot by checkmate without turning on the live eval during the game and it gets three stars
+// (for as long as its rating is no higher than the one you beat).
 (function () {
   const KEY = 'chesslab.rodentElos';
+  const WINS = 'chesslab.rodentWins';   // per personality: highest rating beaten with no live eval (0 = full strength)
   const ELOS = [800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 0]; // 0 = full strength
   const BANDS = [
     ['Not rated yet', e => e === undefined],
@@ -13,8 +16,11 @@
     ['Master', e => e === 0 || e >= 2400],
   ];
   const $ = id => document.getElementById(id);
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { return {}; } };
-  const save = m => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (_) {} };
+  const get = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (_) { return {}; } };
+  const put = (k, m) => { try { localStorage.setItem(k, JSON.stringify(m)); } catch (_) {} };
+  const load = () => get(KEY), save = m => put(KEY, m);
+  const strength = e => e === 0 ? 9999 : e;           // full strength counts as the top
+  const starred = (id, elos, wins) => elos[id] !== undefined && wins[id] !== undefined && strength(wins[id]) >= strength(elos[id]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const label = e => e === undefined ? 'set' : e === 0 ? 'Full' : String(e);
   const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
@@ -28,7 +34,7 @@
 
   function render() {
     if (!sel.options.length) return;
-    const elos = load(), cur = sel.value;
+    const elos = load(), wins = get(WINS), cur = sel.value;
     const bots = [...sel.options].map(o => ({ id: o.value, name: o.textContent, famous: o.parentElement.label === 'Famous players' }));
     box.innerHTML = BANDS.map(([title, test]) => {
       const list = bots.filter(b => test(elos[b.id]))
@@ -40,6 +46,7 @@
           const e = elos[b.id];
           return `<button type="button" class="rb-bot${b.id === cur ? ' on' : ''}" data-id="${esc(b.id)}" title="${esc(b.name)}">` +
             `<span class="rb-av" style="--h:${hue(b.id)}">${esc(initials(b.name))}</span>` +
+            (starred(b.id, elos, wins) ? `<span class="rb-stars" aria-label="Beaten">★★★</span>` : '') +
             `<span class="rb-name">${esc(b.name)}</span>` +
             `<span class="rb-elo${e === undefined ? ' unset' : ''}">${label(e)}</span></button>`;
         }).join('') + '</div></details>';
@@ -86,7 +93,13 @@
       const e = load()[sel.value];   // first load: put the slider on the selected bot's rating
       if (e !== undefined && ELOS[+slider.value] !== e) { slider.value = ELOS.indexOf(e); slider.dispatchEvent(new Event('input', { bubbles: true })); }
     }).observe(sel, { childList: true });
-    window.addEventListener('storage', ev => { if (ev.key === KEY) render(); });
+    window.addEventListener('storage', ev => { if (ev.key === KEY || ev.key === WINS) render(); });
+    // a clean win (checkmate, live eval never on) earns the stars at that rating
+    window.addEventListener('rodent-win', ev => {
+      const { pers, elo } = ev.detail || {}; if (!pers || elo === undefined) return;
+      const m = get(WINS); if (m[pers] === undefined || strength(elo) > strength(m[pers])) { m[pers] = elo; put(WINS, m); }
+      render();
+    });
     render();
   }
 
