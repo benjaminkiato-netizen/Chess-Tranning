@@ -386,3 +386,24 @@ footer { color: var(--muted); font-size: 11px; position: fixed; right: 12px; bot
 
 .mvl{cursor:pointer;font-weight:600;color:#9be7b0;border-bottom:1px dotted currentColor;border-radius:3px;padding:0 1px}
 .mvl:hover{background:#2f7d4f;color:#fff;border-bottom-color:transparent}
+
+/* Rodent bot picker */
+#rodent-field.rb-has-grid select { display: none !important; }
+.rb-has-grid .rodent-desc { display: block; margin-top: 2px; }
+.rodent-bots { display: grid; gap: 8px; margin: -4px 0 14px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
+.rodent-bots.hidden { display: none; }
+.rb-band { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.rb-band summary { margin: 0; color: var(--text); display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; cursor: pointer; list-style: none; }
+.rb-band summary::-webkit-details-marker { display: none; }
+.rb-band summary span { color: var(--muted); font-size: 12px; }
+.rb-band summary b::before { content: "▸ "; color: var(--muted); }
+.rb-band[open] summary b::before { content: "▾ "; }
+.rb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; padding: 0 8px 10px; }
+.rb-bot { display: grid; justify-items: center; gap: 3px; padding: 6px 2px; background: none; border: 2px solid transparent; border-radius: 10px; color: var(--text); cursor: pointer; font: inherit; }
+.rb-bot:hover { background: rgba(255,255,255,.05); }
+.rb-bot.on { border-color: var(--accent-2); background: rgba(143,131,255,.12); }
+.rb-av { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff;
+  background: linear-gradient(145deg, hsl(var(--h) 55% 52%), hsl(calc(var(--h) + 40) 50% 34%)); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+.rb-name { font-size: 11px; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-elo { font-size: 11px; font-weight: 700; color: var(--yellow); }
+.rb-elo.unset { color: var(--muted); font-weight: 500; }

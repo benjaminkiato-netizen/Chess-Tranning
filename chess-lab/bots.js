@@ -1,0 +1,94 @@
+// Rodent bot picker: every personality is a card, grouped by the strength you gave it.
+// Picking a card selects that personality and moves the strength slider to its saved rating;
+// moving the slider saves the rating for whoever is selected. Saved in chesslab.rodentElos (synced).
+(function () {
+  const KEY = 'chesslab.rodentElos';
+  const ELOS = [800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 0]; // 0 = full strength
+  const BANDS = [
+    ['Not rated yet', e => e === undefined],
+    ['Beginner', e => e > 0 && e < 1200],
+    ['Intermediate', e => e >= 1200 && e < 1600],
+    ['Advanced', e => e >= 1600 && e < 2000],
+    ['Expert', e => e >= 2000 && e < 2400],
+    ['Master', e => e === 0 || e >= 2400],
+  ];
+  const $ = id => document.getElementById(id);
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { return {}; } };
+  const save = m => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (_) {} };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const label = e => e === undefined ? 'set' : e === 0 ? 'Full' : String(e);
+  const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+
+  let field, sel, slider, box, open = {};
+
+  function initials(name) {
+    const w = name.replace(/[^\p{L} ]/gu, '').trim().split(/\s+/);
+    return (w.length > 1 ? w[0][0] + w[1][0] : name.slice(0, 2)).toUpperCase();
+  }
+
+  function render() {
+    if (!sel.options.length) return;
+    const elos = load(), cur = sel.value;
+    const bots = [...sel.options].map(o => ({ id: o.value, name: o.textContent, famous: o.parentElement.label === 'Famous players' }));
+    box.innerHTML = BANDS.map(([title, test]) => {
+      const list = bots.filter(b => test(elos[b.id]))
+        .sort((a, b) => ((elos[a.id] || 9999) - (elos[b.id] || 9999)) || a.name.localeCompare(b.name));
+      if (!list.length) return '';
+      const isOpen = open[title] ?? (title !== 'Not rated yet' || list.some(b => b.id === cur) || list.length === bots.length);
+      return `<details class="rb-band"${isOpen ? ' open' : ''} data-band="${esc(title)}"><summary><b>${esc(title)}</b><span>${list.length} bot${list.length === 1 ? '' : 's'}</span></summary><div class="rb-grid">` +
+        list.map(b => {
+          const e = elos[b.id];
+          return `<button type="button" class="rb-bot${b.id === cur ? ' on' : ''}" data-id="${esc(b.id)}" title="${esc(b.name)}">` +
+            `<span class="rb-av" style="--h:${hue(b.id)}">${esc(initials(b.name))}</span>` +
+            `<span class="rb-name">${esc(b.name)}</span>` +
+            `<span class="rb-elo${e === undefined ? ' unset' : ''}">${label(e)}</span></button>`;
+        }).join('') + '</div></details>';
+    }).join('');
+  }
+
+  function pick(id) {
+    sel.value = id;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    const e = load()[id];
+    if (e !== undefined) {
+      const i = ELOS.indexOf(e);
+      if (i >= 0 && +slider.value !== i) { slider.value = i; slider.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+    render();
+  }
+
+  function setup() {
+    field = $('rodent-field'); sel = $('rodent-pers'); slider = $('level');
+    if (!field || !sel || !slider) return;
+    box = document.createElement('div');
+    box.id = 'rodent-bots';
+    box.className = 'rodent-bots' + (field.classList.contains('hidden') ? ' hidden' : '');
+    field.after(box);
+    field.classList.add('rb-has-grid');
+
+    box.addEventListener('click', e => { const b = e.target.closest('.rb-bot'); if (b) pick(b.dataset.id); });
+    box.addEventListener('toggle', e => { const d = e.target.closest('.rb-band'); if (d) open[d.dataset.band] = d.open; }, true);
+
+    // the slider saves the rating of the selected personality while Rodent is the opponent
+    slider.addEventListener('input', () => {
+      if (field.classList.contains('hidden') || !sel.value) return;
+      const e = ELOS[+slider.value]; if (e === undefined) return;
+      const m = load(); if (m[sel.value] === e) return;
+      m[sel.value] = e; save(m); render();
+    });
+    sel.addEventListener('change', render);
+
+    // follow the Rodent field showing/hiding, and the personality list being filled in
+    new MutationObserver(() => { box.classList.toggle('hidden', field.classList.contains('hidden')); render(); })
+      .observe(field, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(() => {
+      render();
+      const e = load()[sel.value];   // first load: put the slider on the selected bot's rating
+      if (e !== undefined && ELOS[+slider.value] !== e) { slider.value = ELOS.indexOf(e); slider.dispatchEvent(new Event('input', { bubbles: true })); }
+    }).observe(sel, { childList: true });
+    window.addEventListener('storage', ev => { if (ev.key === KEY) render(); });
+    render();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
+})();
