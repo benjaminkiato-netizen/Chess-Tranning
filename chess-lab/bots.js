@@ -1,7 +1,7 @@
 // Rodent bot picker: every personality is a card, grouped by the strength you gave it.
 // Picking a card selects that personality and moves the strength slider to its saved rating;
 // moving the slider saves the rating for whoever is selected. Saved in chesslab.rodentElos (synced).
-// Stars for beating a bot: ★ with the live eval on, ★★ with it never on, ★★★ in Serious mode
+// Stars for beating a bot: ★ if you used the live eval or a takeback, ★★ with neither, ★★★ in Serious mode
 // (30-minute clock, no eval, no takebacks). Stars hold while the bot's rating is no higher than the one you beat.
 (function () {
   const KEY = 'chesslab.rodentElos';
@@ -113,7 +113,7 @@
       const S = window.__spar, u = S && S.u;
       if (!u || ev.detail?.res !== 'win' || u.oppInGame !== 'rodent' || u.hold || u.fromPos) return;
       const pers = u.rodentPersInGame, elo = u.rodentEloInGame; if (!pers || elo === undefined) return;
-      const n = u.serious ? 3 : u.evalUsed ? 1 : 2;
+      const n = u.tookBack || u.evalUsed ? 1 : u.serious ? 3 : 2;   // any takeback or live eval: one star
       const m = get(WINS), t = tiers(m[pers]);
       if (t[n] === undefined || strength(elo) > strength(t[n])) { t[n] = elo; m[pers] = t; put(WINS, m); }
       render();
