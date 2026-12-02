@@ -88,6 +88,9 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(-
 .apt td:first-child::before{content:none}
 .apt td:first-child b{display:block;font-family:var(--display);font-size:17px}
 .apt td small{display:inline;margin-left:6px}
+.apt td .v{min-width:0}
+.apt td:nth-child(4) .v small{display:block;margin:2px 0 0}
+@media (max-width:560px){.apt tr{grid-template-columns:minmax(0,1fr)}}
 .apt td:first-child small{display:block;margin:0}
 .apt td.bf b{color:var(--buffer)}
 .apt td:nth-child(4){grid-column:1/-1;order:5;justify-content:flex-start;text-align:left}
@@ -347,9 +350,9 @@ footer{font-size:13px;color:var(--muted)}
         (a.source || link ? (link ? `<a class="src" href="${esc(link)}" target="_blank" rel="noopener">${esc(a.source || "Listing")} ↗</a>` : `<span class="src">${esc(a.source)}</span>`) : "") +
         (a.warn ? `<span class="pill warn">${esc(a.warn)}</span>` : "") +
         `<button type="button" class="aptdel" data-del="${i}" aria-label="Remove ${esc(a.name)}">✕ Remove</button></td>` +
-        `<td class="n" data-l="Rent">฿${num(a.rent).toLocaleString("en-US")}<small>${usd(num(a.rent) / fx)}</small></td>` +
+        `<td class="n" data-l="Rent"><span class="v">฿${num(a.rent).toLocaleString("en-US")}<small>≈ ${usd(num(a.rent) / fx)}</small></span></td>` +
         `<td class="n" data-l="Size">${a.size ? esc(a.size) + " m²" : "–"}</td>` +
-        `<td data-l="Gym">${esc(a.gym) || "–"}<small>${esc(a.transit)}</small></td>` +
+        `<td data-l="Gym"><span class="v">${esc(a.gym) || "–"}${a.transit ? `<small>${esc(a.transit)}</small>` : ""}</span></td>` +
         `<td class="n bf" data-l="Buffer / mo"><b>${usd(b)}</b></td></tr>`;
     }).join("") : `<tr><td colspan="5" class="aptnone">No apartments yet. Add one below, or import your list.</td></tr>`;
 
