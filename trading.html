@@ -216,7 +216,7 @@ ol.steps b{color:var(--text)}
 svg text{fill:var(--muted);font-size:11px}
 .acct-sel{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:600;max-width:240px}
 .acct-tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:middle}
-.acct-tag.Prop{background:rgba(168,85,247,.18);color:#c9a2ff}.acct-tag.Practice{background:rgba(59,130,246,.15);color:#9cc1ff}.acct-tag.Live{background:var(--green-bg);color:var(--green)}
+.acct-tag.Prop{background:rgba(168,85,247,.18);color:#c9a2ff}.acct-tag.Practice{background:rgba(59,130,246,.15);color:#9cc1ff}.acct-tag.Live{background:var(--green-bg);color:var(--green)}.acct-tag.Funded{background:rgba(245,182,43,.16);color:var(--gold)}
 .prop{margin-bottom:14px}
 .prop .rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:8px}
 .prop .bar{height:10px;margin:6px 0 4px}
@@ -320,11 +320,11 @@ const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 // ---- Accounts ----
 // Each account has its own contract ($ per point), commission and, for prop accounts, the rules to pass.
 const INSTRUMENTS = {NQ:20, MNQ:2};
-const KINDS = ["Practice","Prop","Live"];
+const KINDS = ["Practice","Prop","Funded","Live"];   // Prop = evaluation, Funded = passed (payout target + consistency)
 const DEFAULT_ACCOUNT = {id:"acc-playback", name:"Playback (practice)", kind:"Practice", ntName:"Playback101", instrument:"NQ", pointValue:20, commission:5.76,
   profitTarget:null, maxDrawdown:null, dailyLoss:null, startDate:""};
 const newAccount = o=>({id:uid(), name:"New account", kind:"Prop", ntName:"", instrument:"MNQ", pointValue:2, commission:1.50,
-  profitTarget:null, maxDrawdown:null, dailyLoss:null, startDate:"", ...o});
+  profitTarget:null, maxDrawdown:null, dailyLoss:null, consistency:null, startDate:"", ...o});
 const acctById = id=>S.accounts.find(a=>a.id===id)||S.accounts[0]||DEFAULT_ACCOUNT;
 const defaultAcctId = ()=>S.acct!=="all"&&S.accounts.some(a=>a.id===S.acct)?S.acct:(S.accounts[0]||DEFAULT_ACCOUNT).id;
 const pvOf = t=>t.pv||INSTRUMENTS[t.instrument]||acctById(t.accountId).pointValue;
@@ -682,7 +682,8 @@ const allEnriched = ()=>S.trades.filter(inAcct).map(enrich).sort((a,b)=>a.date-b
 function propCard(){
   if(S.acct==="all") return "";
   const a=acctById(S.acct);
-  if(!(a.profitTarget||a.maxDrawdown||a.dailyLoss)) return "";
+  if(!(a.profitTarget||a.maxDrawdown||a.dailyLoss||a.consistency)) return "";
+  const funded=a.kind==="Funded";
   let T=allEnriched(); if(a.startDate) T=T.filter(t=>tday(t)>=a.startDate);
   let cum=0, peak=0, worstDD=0; T.forEach(t=>{ cum+=t.net; peak=Math.max(peak,cum); worstDD=Math.max(worstDD,peak-cum); });
   const curDD=peak-cum;
@@ -690,18 +691,27 @@ function propCard(){
   const todayK=todayTD(), today=byDay[todayK]||0;
   const badDays=a.dailyLoss?Object.entries(byDay).filter(([k,v])=>v<=-a.dailyLoss).length:0;
   const breached=(a.maxDrawdown&&worstDD>=a.maxDrawdown)||badDays>0;
-  const passed=!breached&&a.profitTarget&&cum>=a.profitTarget;
-  const status=breached?`<span class="status neg">RULE BROKEN</span>`:passed?`<span class="status pos">TARGET REACHED</span>`:`<span class="status" style="color:#c9a2ff">IN PROGRESS</span>`;
+  // consistency: your best day can be at most N% of total profit, so total profit must reach bestDay / N%
+  const best=Math.max(0,...Object.values(byDay)), bestDay=Object.keys(byDay).find(k=>byDay[k]===best&&best>0);
+  const cPct=a.consistency>0?a.consistency/100:null;
+  const cNeed=cPct&&best>0?best/cPct:0, cLeft=cPct?Math.max(0,cNeed-cum):0, cOk=!cPct||cLeft<=0.005;
+  const tLeft=a.profitTarget?Math.max(0,a.profitTarget-cum):0, payLeft=Math.max(tLeft,cLeft);
+  const passed=!breached&&(a.profitTarget||cPct)&&tLeft<=0&&cOk;
+  const status=breached?`<span class="status neg">RULE BROKEN</span>`:passed?`<span class="status pos">${funded?"PAYOUT READY":"TARGET REACHED"}</span>`:`<span class="status" style="color:#c9a2ff">IN PROGRESS</span>`;
   const bar=(v,max,col)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,v/max*100))}%;background:${col}"></i></div>`;
   let rows="";
-  if(a.profitTarget) rows+=`<div><h3>Profit target</h3><b class="num ${cls(cum)}">${money(cum)}</b> <span class="hint">of ${money(a.profitTarget)}</span>${bar(cum,a.profitTarget,"#22c55e")}
-    <div class="hint">${cum>=a.profitTarget?"Reached":money(a.profitTarget-cum)+" to go"}</div></div>`;
+  if(a.profitTarget) rows+=`<div><h3>${funded?"Until payout":"Profit target"}</h3><b class="num ${cls(cum)}">${money(cum)}</b> <span class="hint">of ${money(a.profitTarget)}</span>${bar(cum,a.profitTarget,"#22c55e")}
+    <div class="hint">${cum>=a.profitTarget?"Reached":money(a.profitTarget-cum)+" to go"}${funded&&cPct&&payLeft>tLeft?` · <b>${money(payLeft)}</b> to go counting consistency`:""}</div></div>`;
+  if(cPct) rows+=`<div><h3>Consistency (${a.consistency}%)</h3>${best>0?`<b class="num">${cum>0?Math.round(best/cum*100)+"%":"–"}</b> <span class="hint">best day ${money(best)} (${fmtDate(new Date(bestDay+"T12:00:00"))}) of ${money(cum)} profit</span>
+    ${bar(Math.min(cum,cNeed),cNeed,cOk?"#22c55e":"#f5b62b")}
+    <div class="hint">${cOk?`Met: your best day is within ${a.consistency}% of your profit.`:`Make <b>${money(cLeft)}</b> more (total ${money(cNeed)}) to meet it. Keep each day under <b>${money(best)}</b>, or the amount needed goes up.`}</div>`
+    :`<b class="num">–</b> <span class="hint">no winning day yet</span><div class="hint">Your best day can be at most ${a.consistency}% of your total profit.</div>`}</div>`;
   if(a.maxDrawdown) rows+=`<div><h3>Drawdown from peak</h3><b class="num ${curDD>0?"neg":""}">${money(-curDD)}</b> <span class="hint">limit ${money(a.maxDrawdown)}</span>${bar(curDD,a.maxDrawdown,curDD>=a.maxDrawdown*0.7?"#ef4444":"#f5b62b")}
     <div class="hint">Room left: <b>${money(Math.max(0,a.maxDrawdown-curDD))}</b> · worst so far ${money(-worstDD)}</div></div>`;
   if(a.dailyLoss) rows+=`<div><h3>Today</h3><b class="num ${cls(today)}">${money(today)}</b> <span class="hint">daily loss limit ${money(a.dailyLoss)}</span>${bar(Math.max(0,-today),a.dailyLoss,"#ef4444")}
     <div class="hint">${today<0?"Room left today: <b>"+money(Math.max(0,a.dailyLoss+today))+"</b>":"No loss today"}${badDays?` · <span class="neg">${badDays} day(s) hit the limit</span>`:""}</div></div>`;
   return `<div class="card prop"><div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0">${esc(a.name)}<span class="acct-tag ${a.kind}">${a.kind}</span></h2><span style="margin-left:auto">${status}</span></div>
-    <div class="rows">${rows}</div><p class="hint" style="margin:10px 0 0">From closed trades in the journal${a.startDate?" since "+a.startDate:""}. Many prop firms trail the drawdown on open P&L during the trade, so keep a buffer and check your firm's dashboard.</p></div>`;
+    <div class="rows">${rows}</div><p class="hint" style="margin:10px 0 0">From closed trades in the journal${a.startDate?" since "+a.startDate:""}.${funded?" After a payout, set the account's "Count from" date (Settings) to the next day so the count starts over.":""} Many prop firms trail the drawdown on open P&L during the trade, so keep a buffer and check your firm's dashboard.</p></div>`;
 }
 
 // ---------------- Edge & behavior (from the Google Sheet idea, v2) ----------------
@@ -1270,14 +1280,15 @@ function renderSettings(m){
         <button class="btn sm" style="margin-left:auto" data-clear-acct="${a.id}" ${n?"":"disabled"}>Delete its trades</button><button class="btn sm danger" data-del-acct="${a.id}">Delete account</button></div>
       <div class="settings-grid">
         ${af(a,"name","Name","Shown in the account switcher","text")}
-        <div><label>Type</label><select data-a="${a.id}" data-f="kind">${KINDS.map(k=>`<option ${a.kind===k?"selected":""}>${k}</option>`).join("")}</select><div class="hint">Prop shows the pass-progress card</div></div>
+        <div><label>Type</label><select data-a="${a.id}" data-f="kind">${KINDS.map(k=>`<option ${a.kind===k?"selected":""}>${k}</option>`).join("")}</select><div class="hint">Prop = evaluation, Funded = payout progress</div></div>
         <div><label>Contract</label><select data-a="${a.id}" data-f="instrument">${Object.keys(INSTRUMENTS).map(k=>`<option ${a.instrument===k?"selected":""}>${k}</option>`).join("")}</select><div class="hint">MNQ = $2/pt, NQ = $20/pt. Switching later keeps old trades as they were.</div></div>
         ${af(a,"commission","Commission per contract (round turn)","Check your prop firm's fee")}
         ${af(a,"ntName","NinjaTrader account name","Exactly as in NinjaTrader, so imports land here","text")}
-        ${af(a,"profitTarget","Profit target ($)","To pass the evaluation")}
+        ${a.kind==="Funded"?af(a,"profitTarget","Profit needed for payout ($)","Total profit before you can request a payout"):af(a,"profitTarget","Profit target ($)","To pass the evaluation")}
+        ${a.kind==="Prop"||a.kind==="Funded"?af(a,"consistency","Consistency rule (%)","Your best day can be at most this % of total profit (e.g. 30, 40, 50). Blank = no rule"):""}
         ${af(a,"maxDrawdown","Max drawdown ($)","Trailing from the highest balance")}
         ${af(a,"dailyLoss","Daily loss limit ($)","Leave blank if none")}
-        ${af(a,"startDate","Start date","Only count trades from this day","date")}
+        ${af(a,"startDate",a.kind==="Funded"?"Count from":"Start date",a.kind==="Funded"?"The day after your last payout (or the day you got funded)":"Only count trades from this day","date")}
       </div></div>`; }).join("");
   m.innerHTML=`<div class="card"><h2>Accounts</h2><p class="hint" style="margin-top:0">Pick the account at the top right. Calendar, Trades and Stats only show that account (or choose All accounts).</p>
     ${accts}<button class="btn" id="addAcct" style="margin-top:12px">+ Add account</button></div>
