@@ -67,7 +67,7 @@ tbody tr:hover{background:var(--panel2)}
 .vid-imp input,.vid-imp textarea,.vid-filt input,.vid-filt select,.vid-add input,.vid-date input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
 .vid-imp label input{display:block;width:100%;margin-top:4px} .vid-imp textarea{width:100%;margin-top:6px}
 .vid-msg{margin-top:10px;font-weight:600;color:var(--gold)} .vid-msg:empty{display:none}
-.vid-row{display:flex;gap:8px} .vid-row input{flex:1}
+.vid-row{display:flex;gap:8px;align-items:flex-start} .vid-row input,.vid-row textarea{flex:1;margin:0!important;resize:vertical}
 .vid-grid{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:14px;align-items:start}
 .vid-side{position:sticky;top:70px;max-height:calc(100vh - 90px);display:flex;flex-direction:column;overflow:hidden}
 .vid-filt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px} .vid-filt input{flex:1 1 140px} .vid-filt select{flex:1 1 120px}
@@ -1627,6 +1627,6 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   setView(S.trades.length?"calendar":"import");
 })();
 </script>
-<script src="trading-videos.js?v=3"></script>
+<script src="trading-videos.js?v=5"></script>
 </body>
 </html>

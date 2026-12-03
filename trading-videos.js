@@ -85,7 +85,7 @@ async function ytPaged(path, params, each) {
   return n;
 }
 async function importPlaylist(plId, title, say) {
-  V.pls[plId] = { title: title || V.pls[plId]?.title || "Playlist" };
+  const name = title || V.pls[plId]?.title || "Playlist";
   let added = 0;
   await ytPaged("playlistItems", { part: "snippet,contentDetails", playlistId: plId }, it => {
     const id = it.contentDetails?.videoId, t = it.snippet?.title || "";
@@ -94,7 +94,8 @@ async function importPlaylist(plId, title, say) {
     vAdd(id, { title: t, date: vDateFrom(t, it.contentDetails.videoPublishedAt || it.snippet.publishedAt), pl: plId });
     if (!had) added++;
   });
-  say && say(`${V.pls[plId].title}: ${added} new`);
+  V.pls[plId] = { title: name };   // only once it was read
+  say && say(`${name}: ${added} new`);
   return added;
 }
 async function importChannel(input, say) {
@@ -164,8 +165,8 @@ async function renderVideos(m) {
       <div class="vid-imp-body">
         <label class="hint">YouTube API key (free, stays in this browser) <input type="password" id="vKey" placeholder="AIza..." value="${hasKey ? "••••••••" : ""}" autocomplete="off"></label>
         <p class="hint" style="margin:2px 0 10px">Get one in 2 minutes: <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">turn on the YouTube Data API ↗</a> (make a project if asked), then <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials → Create credentials → API key ↗</a>.</p>
-        <div class="vid-row"><input type="text" id="vChan" placeholder="Your channel (youtube.com/@name) or a playlist link"><button class="btn primary" id="vGo">Import</button></div>
-        <p class="hint" style="margin:4px 0 0">A channel brings in every public playlist plus all uploads. Unlisted playlists: paste each playlist link. Importing again only adds what's new; your timestamps stay.</p>
+        <div class="vid-row"><textarea id="vChan" rows="3" placeholder="Playlist links, one per line (unlisted playlists work)&#10;or your channel link: youtube.com/@yourname"></textarea><button class="btn primary" id="vGo">Import</button></div>
+        <p class="hint" style="margin:4px 0 0">Unlisted playlists: paste all their links at once, one per line. A channel link brings in your public playlists and public uploads. Importing again only adds what's new; your timestamps stay.</p>
         <details style="margin-top:10px"><summary class="hint">No key? Paste video links instead</summary>
           <textarea id="vLinks" rows="4" placeholder="One YouTube link per line"></textarea><button class="btn" id="vLinksGo" style="margin-top:6px">Add videos</button></details>
         <div id="vMsg" class="vid-msg"></div>
@@ -195,8 +196,17 @@ async function renderVideos(m) {
     if (!s) { msg("⚠ Paste your channel link (youtube.com/@yourname) or a playlist link first."); $("#vChan", m).focus(); return; }
     const b = $("#vGo", m); b.disabled = true; b.textContent = "Importing..."; msg("Starting...");
     try {
-      const pl = s.match(/[?&]list=([\w-]+)/);
-      if (pl) { msg("Reading the playlist..."); const t = await yt("playlists", { part: "snippet", id: pl[1] }).catch(() => null); const n = await importPlaylist(pl[1], t?.items?.[0]?.snippet?.title); await vSave(true); msg(`Done: ${n} new video${n === 1 ? "" : "s"}.`); }
+      const ids = [...new Set([...s.matchAll(/[?&]list=([\w-]+)/g)].map(x => x[1]))];
+      if (ids.length) {
+        let n = 0, bad = [];
+        for (const [i, id] of ids.entries()) {
+          msg(`Reading playlist ${i + 1} of ${ids.length}...`);
+          try { const t = await yt("playlists", { part: "snippet", id }).catch(() => null); n += await importPlaylist(id, t?.items?.[0]?.snippet?.title); await vSave(true); }
+          catch (e) { bad.push(`${i + 1} (${e.message})`); }
+        }
+        msg(`Done: ${n} new video${n === 1 ? "" : "s"} from ${ids.length - bad.length} playlist${ids.length - bad.length === 1 ? "" : "s"}.${bad.length ? " Couldn't read playlist " + bad.join(", ") + ". Is it private?" : ""}`);
+        if (bad.length === ids.length) throw new Error($("#vMsg", m).textContent.replace(/^Done: 0 new videos from 0 playlists\. /, ""));
+      }
       else { const r = await importChannel(s, msg); await vSave(true); msg(`Done: ${r.added} new video${r.added === 1 ? "" : "s"} from ${r.playlists} playlist${r.playlists === 1 ? "" : "s"} and your uploads.`); }
       const done = $("#vMsg", m).textContent; await renderVideos(m); toast(done, 6000);
     } catch (e) { const t = /failed to fetch|networkerror/i.test(e.message) ? "Couldn't reach YouTube. Check your internet, then try again." : e.message; msg("⚠ " + t); toast("⚠ " + t, 8000); }
