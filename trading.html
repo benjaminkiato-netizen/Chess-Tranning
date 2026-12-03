@@ -711,7 +711,7 @@ function propCard(){
   if(a.dailyLoss) rows+=`<div><h3>Today</h3><b class="num ${cls(today)}">${money(today)}</b> <span class="hint">daily loss limit ${money(a.dailyLoss)}</span>${bar(Math.max(0,-today),a.dailyLoss,"#ef4444")}
     <div class="hint">${today<0?"Room left today: <b>"+money(Math.max(0,a.dailyLoss+today))+"</b>":"No loss today"}${badDays?` · <span class="neg">${badDays} day(s) hit the limit</span>`:""}</div></div>`;
   return `<div class="card prop"><div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0">${esc(a.name)}<span class="acct-tag ${a.kind}">${a.kind}</span></h2><span style="margin-left:auto">${status}</span></div>
-    <div class="rows">${rows}</div><p class="hint" style="margin:10px 0 0">From closed trades in the journal${a.startDate?" since "+a.startDate:""}.${funded?" After a payout, set the account's "Count from" date (Settings) to the next day so the count starts over.":""} Many prop firms trail the drawdown on open P&L during the trade, so keep a buffer and check your firm's dashboard.</p></div>`;
+    <div class="rows">${rows}</div><p class="hint" style="margin:10px 0 0">From closed trades in the journal${a.startDate?" since "+a.startDate:""}.${funded?" After a payout, set the account's Count from date (Settings) to the next day so the count starts over.":""} Many prop firms trail the drawdown on open P&L during the trade, so keep a buffer and check your firm's dashboard.</p></div>`;
 }
 
 // ---------------- Edge & behavior (from the Google Sheet idea, v2) ----------------
