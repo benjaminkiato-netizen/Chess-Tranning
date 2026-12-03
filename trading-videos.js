@@ -99,10 +99,15 @@ async function importPlaylist(plId, title, say) {
 }
 async function importChannel(input, say) {
   let q = {};
-  const h = input.match(/@([\w.-]+)/), c = input.match(/channel\/(UC[\w-]{22})/);
-  if (c) q.id = c[1]; else if (h) q.forHandle = "@" + h[1]; else throw new Error("That doesn't look like a channel link.");
-  const ch = (await yt("channels", { part: "snippet,contentDetails", ...q })).items?.[0];
-  if (!ch) throw new Error("Couldn't find that channel.");
+  const h = input.match(/@([\w.\-·]+)/), c = input.match(/(UC[\w-]{22})/), u = input.match(/youtube\.com\/(?:user|c)\/([\w.-]+)/i);
+  if (c) q.id = c[1]; else if (h) q.forHandle = "@" + h[1]; else if (u) q.forUsername = u[1];
+  else if (/^[\w.-]+$/.test(input)) q.forHandle = "@" + input;   // just the name, without the @
+  else throw new Error("That doesn't look like a channel or playlist link. Paste something like youtube.com/@yourname");
+  say("Looking up your channel...");
+  let ch = (await yt("channels", { part: "snippet,contentDetails", ...q })).items?.[0];
+  if (!ch && q.forUsername) ch = (await yt("channels", { part: "snippet,contentDetails", forHandle: "@" + q.forUsername })).items?.[0];
+  if (!ch) throw new Error("YouTube couldn't find that channel. Open your channel on YouTube and copy the link from the address bar.");
+  say(`Found "${ch.snippet?.title || "your channel"}". Reading playlists...`);
   const pls = [];
   await ytPaged("playlists", { part: "snippet", channelId: ch.id }, p => pls.push({ id: p.id, title: p.snippet.title }));
   let added = 0;
@@ -163,7 +168,7 @@ async function renderVideos(m) {
         <p class="hint" style="margin:4px 0 0">A channel brings in every public playlist plus all uploads. Unlisted playlists: paste each playlist link. Importing again only adds what's new; your timestamps stay.</p>
         <details style="margin-top:10px"><summary class="hint">No key? Paste video links instead</summary>
           <textarea id="vLinks" rows="4" placeholder="One YouTube link per line"></textarea><button class="btn" id="vLinksGo" style="margin-top:6px">Add videos</button></details>
-        <div class="hint" id="vMsg" style="margin-top:8px"></div>
+        <div id="vMsg" class="vid-msg"></div>
       </div></details>
   </div>
   ${all.length ? `<div class="vid-grid">
@@ -180,16 +185,22 @@ async function renderVideos(m) {
 
   // import
   const key = $("#vKey", m), msg = t => { $("#vMsg", m).textContent = t; };
+  const saveKey = () => { const k = key.value.trim(); if (k && !/^•+$/.test(k)) localStorage.setItem("ytApiKey", k); };
+  key.oninput = saveKey;
   key.onchange = () => { const k = key.value.trim(); if (k && !/^•+$/.test(k)) { localStorage.setItem("ytApiKey", k); key.value = "••••••••"; msg("Key saved in this browser."); } else if (!k) { localStorage.removeItem("ytApiKey"); msg("Key removed."); } };
   $("#vGo", m).onclick = async () => {
-    const s = $("#vChan", m).value.trim(); if (!s) return;
-    const b = $("#vGo", m); b.disabled = true;
+    saveKey();
+    const s = $("#vChan", m).value.trim();
+    if (!localStorage.getItem("ytApiKey")) { msg("⚠ Paste your API key in the box above first."); key.focus(); return; }
+    if (!s) { msg("⚠ Paste your channel link (youtube.com/@yourname) or a playlist link first."); $("#vChan", m).focus(); return; }
+    const b = $("#vGo", m); b.disabled = true; b.textContent = "Importing..."; msg("Starting...");
     try {
       const pl = s.match(/[?&]list=([\w-]+)/);
       if (pl) { msg("Reading the playlist..."); const t = await yt("playlists", { part: "snippet", id: pl[1] }).catch(() => null); const n = await importPlaylist(pl[1], t?.items?.[0]?.snippet?.title); await vSave(true); msg(`Done: ${n} new video${n === 1 ? "" : "s"}.`); }
       else { const r = await importChannel(s, msg); await vSave(true); msg(`Done: ${r.added} new video${r.added === 1 ? "" : "s"} from ${r.playlists} playlist${r.playlists === 1 ? "" : "s"} and your uploads.`); }
       const done = $("#vMsg", m).textContent; await renderVideos(m); toast(done, 6000);
-    } catch (e) { msg("⚠ " + e.message); } finally { b.disabled = false; }
+    } catch (e) { const t = /failed to fetch|networkerror/i.test(e.message) ? "Couldn't reach YouTube. Check your internet, then try again." : e.message; msg("⚠ " + t); toast("⚠ " + t, 8000); }
+    finally { if (document.body.contains(b)) { b.disabled = false; b.textContent = "Import"; } }
   };
   $("#vLinksGo", m).onclick = async () => { msg("Adding..."); const r = await importLinks($("#vLinks", m).value); await vSave(true); await renderVideos(m); toast(`Added ${r.added} new of ${r.total} link${r.total === 1 ? "" : "s"}.`); };
   if (!all.length) return;
