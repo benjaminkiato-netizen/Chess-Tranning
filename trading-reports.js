@@ -39,17 +39,20 @@ const rpComm = t => t.commission != null ? +t.commission : (+acctById(t.accountI
 const rpQty = t => t.qty || 1;
 
 function rpStats(T, nDays) {
-  const P = T.map(t => t.net), W = T.filter(t => t.net > 0), L = T.filter(t => t.net < 0);
-  const tot = P.reduce((a, v) => a + v, 0), gp = W.reduce((a, t) => a + t.net, 0), gl = -L.reduce((a, t) => a + t.net, 0);
+  // wins / losses / scratch use the journal's own result (scratch = breakeven, within your BE ticks)
+  const P = T.map(t => t.net), W = T.filter(t => t.result === "Win"), L = T.filter(t => t.result === "Loss"), Sc = T.filter(t => t.result === "BE");
+  const tot = P.reduce((a, v) => a + v, 0), gp = T.filter(t => t.net > 0).reduce((a, t) => a + t.net, 0), gl = -T.filter(t => t.net < 0).reduce((a, t) => a + t.net, 0);
+  let cw = 0, cl = 0, mw = 0, ml = 0;
+  [...T].sort((a, b) => a.date - b.date).forEach(t => { if (t.result === "Win") { cw++; cl = 0; mw = Math.max(mw, cw); } else if (t.result === "Loss") { cl++; cw = 0; ml = Math.max(ml, cl); } else { cw = 0; cl = 0; } });
   const qty = T.reduce((a, t) => a + rpQty(t), 0), sd = rpSd(P), n = T.length;
-  const wr = n ? W.length / n : NaN, avgW = W.length ? gp / W.length : NaN, avgL = L.length ? -gl / L.length : NaN;
+  const wr = n ? W.length / n : NaN, avgW = W.length ? W.reduce((a, t) => a + t.net, 0) / W.length : NaN, avgL = L.length ? L.reduce((a, t) => a + t.net, 0) / L.length : NaN;
   const R = isFinite(avgW) && isFinite(avgL) && avgL < 0 ? avgW / -avgL : NaN;
-  const hW = W.map(rpHold).filter(v => v != null), hL = L.map(rpHold).filter(v => v != null);
+  const hW = W.map(rpHold).filter(v => v != null), hL = L.map(rpHold).filter(v => v != null), hS = Sc.map(rpHold).filter(v => v != null);
   const mfe = T.filter(t => t.mfePts != null), mae = T.filter(t => t.maePts != null);
   const ptsMoney = (list, f) => list.length ? `${rpMean(list.map(f)).toFixed(2)} pts <span class="mut">(${money(rpMean(list.map(t => f(t) * pvOf(t) * rpQty(t))))})</span>` : "–";
   return {
     n, days: nDays, tot, avgDay: nDays ? tot / nDays : NaN, vol: nDays ? qty / nDays : NaN, perC: qty ? tot / qty : NaN, avgT: n ? tot / n : NaN,
-    w: W.length, l: L.length, wr, avgW, avgL, sd, rnd: rpRandomChance(P), k: rpKRatio(P),
+    w: W.length, l: L.length, sc: Sc.length, mw, ml, holdS: rpMean(hS), wr, avgW, avgL, sd, rnd: rpRandomChance(P), k: rpKRatio(P),
     sqn: n >= 2 && sd > 0 ? Math.sqrt(Math.min(n, 100)) * rpMean(P) / sd : NaN,
     kelly: isFinite(R) && R > 0 ? wr - (1 - wr) / R : NaN, holdW: rpMean(hW), holdL: rpMean(hL),
     pf: gl > 0 ? gp / gl : gp > 0 ? Infinity : NaN, big: n ? Math.max(...P) : NaN, small: n ? Math.min(...P) : NaN,
@@ -92,13 +95,15 @@ function renderReports(m) {
     ["Average daily volume", s => isFinite(s.vol) ? s.vol.toFixed(1) + " contracts" : "–"], ["Average per-contract gain / loss", s => mon(s.perC)],
     ["Average trade gain / loss", s => mon(s.avgT)], ["Total number of trades", s => s.n],
     ["Winning trades", s => s.n ? `${s.w} <span class="mut">(${pctOr(s.w / s.n)})</span>` : "–"], ["Losing trades", s => s.n ? `${s.l} <span class="mut">(${pctOr(s.l / s.n)})</span>` : "–"],
+    ["Scratch trades", s => s.n ? `${s.sc} <span class="mut">(${pctOr(s.sc / s.n)})</span>` : "–", "Breakeven trades: within your breakeven ticks (Settings)."],
+    ["Max consecutive wins", s => s.n ? s.mw : "–"], ["Max consecutive losses", s => s.n ? s.ml : "–"],
     ["Average winning trade", s => mon(s.avgW)], ["Average losing trade", s => mon(s.avgL)],
     ["Trade P&L standard deviation", s => isFinite(s.sd) ? money(s.sd) : "–"],
     ["Probability of random chance", s => pctOr(s.rnd), "Chance your average result is just luck (t-test). Under 5% = very unlikely to be luck."],
     ["K-ratio", s => f2(s.k), "How steady the equity curve climbs (Kestner). Higher is smoother; negative = falling."],
     ["System Quality Number (SQN)", s => f2(s.sqn), "Van Tharp's score: √trades (max 100) × average ÷ spread. 1.6–2 okay, 2–3 good, 3+ excellent."],
     ["Kelly percentage", s => pctOr(s.kelly), "Win rate − loss rate ÷ (avg win ÷ avg loss). Above 0 = positive edge. Not a sizing tip."],
-    ["Average hold time (winning trades)", s => rpDur(s.holdW)], ["Average hold time (losing trades)", s => rpDur(s.holdL)],
+    ["Average hold time (winning trades)", s => rpDur(s.holdW)], ["Average hold time (losing trades)", s => rpDur(s.holdL)], ["Average hold time (scratch trades)", s => rpDur(s.holdS)],
     ["Profit factor", s => f2(s.pf)], ["Largest gain", s => mon(s.big)], ["Largest loss", s => mon(s.small)],
     ["Average position MFE", s => s.mfe, "How far trades went your way at best (from NinjaTrader)."], ["Average position MAE", s => s.mae, "How far trades went against you at worst."],
     ["Total commissions & fees", s => s.n ? money(-s.comm) : "–"]
