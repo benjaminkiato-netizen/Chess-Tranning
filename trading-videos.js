@@ -249,7 +249,7 @@ async function renderVideos(m) {
         <input type="text" id="vNote" placeholder="Note (optional): what happened, what you saw..." maxlength="500">
         ${Object.entries(VKINDS).map(([k, x]) => `<button type="button" class="btn sm vk-${k}" data-add="${k}" title="Key ${x.key}">+ ${x.label}</button>`).join("")}
       </div>
-      <p class="hint" style="margin:6px 0 0">Pause on the moment, type a note if you want, then press a button (or the 1 / 2 / 3 keys). The time is taken from the video.</p>
+      <p class="hint" style="margin:6px 0 0">Pause on the moment, type a note if you want, then press a button or a key: <b>1</b> Winner · <b>2</b> Loser · <b>3</b> Misc. The time is taken from the video. <span id="vKeyState" class="vid-keys"></span></p>
       <div class="vid-stamps" id="vStamps"></div>`;
     vMount($("#vFrame", el), v.id, start || 0);
     clearInterval(vTick);
@@ -276,10 +276,30 @@ async function renderVideos(m) {
     };
     $("#vStamps", el).oninput = e => { const row = e.target.closest("[data-sid]"); if (row && e.target.classList.contains("vid-n")) { v.stamps.find(y => y.id === row.dataset.sid).note = e.target.value; vSave(); } };
     vKeys = k => add(k);
+    el.tabIndex = -1; el.style.outline = "none";
+    vKeyHint();
   }
   drawMain(vState.seek); vState.seek = null;
 }
 let vKeys = null;
+// The 1/2/3 keys only reach the journal when it has the keyboard. Clicking the YouTube player hands the keyboard
+// to YouTube (where 1/2/3 jump to 10/20/30% of the video), so right after a click in the player, take it back.
+function vKeyHint() {
+  const h = document.getElementById("vKeyState"); if (!h) return;
+  const ok = document.hasFocus() && document.activeElement?.tagName !== "IFRAME";
+  h.textContent = ok ? "⌨ keys ready" : "⌨ click an empty spot here to use the keys";
+  h.classList.toggle("off", !ok);
+}
+window.addEventListener("blur", () => {
+  setTimeout(() => {
+    if (S.view === "videos" && document.activeElement?.tagName === "IFRAME" && document.activeElement.closest("#vFrame")) {
+      document.getElementById("vMain")?.focus({ preventScroll: true });
+    }
+    vKeyHint();
+  }, 50);
+});
+window.addEventListener("focus", () => setTimeout(vKeyHint, 50));
+document.addEventListener("focusin", () => setTimeout(vKeyHint, 0));
 document.addEventListener("keydown", e => {
   if (S.view !== "videos" || !vKeys || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest("input,textarea,select,[contenteditable]")) return;
