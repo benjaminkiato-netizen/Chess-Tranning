@@ -200,6 +200,7 @@ tr.sel td{background:rgba(59,130,246,.12)}
 .thumbs .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.75);border:0;border-radius:6px;color:#fff;cursor:pointer;padding:0 6px}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .viewer img{max-width:96vw;max-height:94vh}
+#addBtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .cog-fab{position:fixed;left:18px;bottom:18px;z-index:35;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:transform .25s,color .2s}
 .cog-fab:hover{color:var(--text,#e6e9ee);transform:rotate(45deg)} .cog-fab.on{color:#fff;background:var(--accent);border-color:var(--accent)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -252,12 +253,11 @@ svg text{fill:var(--muted);font-size:11px}
     <button data-v="discipline">Discipline</button>
     <button data-v="videos">Videos</button>
     <button data-v="moments">Moments</button>
-    <button data-v="import">Import</button>
   </nav>
   <div class="hdr-right">
     <button id="statusChip" class="status-chip na" title="Trade status: open the Edge tab">…</button>
     <select id="acctSel" class="acct-sel" title="Which account to show"></select>
-    <button class="btn sm" id="addBtn">+ Add trade</button>
+    <button class="btn sm" id="addBtn" data-v="import">⇪ Import</button>
     <button class="btn sm" id="backupBtn" title="Save a backup file of everything (including screenshots)">Backup</button>
   </div>
 </header>
@@ -674,7 +674,7 @@ function navPush(){ if(navPop) return; const st={jv:S.view,day:S.view==="log"?S.
   if(cur&&cur.jv===st.jv&&cur.day===st.day) return;
   try{ history[cur&&cur.jv?"pushState":"replaceState"](st,"","#"+S.view); }catch(e){} }
 window.addEventListener("popstate",e=>{ const st=e.state; if(!st||!st.jv) return; navPop=true; S.dayFilter=st.day||null; setView(st.jv); navPop=false; });
-function setView(v){ S.view=v; rememberView(); navPush(); $("#cogBtn")?.classList.toggle("on",v==="settings"); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
+function setView(v){ S.view=v; rememberView(); navPush(); $("#cogBtn")?.classList.toggle("on",v==="settings"); $("#addBtn")?.classList.toggle("on",v==="import"); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
 // a reload keeps you where you were (this tab only): the page, the day you had open, the video you were on
 function rememberView(){ try{ sessionStorage.setItem("journal.view",JSON.stringify({view:S.view,day:S.dayFilter||null,vid:typeof vState!=="undefined"?vState.sel:null})); }catch(e){} }
 function render(){
@@ -1221,7 +1221,9 @@ function renderStats(m){
 
 // ---------------- Import ----------------
 function renderImport(m){
-  m.innerHTML=`<div class="importbox">
+  m.innerHTML=`<div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px"><div><h2 style="margin:0 0 2px">Add a trade by hand</h2>
+      <span class="hint">For a trade that isn't in a NinjaTrader or Tradovate file.</span></div><button class="btn primary" id="manualAdd" style="margin-left:auto">+ Add trade manually</button></div>
+    <div class="importbox">
     <div class="card"><h2>Import from NinjaTrader</h2>
       <ol class="steps"><li>In NinjaTrader: <b>New → Trade Performance</b></li><li>Pick the account (e.g. <b>Playback101</b>) and dates, click <b>Generate</b></li>
         <li>Open the <b>Trades</b> tab, right-click → <b>Export</b> → save the CSV</li><li>Drop that file below. Re-importing the same file never makes duplicates.</li></ol>
@@ -1242,6 +1244,7 @@ function renderImport(m){
       <div class="toolbar"><button class="btn" id="bk">Save backup (.json)</button><button class="btn" id="rs">Restore backup</button><button class="btn" id="csvOut">Export trades (.csv)</button></div>
       <input type="file" id="rsFile" accept=".json" hidden></div>
   </div>`;
+  $("#manualAdd",m).onclick=()=>openEditor(null);
   const pick=$("#csvFile",m);
   $("#pickCsv",m).onclick=()=>pick.click();
   pick.onchange=()=>handleCsvFiles([...pick.files]);
@@ -1644,7 +1647,7 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   $("#acctSel").onchange=async e=>{ S.acct=e.target.value; S.cal=null; S.dayFilter=null; await kvSet("acct",S.acct); fillAcctSelect(); render(); };
   document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{ if(b.dataset.v!=="log") S.dayFilter=null; setView(b.dataset.v); });
   $("#cogBtn").onclick=()=>{ S.dayFilter=null; setView("settings"); };
-  $("#addBtn").onclick=()=>openEditor(null);
+  $("#addBtn").onclick=()=>{ S.dayFilter=null; setView("import"); };
   $("#statusChip").onclick=()=>setView("edge");
   $("#backupBtn").onclick=backup;
   if(document.readyState==="loading") await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));   // the Videos script loads after this one
