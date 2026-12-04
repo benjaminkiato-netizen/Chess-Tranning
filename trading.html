@@ -177,7 +177,7 @@ tr.sel td{background:rgba(59,130,246,.12)}
 .selbar[hidden]{display:none!important}
 .rp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .rp-table table{width:100%} .rp-table td,.rp-table th{padding:7px 10px} .rp-table tbody tr:nth-child(even){background:rgba(255,255,255,.02)}
-.rp-help{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--line);font-size:10px;color:var(--muted);cursor:help}
+.rp-help{display:inline-grid;place-items:center;width:16px;height:16px;padding:0;border-radius:50%;border:1px solid var(--line);background:none;font:inherit;font-size:10px;line-height:1;color:var(--muted);cursor:pointer;vertical-align:middle}.rp-help:hover,.rp-help.on{color:var(--text);border-color:var(--muted)}.rp-tip{margin-top:6px;max-width:340px;font-size:12px;line-height:1.4;color:var(--muted);white-space:normal}.rp-tip[hidden]{display:none}
 .rp-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:22px 0 10px} .rp-head h2{margin:0}
 .rp-key{display:inline-block;width:12px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}
 .rp-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
@@ -1743,6 +1743,6 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
 </script>
 <button type="button" id="cogBtn" class="cog-fab" data-v="settings" title="Settings" aria-label="Settings">⚙</button>
 <script src="trading-videos.js?v=9"></script>
-<script src="trading-reports.js?v=2"></script>
+<script src="trading-reports.js?v=3"></script>
 </body>
 </html>

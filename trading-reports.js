@@ -109,7 +109,7 @@ function renderReports(m) {
     ["Total commissions & fees", s => s.n ? money(-s.comm) : "–"]
   ];
   const table = `<div class="card rp-table"><table><thead><tr><th></th><th class="r">All trades</th><th class="r pos">Winning days <span class="mut">(${wDays.length})</span></th><th class="r neg">Losing days <span class="mut">(${lDays.length})</span></th></tr></thead><tbody style="cursor:default">` +
-    rows.map(([lab, f, help]) => `<tr><td>${lab}${help ? ` <span class="rp-help" title="${esc(help)}">?</span>` : ""}</td><td class="r num">${f(A)}</td><td class="r num">${f(Wd)}</td><td class="r num">${f(Ld)}</td></tr>`).join("") + `</tbody></table></div>`;
+    rows.map(([lab, f, help]) => `<tr><td>${lab}${help ? ` <button type="button" class="rp-help" title="What is this?">?</button><div class="rp-tip" hidden>${esc(help)}</div>` : ""}</td><td class="r num">${f(A)}</td><td class="r num">${f(Wd)}</td><td class="r num">${f(Ld)}</td></tr>`).join("") + `</tbody></table></div>`;
 
   // Days / Times charts
   const groups = RP.cmp === "days" ? [{ name: "Winning days", cls: "rp-w", T: onW }, { name: "Losing days", cls: "rp-l", T: onL }] : [{ name: "All trades", cls: "rp-a", T: all }];
@@ -149,6 +149,7 @@ function rpControls() {
     <span class="hint">Winning day = a trading day that finished green. The account picker at the top applies.</span></div>`;
 }
 function rpWire(m) {
+  m.querySelectorAll(".rp-help").forEach(b => b.onclick = e => { e.stopPropagation(); const t = b.nextElementSibling, open = t.hidden; m.querySelectorAll(".rp-tip").forEach(x => x.hidden = true); m.querySelectorAll(".rp-help").forEach(x => x.classList.remove("on")); t.hidden = !open; b.classList.toggle("on", open); });
   m.querySelectorAll("[data-range]").forEach(b => b.onclick = () => { RP.range = b.dataset.range; render(); });
   m.querySelectorAll("[data-cmp]").forEach(b => b.onclick = () => { RP.cmp = b.dataset.cmp; render(); });
   m.querySelectorAll("[data-bucket]").forEach(b => b.onclick = () => { RP.bucket = +b.dataset.bucket; render(); });
