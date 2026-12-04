@@ -1490,7 +1490,21 @@ const GLYPH = {k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const PIECES = new Proxy({}, {get:(_,k) => window.BoardTheme ? BoardTheme.pieceUrl(k) : `chess-lab/pieces/soft/${k}.png?v=15`});
 
 let returnView = "home";   // where "back" goes after a puzzle set
+// the browser's Back button steps back through the tabs you visited
+let navPop = false, navQuiet = false;
+function navPush(view){
+  if(navPop || view === "drill") return;
+  const cur = history.state;
+  if(cur && cur.cv === view) return;
+  try { history[cur && cur.cv && !navQuiet ? "pushState" : "replaceState"]({cv: view}, "", "#" + view); } catch(e){}
+}
+window.addEventListener("popstate", e => {
+  const v = e.state && e.state.cv; if(!v) return;
+  if(!$("drill").hidden && mode === "live"){ try { history.pushState({cv: "play"}, "", "#play"); } catch(er){} return; }   // don't leave a live game by accident
+  navPop = true; try { if(!$("drill").hidden && typeof sfStop === "function" && mode === "game") sfStop(); goTo(v); } finally { navPop = false; }
+});
 function show(view){
+  navPush(view);
   if(view !== "drill") returnView = view;
   try { sessionStorage.setItem("chess.view", JSON.stringify({view, mode, theme, returnView})); } catch(e){}
   $("home").hidden = view!=="home"; $("drill").hidden = view!=="drill"; $("dash").hidden = view!=="dash"; $("train").hidden = view!=="train";
@@ -5249,8 +5263,9 @@ $("tabSN").onclick = () => goTo("sn");
 /* after a reload, stay on the tab you were on (a puzzle set restarts with a fresh puzzle of the same theme).
    Runs after the whole script has loaded, so every tab's code is ready. */
 const savedView = (() => { try { return JSON.parse(sessionStorage.getItem("chess.view") || "null"); } catch(e){ return null; } })();
-show("home");
-setTimeout(function restoreView(){
+navQuiet = true; show("home");
+setTimeout(function restoreView(){ try { restoreView2(); } finally { navQuiet = false; } }, 0);
+function restoreView2(){
   const v = savedView;
   try { v = JSON.parse(sessionStorage.getItem("chess.view") || "null"); } catch(e){}
   if(v && v.view === "drill" && v.mode === "daily" && v.theme){
@@ -5264,8 +5279,9 @@ setTimeout(function restoreView(){
   if(v && v.view === "drill" && v.mode === "live"){ goTo("play"); return; }
   if(v && v.view === "drill" && v.mode === "lreplay"){ goTo("dash"); return; }
   if(v && v.view === "drill" && v.mode === "rated"){ returnView = "rated"; show("rated"); renderRated(); ratedStart(); return; }
+  if(history.state && history.state.cv && history.state.cv !== "home"){ try { goTo(history.state.cv); return; } catch(e){ console.warn(e); } }   // came back with Back/Forward
   if(v && ["dash", "train", "games", "play", "rush", "rated", "sn"].includes(v.view)){ try { goTo(v.view); return; } catch(e){ console.warn(e); } }
-}, 0);
+}
 
 /* ---------- play live games on Lichess (Board API) ----------
    Lichess only lets outside apps seek Rapid/Classical against random players.

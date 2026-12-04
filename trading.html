@@ -666,7 +666,13 @@ async function importSeed(){
 // ======================================================================
 // Views
 // ======================================================================
-function setView(v){ S.view=v; rememberView(); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
+// the browser's Back button steps back through the tabs you visited (and the day you had open)
+let navPop=false;
+function navPush(){ if(navPop) return; const st={jv:S.view,day:S.view==="log"?S.dayFilter||null:null}, cur=history.state;
+  if(cur&&cur.jv===st.jv&&cur.day===st.day) return;
+  try{ history[cur&&cur.jv?"pushState":"replaceState"](st,"","#"+S.view); }catch(e){} }
+window.addEventListener("popstate",e=>{ const st=e.state; if(!st||!st.jv) return; navPop=true; S.dayFilter=st.day||null; setView(st.jv); navPop=false; });
+function setView(v){ S.view=v; rememberView(); navPush(); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
 // a reload keeps you where you were (this tab only): the page, the day you had open, the video you were on
 function rememberView(){ try{ sessionStorage.setItem("journal.view",JSON.stringify({view:S.view,day:S.dayFilter||null,vid:typeof vState!=="undefined"?vState.sel:null})); }catch(e){} }
 function render(){
@@ -1079,7 +1085,7 @@ function renderLog(m){
   if(S.dayFilter) drawSession($("#sess",m),S.dayFilter,list);
 }
 function bindLog(m){
-  const c=$("#clrDay",m); if(c) c.onclick=()=>{S.dayFilter=null;render();};
+  const c=$("#clrDay",m); if(c) c.onclick=()=>{S.dayFilter=null;navPush();render();};
   $("#fDir",m).onchange=e=>{S.fDir=e.target.value;render();};
   $("#fSetup",m).onchange=e=>{S.fSetup=e.target.value;render();};
   $("#fUntag",m).onchange=e=>{S.onlyUntagged=e.target.checked;render();};
@@ -1640,6 +1646,7 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   $("#backupBtn").onclick=backup;
   if(document.readyState==="loading") await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));   // the Videos script loads after this one
   let saved=null; try{ saved=JSON.parse(sessionStorage.getItem("journal.view")||"null"); }catch(e){}
+  if(history.state&&history.state.jv) saved={...(saved||{}),view:history.state.jv,day:history.state.day};   // coming back with Back/Forward
   const VIEWS=["calendar","log","stats","edge","discipline","videos","moments","import","settings"];
   if(saved&&VIEWS.includes(saved.view)){ if(saved.view==="log"&&saved.day) S.dayFilter=saved.day; if(saved.vid&&typeof vState!=="undefined") vState.sel=saved.vid; setView(saved.view); }
   else setView(S.trades.length?"calendar":"import");
