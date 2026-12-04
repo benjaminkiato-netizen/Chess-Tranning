@@ -495,22 +495,49 @@ function importNinjaCSV(text){
     fees:["clearingfee","exchangefee","ipfee","nfafee"].map(n=>H.indexOf(n)).filter(i=>i>=0),
     mae:col("mae"), mfe:col("mfe"), bars:col("bars")
   };
-  const need=["pos","ep","xp","et","profit"].filter(k=>C[k]<0);
+  // Short Trades grid (columns hidden in NinjaTrader): no prices or direction, but Profit + Commission are there
+  const short = C.et>=0 && C.profit>=0 && (C.pos<0||C.ep<0||C.xp<0) && (C.com>=0||C.cum>=0);
+  const need=short?[]:["pos","ep","xp","et","profit"].filter(k=>C[k]<0);
   if(need.length) throw new Error("This doesn't look like a NinjaTrader Trades export (missing: "+need.join(", ")+"). Export from Trade Performance → Trades tab.");
-  const data=rows.slice(1).filter(r=>r[C.et]&&r[C.pos]);
+  const data=rows.slice(1).filter(r=>r[C.et]&&(short||r[C.pos]));
   const get=(r,i)=>i>=0?r[i]:"";
-  // Is "Profit" already after commission? Check against the cumulative net profit column.
+  // Is "Profit" already after commission? Check against the cumulative net profit column (in time order:
+  // the grid may be sorted by another column).
   let profitIsNet=false;
   if(C.cum>=0 && data.length>1){
-    let match=0, tot=0;
-    for(let i=1;i<data.length;i++){
-      const d=num(get(data[i],C.cum))-num(get(data[i-1],C.cum)), p=num(get(data[i],C.profit));
+    let match=0, tot=0; const ord=data.map(r=>[+(parseDate(get(r,C.et))||0),r]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+    for(let i=1;i<ord.length;i++){
+      const d=num(get(ord[i],C.cum))-num(get(ord[i-1],C.cum)), p=num(get(ord[i],C.profit));
       if(isFinite(d)&&isFinite(p)){ tot++; if(Math.abs(d-p)<0.011) match++; }
     }
     profitIsNet = tot>0 && match/tot>0.6;
   }
   const existing=new Set(S.trades.filter(t=>t.key).map(t=>t.key));
-  const out=[]; let dup=0, bad=0; const unlinked={};
+  const out=[]; let dup=0, bad=0, merged=0; const unlinked={};
+  const comOf=r=>{ let c=Math.abs(num(get(r,C.com))||0); C.fees.forEach(i=>{ c+=Math.abs(num(r[i])||0); }); return c; };
+  const shortKey=(account,instrument,r,qty)=>["short",account,instrument,get(r,C.et).trim(),qty].join("|");
+  const byShort=new Map(S.trades.filter(t=>t.key&&t.key.startsWith("short|")).map(t=>[t.key,t]));
+  if(short){
+    for(const r of data){
+      const et=parseDate(get(r,C.et)); if(!et){ bad++; continue; }
+      const qty=Math.abs(num(get(r,C.qty)))||1, instrument=get(r,C.instr).trim(), account=get(r,C.acct).trim();
+      const key=shortKey(account,instrument,r,qty);
+      if(existing.has(key)){ dup++; continue; } existing.add(key);
+      const pv=pvFor(instrument), profit=num(get(r,C.profit))||0, com=comOf(r);
+      const net=profitIsNet?profit:profit-com, gross=net+com, tick=S.settings.tickSize;
+      const points=Math.round(gross/(pv*qty)/tick)*tick, xn=get(r,C.xn).trim();
+      let outcome=/target|profit/i.test(xn)?"Target":/stop|trail/i.test(xn)?"Stop":"Manual";
+      if(Math.abs(points)<=S.settings.beTicks*tick) outcome="Breakeven";
+      const linked=S.accounts.find(a=>a.ntName&&a.ntName.trim().toLowerCase()===account.toLowerCase());
+      if(!linked&&account) unlinked[account]=(unlinked[account]||0)+1;
+      const xt=parseDate(get(r,C.xt));
+      out.push({ id:uid(), source:"nt", key, account, accountId:linked?linked.id:defaultAcctId(), instrument, dir:"", qty, pv,
+        entryTime:et.toISOString(), exitTime:xt?xt.toISOString():null, entryName:get(r,C.en).trim(), exitName:xn,
+        points, net:Math.round(net*100)/100, commission:com, outcome, maePts:null, mfePts:null, bars:num(get(r,C.bars))||null,
+        setup:"", meter:"", loc:"", atr:null, followed:"", notes:"", images:[] });
+    }
+    return {trades:out,dup,bad,profitIsNet,unlinked,merged:0};
+  }
   for(const r of data){
     const et=parseDate(get(r,C.et)), xt=parseDate(get(r,C.xt));
     const ep=num(get(r,C.ep)), xp=num(get(r,C.xp));
@@ -522,7 +549,7 @@ function importNinjaCSV(text){
     if(existing.has(key)){ dup++; continue; } existing.add(key);
     const pv=pvFor(instrument);
     const profit=num(get(r,C.profit))||0;
-    let com=Math.abs(num(get(r,C.com))||0); C.fees.forEach(i=>{ com+=Math.abs(num(r[i])||0); });
+    const com=comOf(r);
     const net = profitIsNet ? profit : profit-com;
     const points=(xp-ep)*(dir==="Long"?1:-1);
     const xn=get(r,C.xn).trim();
@@ -533,6 +560,11 @@ function importNinjaCSV(text){
     const linked=S.accounts.find(a=>a.ntName&&a.ntName.trim().toLowerCase()===account.toLowerCase());
     const accountId=linked?linked.id:defaultAcctId();
     if(!linked&&account) unlinked[account]=(unlinked[account]||0)+1;
+    // A trade brought in earlier from the short grid: fill in the prices / direction, keep the tags
+    const old=byShort.get(shortKey(account,instrument,r,qty));
+    const IMPORTED=new Set(["source","key","account","instrument","dir","qty","pv","entryTime","exitTime","entryPrice","exitPrice","entryName","exitName","points","net","commission","outcome","maePts","mfePts","bars"]);
+    const keep=old?Object.fromEntries(Object.entries(old).filter(([k])=>!IMPORTED.has(k))):null;
+    if(old){ merged++; byShort.delete(old.key); }
     out.push({
       id:uid(), source:"nt", key, account, accountId, instrument, dir, qty, pv,
       entryTime:et.toISOString(), exitTime:xt?xt.toISOString():null,
@@ -540,10 +572,10 @@ function importNinjaCSV(text){
       points:Math.round(points/tick)*tick, net:Math.round(net*100)/100, commission:com,
       outcome, maePts:isFinite(maeD)?maeD/(pv*qty):null, mfePts:isFinite(mfeD)?mfeD/(pv*qty):null,
       bars:num(get(r,C.bars))||null,
-      setup:"", meter:"", loc:"", atr:null, followed:"", notes:"", images:[]
+      setup:"", meter:"", loc:"", atr:null, followed:"", notes:"", images:[], ...(keep||{})
     });
   }
-  return {trades:out,dup,bad,profitIsNet,unlinked};
+  return {trades:out,dup,bad,profitIsNet,unlinked,merged};
 }
 
 // ======================================================================
