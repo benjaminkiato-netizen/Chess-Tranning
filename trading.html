@@ -174,6 +174,21 @@ tr.sel td{background:rgba(59,130,246,.12)}
 .week{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;justify-content:center}
 .week .lab{font-size:11px;color:var(--muted);text-transform:uppercase}
 .week .pnl{font-size:15px;font-weight:700}
+.selbar[hidden]{display:none!important}
+.dscope{margin:2px 0 10px} .dscope a{color:#7fb0ff}
+.dstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.dstat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:18px 10px;text-align:center}
+.dstat b{font-size:28px;font-weight:800} .dstat span{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.dcharts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.dcharts h3{margin:0 0 8px} .dchart-empty{height:150px;display:grid;place-items:center}
+.dmain{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(360px,1fr);gap:12px;align-items:start}
+.dtrades .tablewrap{max-height:none}
+.dcal .cal{grid-template-columns:repeat(7,1fr) 64px;gap:4px}
+.dcal .day{min-height:62px;padding:5px;font-size:12px} .dcal .day .pnl{font-size:12px} .dcal .day .sub{font-size:10px}
+.dcal .week .lab{font-size:10px} .dcal .week .pnl{font-size:12px} .dcal .cal-head .title{font-size:16px;min-width:130px}
+.day.picked{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:1100px){.dmain{grid-template-columns:minmax(0,1fr)} .dcal{order:-1}}
+@media (max-width:760px){.dstats{grid-template-columns:repeat(2,minmax(0,1fr))} .dcharts{grid-template-columns:minmax(0,1fr)}}
 .month-sum{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px}
 .month-sum div span{display:block;color:var(--muted);font-size:12px}
 .month-sum div b{font-size:17px}
@@ -246,8 +261,7 @@ svg text{fill:var(--muted);font-size:11px}
   <a class="btn sm" href="index.html" style="text-decoration:none">← Home</a>
   <h1>Trade Journal <span id="hdrSub"></span></h1>
   <nav id="nav">
-    <button data-v="calendar">Calendar</button>
-    <button data-v="log">Trades</button>
+    <button data-v="dash">Dashboard</button>
     <button data-v="stats">Stats</button>
     <button data-v="edge">Edge</button>
     <button data-v="discipline">Discipline</button>
@@ -307,7 +321,7 @@ const DEFAULTS = {tickSize:0.25, targetTicks:40, stopTicks:35, pointValue:20, co
   goodScore:80, rollTrades:20, behaviorWindow:10,
   rules:["No revenge trading","No more than 3 trades today","Was patient: only took valid setups",
          "Done for the day if not filled after a loss","Waited for the right candle to form"]};
-const S = {trades:[], accounts:[], acct:"all", checkins:{}, settings:{...DEFAULTS}, view:"calendar", cal:null, dayFilter:null, onlyUntagged:false, sel:new Set(), sessions:{},
+const S = {trades:[], accounts:[], acct:"all", checkins:{}, settings:{...DEFAULTS}, view:"dash", cal:null, dayFilter:null, onlyUntagged:false, sel:new Set(), sessions:{},
            fDir:"", fSetup:"", seedDone:false};
 const OPTS = {
   setup:["Range","Staircase","Other"],
@@ -670,17 +684,17 @@ async function importSeed(){
 // ======================================================================
 // the browser's Back button steps back through the tabs you visited (and the day you had open)
 let navPop=false;
-function navPush(){ if(navPop) return; const st={jv:S.view,day:S.view==="log"?S.dayFilter||null:null}, cur=history.state;
+function navPush(){ if(navPop) return; const st={jv:S.view,day:S.view==="dash"?S.dayFilter||null:null}, cur=history.state;
   if(cur&&cur.jv===st.jv&&cur.day===st.day) return;
   try{ history[cur&&cur.jv?"pushState":"replaceState"](st,"","#"+S.view); }catch(e){} }
 window.addEventListener("popstate",e=>{ const st=e.state; if(!st||!st.jv) return; navPop=true; S.dayFilter=st.day||null; setView(st.jv); navPop=false; });
-function setView(v){ S.view=v; rememberView(); navPush(); $("#cogBtn")?.classList.toggle("on",v==="settings"); $("#addBtn")?.classList.toggle("on",v==="import"); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
+function setView(v){ if(v==="calendar"||v==="log") v="dash"; S.view=v; rememberView(); navPush(); $("#cogBtn")?.classList.toggle("on",v==="settings"); $("#addBtn")?.classList.toggle("on",v==="import"); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
 // a reload keeps you where you were (this tab only): the page, the day you had open, the video you were on
 function rememberView(){ try{ sessionStorage.setItem("journal.view",JSON.stringify({view:S.view,day:S.dayFilter||null,vid:typeof vState!=="undefined"?vState.sel:null})); }catch(e){} }
 function render(){
   rememberView();
   const m=$("#main");
-  ({calendar:renderCalendar,log:renderLog,stats:renderStats,edge:renderEdge,discipline:renderDiscipline,videos:renderVideos,moments:renderMoments,import:renderImport,settings:renderSettings})[S.view](m);
+  ({dash:renderDash,calendar:renderCalendar,log:renderLog,stats:renderStats,edge:renderEdge,discipline:renderDiscipline,videos:renderVideos,moments:renderMoments,import:renderImport,settings:renderSettings})[S.view](m);
   updateStatusChip();
 }
 const inAcct = t=>S.acct==="all"||t.accountId===S.acct;
@@ -994,7 +1008,7 @@ function openCheckin(k){
 }
 
 // ---------------- Calendar ----------------
-function renderCalendar(m){
+function renderCalendar(m,embed){
   const T=allEnriched();
   if(!S.cal){ const last=T.length?T[T.length-1].date:new Date(); S.cal={y:last.getFullYear(),m:last.getMonth()}; }
   const {y,m:mo}=S.cal;
@@ -1003,8 +1017,8 @@ function renderCalendar(m){
   const first=new Date(y,mo,1), start=new Date(y,mo,1-first.getDay());
   const monthName=first.toLocaleDateString("en-US",{month:"long",year:"numeric"});
   const todayK=todayTD();
-  let html=propCard()+`<div class="cal-head"><button class="btn sm" data-cal="-1">◀</button><div class="title">${monthName}</div><button class="btn sm" data-cal="1">▶</button>
-    <button class="btn sm" data-cal="0">Latest</button><span class="hint" style="margin-left:auto">Click a day to see its trades</span></div><div class="cal">`;
+  let html=(embed?"":propCard())+`<div class="cal-head"><button class="btn sm" data-cal="-1">◀</button><div class="title">${monthName}</div><button class="btn sm" data-cal="1">▶</button>
+    <button class="btn sm" data-cal="0">Latest</button><span class="hint" style="margin-left:auto">${embed?"Click a day to filter":"Click a day to see its trades"}</span></div><div class="cal">`;
   ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d=>html+=`<div class="dow">${d}</div>`);
   html+=`<div class="dow weekcol">Week</div>`;
   let mNet=0,mTrades=0,green=0,red=0,best=null,worst=null;
@@ -1017,7 +1031,7 @@ function renderCalendar(m){
       if(inMonth&&list.length){ mNet+=net; mTrades+=list.length; if(net>0)green++; else if(net<0)red++;
         if(!best||net>best.net)best={k,net}; if(!worst||net<worst.net)worst={k,net}; }
       if(list.length){ wNet+=net; wTr+=list.length; }
-      const c=["day",inMonth?"":"other",list.length?"has":"",list.length?(net>=0?"win":"loss"):"",k===todayK?"today":""].join(" ");
+      const c=["day",inMonth?"":"other",list.length?"has":"",list.length?(net>=0?"win":"loss"):"",k===todayK?"today":"",k===S.dayFilter?"picked":""].join(" ");
       const ds=dayStatus(k,list).status;
       const dot=ds==="none"?"":`<i class="ddot st-${ds}" title="${ds==="bad"?"Broke a rule":ds==="auto"?"Rules OK by the numbers (not checked in)":"Followed your rules"}"></i>`;
       html+=`<div class="${c}" ${list.length?`data-day="${k}"`:""}><div class="dn"><span>${day.getDate()}</span>${dot}</div>${list.length?
@@ -1026,27 +1040,78 @@ function renderCalendar(m){
     html+=`<div class="week weekcol"><div class="lab">Week ${w+1}</div><div class="pnl num ${cls(wNet)}">${wTr?money(wNet):"–"}</div><div class="sub hint">${wTr?wTr+" trades":""}</div></div>`;
     if(new Date(start.getFullYear(),start.getMonth(),start.getDate()+(w+1)*7).getMonth()!==mo && w>=3) break;
   }
-  html+=`</div><div class="card month-sum">
+  html+=`</div>`+(embed?"":`<div class="card month-sum">
     <div><span>Month P&amp;L</span><b class="num ${cls(mNet)}">${money(mNet)}</b></div>
     <div><span>Trades</span><b class="num">${mTrades}</b></div>
     <div><span>Green days</span><b class="num pos">${green}</b></div>
     <div><span>Red days</span><b class="num neg">${red}</b></div>
     <div><span>Best day</span><b class="num ${best?cls(best.net):""}">${best?money(best.net):"–"}</b></div>
-    <div><span>Worst day</span><b class="num ${worst?cls(worst.net):""}">${worst?money(worst.net):"–"}</b></div></div>`;
-  if(!T.length) html+=`<div class="empty">No trades yet. Go to <b>Import</b> to load a NinjaTrader or Tradovate export, or your 20 logged trades.</div>`;
+    <div><span>Worst day</span><b class="num ${worst?cls(worst.net):""}">${worst?money(worst.net):"–"}</b></div></div>`);
+  if(!T.length&&!embed) html+=`<div class="empty">No trades yet. Go to <b>Import</b> to load a NinjaTrader or Tradovate export, or your 20 logged trades.</div>`;
   m.innerHTML=html;
   m.querySelectorAll("[data-cal]").forEach(b=>b.onclick=()=>{
-    const v=+b.dataset.cal;
+    const v=+b.dataset.cal; if(embed) S.dayFilter=null;
     if(v===0){ S.cal=null; } else { const d=new Date(S.cal.y,S.cal.m+v,1); S.cal={y:d.getFullYear(),m:d.getMonth()}; }
     render();
   });
-  m.querySelectorAll("[data-day]").forEach(el=>el.onclick=()=>{ S.dayFilter=el.dataset.day; setView("log"); });
+  m.querySelectorAll("[data-day]").forEach(el=>el.onclick=()=>{ S.dayFilter=S.dayFilter===el.dataset.day&&embed?null:el.dataset.day; if(embed){ navPush(); render(); } else setView("dash"); });
+}
+
+// ---------------- Dashboard: numbers, charts, then trades and the calendar side by side ----------------
+function dashBars(days,val,colorOf,fmt){   // simple bar chart, one bar per trading day
+  if(!days.length) return `<div class="hint dchart-empty">No trades in this period.</div>`;
+  const W=420,H=150,P=6, vals=days.map(val), mx=Math.max(1e-9,...vals.map(v=>Math.max(0,v))), mn=Math.min(0,...vals), span=(mx-mn)||1;
+  const bw=Math.max(3,Math.min(26,(W-2*P)/days.length-3)), y=v=>P+(H-2*P)*(1-(v-mn)/span);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#3a4450"/>`+
+    days.map((d,i)=>{ const v=vals[i], x=P+i*((W-2*P)/days.length)+((W-2*P)/days.length-bw)/2, y0=y(Math.max(0,v)), h=Math.max(1,Math.abs(y(v)-y(0)));
+      return `<rect x="${x.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${colorOf(v,d)}"><title>${d.k}: ${fmt(v,d)}</title></rect>`; }).join("")+`</svg>`;
+}
+function dashLine(days,val){   // cumulative P&L as a line
+  if(days.length<1) return `<div class="hint dchart-empty">No trades in this period.</div>`;
+  const W=420,H=150,P=8, vals=[0,...days.map(val)], mx=Math.max(0,...vals), mn=Math.min(0,...vals), span=(mx-mn)||1;
+  const x=i=>P+(W-2*P)*i/(vals.length-1), y=v=>P+(H-2*P)*(1-(v-mn)/span);
+  const line=vals.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)).join(""), last=vals[vals.length-1], col=last>=0?"#22c55e":"#ef4444";
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#3a4450" stroke-dasharray="4 4"/>
+    <path d="${line}L${x(vals.length-1)},${y(0)}L${x(0)},${y(0)}Z" fill="${col}" opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`+
+    days.map((d,i)=>`<circle cx="${x(i+1)}" cy="${y(vals[i+1])}" r="3" fill="${col}"><title>${d.k}: ${money(vals[i+1])}</title></circle>`).join("")+`</svg>`;
+}
+function renderDash(m){
+  const T=allEnriched();
+  if(S.dayFilter){ const [y,mo]=S.dayFilter.split("-").map(Number); S.cal={y,m:mo-1}; }   // keep the calendar on the picked day's month
+  if(!S.cal){ const last=T.length?T[T.length-1].date:new Date(); S.cal={y:last.getFullYear(),m:last.getMonth()}; }
+  const inMonth=t=>t.date.getFullYear()===S.cal.y&&t.date.getMonth()===S.cal.m;
+  const scopeT=S.dayFilter?T.filter(t=>tday(t)===S.dayFilter):T.filter(inMonth);
+  const scopeName=S.dayFilter?(()=>{ const [y,mo,d]=S.dayFilter.split("-"); return `${mo}/${d}/${y}`; })():new Date(S.cal.y,S.cal.m,1).toLocaleDateString("en-US",{month:"long",year:"numeric"});
+  const sm=summary(scopeT);
+  // days of the month for the charts
+  const byDay={}; T.filter(inMonth).forEach(t=>{ const k=tday(t); (byDay[k]=byDay[k]||[]).push(t); });
+  const days=Object.keys(byDay).sort().map(k=>{ const L=byDay[k]; return {k,net:L.reduce((a,t)=>a+t.net,0),w:L.filter(t=>t.result==="Win").length,l:L.filter(t=>t.result==="Loss").length}; });
+  let cum=0; const cumDays=days.map(d=>({...d,cum:cum+=d.net}));
+  const card=(v,label,c="")=>`<div class="card dstat"><b class="num ${c}">${v}</b><span>${label}</span></div>`;
+  m.innerHTML=propCard()+`
+    <div class="dscope"><span class="hint">Showing <b>${esc(scopeName)}</b>${S.dayFilter?` · <a href="#" id="dAll">show the whole month</a>`:" · click a day in the calendar to zoom in"}</span></div>
+    <div class="dstats">
+      ${card(sm.n?money(sm.net):"–","Net P&amp;L",sm.n?cls(sm.net):"")}
+      ${card(pct(sm.wr),`Win rate${sm.n?` · ${sm.w}W ${sm.l}L`:""}`)}
+      ${card(isFinite(sm.pf)?sm.pf.toFixed(2):sm.pf===Infinity?"∞":"–","Profit factor")}
+      ${card(sm.n?money(sm.exp):"–","Per trade",sm.n?cls(sm.exp):"")}
+    </div>
+    <div class="dcharts">
+      <div class="card"><h3>Daily wins / losses</h3>${dashBars(days.flatMap(d=>[{...d,k:d.k+" wins",v:d.w},{...d,k:d.k+" losses",v:-d.l}]),d=>d.v,v=>v>=0?"#22c55e":"#ef4444",v=>Math.abs(v)+(v>=0?" wins":" losses"))}</div>
+      <div class="card"><h3>Cumulative P&amp;L</h3>${dashLine(cumDays,d=>d.cum)}</div>
+      <div class="card"><h3>Daily P&amp;L</h3>${dashBars(days,d=>d.net,v=>v>=0?"#22c55e":"#ef4444",v=>money(v))}</div>
+    </div>
+    <div class="dmain"><div class="dtrades" id="dTrades"></div><div class="card dcal" id="dCal"></div></div>`;
+  renderLog($("#dTrades",m));
+  renderCalendar($("#dCal",m),true);
+  const a=$("#dAll",m); if(a) a.onclick=e=>{ e.preventDefault(); S.dayFilter=null; navPush(); render(); };
 }
 
 // ---------------- Trades list ----------------
 function filtered(){
   return allEnriched().filter(t=>{
     if(S.dayFilter && tday(t)!==S.dayFilter) return false;
+    if(!S.dayFilter && S.view==="dash" && S.cal && (t.date.getFullYear()!==S.cal.y || t.date.getMonth()!==S.cal.m)) return false;
     if(S.onlyUntagged && t.setup) return false;
     if(S.fDir && t.dir!==S.fDir) return false;
     if(S.fSetup && (t.setup||"(none)")!==S.fSetup) return false;
@@ -1645,7 +1710,7 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   const savedAcct=await kvGet("acct"); S.acct=savedAcct==="all"||S.accounts.some(a=>a.id===savedAcct)?savedAcct:S.accounts[0].id;
   fillAcctSelect();
   $("#acctSel").onchange=async e=>{ S.acct=e.target.value; S.cal=null; S.dayFilter=null; await kvSet("acct",S.acct); fillAcctSelect(); render(); };
-  document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{ if(b.dataset.v!=="log") S.dayFilter=null; setView(b.dataset.v); });
+  document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{ S.dayFilter=null; setView(b.dataset.v); });
   $("#cogBtn").onclick=()=>{ S.dayFilter=null; setView("settings"); };
   $("#addBtn").onclick=()=>{ S.dayFilter=null; setView("import"); };
   $("#statusChip").onclick=()=>setView("edge");
@@ -1653,9 +1718,9 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   if(document.readyState==="loading") await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));   // the Videos script loads after this one
   let saved=null; try{ saved=JSON.parse(sessionStorage.getItem("journal.view")||"null"); }catch(e){}
   if(history.state&&history.state.jv) saved={...(saved||{}),view:history.state.jv,day:history.state.day};   // coming back with Back/Forward
-  const VIEWS=["calendar","log","stats","edge","discipline","videos","moments","import","settings"];
-  if(saved&&VIEWS.includes(saved.view)){ if(saved.view==="log"&&saved.day) S.dayFilter=saved.day; if(saved.vid&&typeof vState!=="undefined") vState.sel=saved.vid; setView(saved.view); }
-  else setView(S.trades.length?"calendar":"import");
+  const VIEWS=["dash","calendar","log","stats","edge","discipline","videos","moments","import","settings"];
+  if(saved&&VIEWS.includes(saved.view)){ if((saved.view==="log"||saved.view==="dash")&&saved.day) S.dayFilter=saved.day; if(saved.vid&&typeof vState!=="undefined") vState.sel=saved.vid; setView(saved.view); }
+  else setView(S.trades.length?"dash":"import");
 })();
 </script>
 <button type="button" id="cogBtn" class="cog-fab" data-v="settings" title="Settings" aria-label="Settings">⚙</button>
