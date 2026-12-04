@@ -249,7 +249,7 @@ async function renderVideos(m) {
         <input type="text" id="vNote" placeholder="Note (optional): what happened, what you saw..." maxlength="500">
         ${Object.entries(VKINDS).map(([k, x]) => `<button type="button" class="btn sm vk-${k}" data-add="${k}" title="Key ${x.key}">+ ${x.label}</button>`).join("")}
       </div>
-      <p class="hint" style="margin:6px 0 0">Pause on the moment, type a note if you want, then press a button or a key: <b>1</b> Winner · <b>2</b> Loser · <b>3</b> Misc. The time is taken from the video. <span id="vKeyState" class="vid-keys"></span></p>
+      <p class="hint" style="margin:6px 0 0">Pause on the moment, type a note if you want, then press a button or a key: <b>1</b> Winner · <b>2</b> Loser · <b>3</b> Misc. The time is taken from the video. <b>← →</b> 5 s · <b>J L</b> 10 s · <b>Space</b> play/pause · <b>, .</b> one frame. <span id="vKeyState" class="vid-keys"></span></p>
       <div class="vid-stamps" id="vStamps"></div>`;
     vMount($("#vFrame", el), v.id, start || 0);
     clearInterval(vTick);
@@ -303,8 +303,27 @@ document.addEventListener("focusin", () => setTimeout(vKeyHint, 0));
 document.addEventListener("keydown", e => {
   if (S.view !== "videos" || !vKeys || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest("input,textarea,select,[contenteditable]")) return;
-  const k = Object.keys(VKINDS).find(k => VKINDS[k].key === e.key); if (k) { e.preventDefault(); vKeys(k); }
+  const k = Object.keys(VKINDS).find(k => VKINDS[k].key === e.key); if (k) { e.preventDefault(); vKeys(k); return; }
+  vPlayerKey(e);
 });
+// YouTube's own shortcuts stop working once the journal takes the keyboard back, so do them here:
+// ← → 5 s, J L 10 s, Space / K play-pause, , . one frame back/forward while paused.
+function vPlayerKey(e) {
+  if (!vYT || !vYT.getCurrentTime) return;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const jump = { ArrowLeft: -5, ArrowRight: 5, j: -10, l: 10, ",": -1 / 30, ".": 1 / 30 }[key];
+  try {
+    if (jump != null) {
+      e.preventDefault();
+      const d = vYT.getDuration ? vYT.getDuration() : 0;
+      let t = Math.max(0, vNow() + jump); if (d) t = Math.min(t, d - 0.1);
+      vYT.seekTo(t, true); vLastT = t;
+    } else if (key === " " || key === "k") {
+      e.preventDefault();
+      (vYT.getPlayerState && vYT.getPlayerState() === 1) ? vYT.pauseVideo() : vYT.playVideo();
+    }
+  } catch (err) {}
+}
 
 // ======================================================================
 // Moments tab: every timestamp, grouped Winners / Losers / Misc-missed
