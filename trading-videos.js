@@ -138,64 +138,18 @@ async function importLinks(text) {   // no key needed: one video link per line
 }
 
 // ---------------- shared player ----------------
-// Pop-out: with "Pop-out player" on, the video plays in a small always-on-top window (Chrome, Edge, Brave:
-// Document Picture-in-Picture). Browsers without it (Firefox) get a mini player pinned to the corner instead.
-// Either way the timestamp buttons keep working.
-let vPip = null, vLastT = 0, vMountArgs = null;
-const vPopOn = () => { try { return localStorage.getItem("journal.vidPop") === "1"; } catch (e) { return false; } };
-const vPopToggle = on => { try { localStorage.setItem("journal.vidPop", on ? "1" : "0"); } catch (e) {} };
-async function vPipWindow() {
-  if (vPip && !vPip.closed) return vPip;
-  if (!window.documentPictureInPicture || !navigator.userActivation?.isActive) return null;   // needs a click to open
-  try {
-    const w = await documentPictureInPicture.requestWindow({ width: 640, height: 360 });
-    const st = w.document.createElement("style");
-    st.textContent = "html,body{margin:0;height:100%;background:#000}#pipHost,#pipHost>*,#pipHost iframe{position:fixed;inset:0;width:100%!important;height:100%!important;border:0}";
-    w.document.head.append(st);
-    const host = w.document.createElement("div"); host.id = "pipHost"; w.document.body.append(host);
-    // the player talks to the page through messages; pass the ones arriving in the small window back to the page
-    w.addEventListener("message", e => window.dispatchEvent(new MessageEvent("message", { data: e.data, origin: e.origin, source: e.source })));
-    w.addEventListener("pagehide", () => {   // closed: put the video back in the page where it was
-      vPip = null; const a = vMountArgs;
-      if (a && document.body.contains(a.el)) { const t = vLastT; vYT = null; vMountIn(a.el, a.el, a.id, t, () => { try { vYT.playVideo(); } catch (e) {} }); }
-    });
-    vPip = w; return w;
-  } catch (e) { return null; }
-}
-function vMount(el, id, start, onReady) {
-  vMountArgs = { el, id };
-  if (vPopOn()) {
-    const pip = vPip && !vPip.closed ? Promise.resolve(vPip) : vPipWindow();
-    return pip.then(w => {
-      if (w) {
-        el.classList.remove("vfloat");
-        el.innerHTML = `<div class="vid-popped"><span>▶ Playing in the pop-out window</span><button type="button" class="btn sm" data-popback>Bring it back</button></div>`;
-        el.querySelector("[data-popback]").onclick = () => { vPopToggle(false); try { vPip.close(); } catch (e) {} };
-        return vMountIn(w.document.getElementById("pipHost"), el, id, start, onReady);
-      }
-      el.classList.toggle("vfloat", !window.documentPictureInPicture);   // Firefox and others: mini player in the corner
-      return vMountIn(el, el, id, start, onReady);
-    });
-  }
-  el.classList.remove("vfloat");
-  if (vPip && !vPip.closed) { const w = vPip; vPip = null; try { w.close(); } catch (e) {} }
-  return vMountIn(el, el, id, start, onReady);
-}
+let vLastT = 0, vMountArgs = null;
+function vMount(el, id, start, onReady) { vMountArgs = { el, id }; return vMountIn(el, el, id, start, onReady); }
 function vMountIn(target, pageEl, id, start, onReady) {
   try { vYT && vYT.destroy(); } catch (e) {}
   vYT = null; vHost = pageEl; target.innerHTML = '<div></div>';
   return ytAPI().then(YT => {
     if (!document.body.contains(pageEl)) return;
-    vYT = new YT.Player(target.firstChild, { videoId: id, playerVars: { start: Math.max(0, Math.floor(start || 0)), rel: 0, modestbranding: 1, playsinline: 1, autoplay: vPopOn() ? 1 : 0 },
+    vYT = new YT.Player(target.firstChild, { videoId: id, playerVars: { start: Math.max(0, Math.floor(start || 0)), rel: 0, modestbranding: 1, playsinline: 1 },
       events: { onReady: () => { if (start) { try { vYT.seekTo(start, true); } catch (e) {} } onReady && onReady(); } } });
   }).catch(() => { target.innerHTML = `<p class="hint" style="padding:16px;color:#fff">Couldn't load YouTube's player. <a href="https://youtu.be/${id}?t=${Math.floor(start || 0)}" target="_blank" rel="noopener">Open on YouTube ↗</a></p>`; });
 }
 setInterval(() => { try { if (vYT && vYT.getCurrentTime) vLastT = vYT.getCurrentTime() || vLastT; } catch (e) {} }, 1000);
-const vPopSwitch = () => `<label class="vid-pop" title="Play videos in a small window that stays on top of everything"><input type="checkbox" data-pop ${vPopOn() ? "checked" : ""}> Pop-out player</label>`;
-function vPopWire(root, remount) {
-  const c = root.querySelector("[data-pop]"); if (!c) return;
-  c.onchange = () => { vPopToggle(c.checked); remount && remount(); };
-}
 const vNow = () => { try { return vYT && vYT.getCurrentTime ? vYT.getCurrentTime() : 0; } catch (e) { return 0; } };
 const vSeek = s => { try { vYT.seekTo(s, true); vYT.playVideo(); } catch (e) {} };
 
@@ -209,7 +163,7 @@ async function renderVideos(m) {
   const hasKey = !!localStorage.getItem("ytApiKey");
   m.innerHTML = `
   <div class="card vid-imp">
-    <div class="vid-imp-hd"><h3 style="margin:0">🎬 Your trading videos</h3>${vPopSwitch()}<span class="hint">${all.length} video${all.length === 1 ? "" : "s"} · ${all.reduce((n, v) => n + v.stamps.length, 0)} timestamps</span></div>
+    <div class="vid-imp-hd"><h3 style="margin:0">🎬 Your trading videos</h3><span class="hint">${all.length} video${all.length === 1 ? "" : "s"} · ${all.reduce((n, v) => n + v.stamps.length, 0)} timestamps</span></div>
     <details ${all.length ? "" : "open"}><summary>Import from YouTube</summary>
       <div class="vid-imp-body">
         <label class="hint">YouTube API key (free, stays in this browser) <input type="password" id="vKey" placeholder="AIza..." value="${hasKey ? "••••••••" : ""}" autocomplete="off"></label>
@@ -324,7 +278,6 @@ async function renderVideos(m) {
     vKeys = k => add(k);
   }
   drawMain(vState.seek); vState.seek = null;
-  vPopWire(m, () => { if (V.vids[vState.sel]) vMount($("#vFrame", m), vState.sel, vLastT); });
 }
 let vKeys = null;
 document.addEventListener("keydown", e => {
@@ -352,10 +305,9 @@ async function renderMoments(m) {
       </div>
       <div id="mList"></div>
     </div>
-    <div class="card mom-player"><div style="display:flex;justify-content:flex-end;margin:-4px 0 6px">${vPopSwitch()}</div><div class="yt-frame" id="mFrame"><p class="hint" style="padding:16px;color:#fff">Click a moment to watch it here.</p></div>
+    <div class="card mom-player"><div class="yt-frame" id="mFrame"><p class="hint" style="padding:16px;color:#fff">Click a moment to watch it here.</p></div>
       <div id="mNow" class="hint" style="margin-top:8px"></div></div>
   </div>`;
-  vPopWire(m, () => { const f = $("#mFrame", m); if (vHost === f && vMountArgs) vMount(f, vMountArgs.id, vLastT); });
   if (!rows.length) { $("#mList", m).innerHTML = `<div class="card hint">No timestamps yet. Open the <a href="#" id="mToV">Videos</a> tab, pick a video and tag moments as Winner, Loser or Misc / missed.</div>`; $("#mToV", m).onclick = e => { e.preventDefault(); setView("videos"); }; return; }
   const drawList = () => {
     const q = vState.mq.toLowerCase();

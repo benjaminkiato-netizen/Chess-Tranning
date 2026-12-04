@@ -201,9 +201,6 @@ tr.sel td{background:rgba(59,130,246,.12)}
 .viewer img{max-width:96vw;max-height:94vh}
 .cog-fab{position:fixed;right:18px;bottom:18px;z-index:35;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:transform .25s,color .2s}
 .cog-fab:hover{color:var(--text,#e6e9ee);transform:rotate(45deg)} .cog-fab.on{color:#fff;background:var(--accent);border-color:var(--accent)}
-.vid-pop{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto} .vid-pop input{accent-color:var(--accent)}
-.vid-popped{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:absolute;inset:0;color:#cfd6e0;font-size:14px}
-.yt-frame.vfloat{position:fixed!important;right:76px;bottom:18px;width:min(420px,60vw);height:auto;aspect-ratio:16/9;z-index:34;box-shadow:0 10px 30px rgba(0,0,0,.6);border-radius:10px;overflow:hidden}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .two{grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr))}
 .card{min-width:0;overflow-x:auto}
@@ -1658,6 +1655,6 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
 })();
 </script>
 <button type="button" id="cogBtn" class="cog-fab" data-v="settings" title="Settings" aria-label="Settings">⚙</button>
-<script src="trading-videos.js?v=7"></script>
+<script src="trading-videos.js?v=8"></script>
 </body>
 </html>
