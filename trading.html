@@ -199,6 +199,11 @@ tr.sel td{background:rgba(59,130,246,.12)}
 .thumbs .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.75);border:0;border-radius:6px;color:#fff;cursor:pointer;padding:0 6px}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .viewer img{max-width:96vw;max-height:94vh}
+.cog-fab{position:fixed;right:18px;bottom:18px;z-index:35;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:transform .25s,color .2s}
+.cog-fab:hover{color:var(--text,#e6e9ee);transform:rotate(45deg)} .cog-fab.on{color:#fff;background:var(--accent);border-color:var(--accent)}
+.vid-pop{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto} .vid-pop input{accent-color:var(--accent)}
+.vid-popped{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:absolute;inset:0;color:#cfd6e0;font-size:14px}
+.yt-frame.vfloat{position:fixed!important;right:76px;bottom:18px;width:min(420px,60vw);height:auto;aspect-ratio:16/9;z-index:34;box-shadow:0 10px 30px rgba(0,0,0,.6);border-radius:10px;overflow:hidden}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .two{grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr))}
 .card{min-width:0;overflow-x:auto}
@@ -250,7 +255,6 @@ svg text{fill:var(--muted);font-size:11px}
     <button data-v="videos">Videos</button>
     <button data-v="moments">Moments</button>
     <button data-v="import">Import</button>
-    <button data-v="settings">Settings</button>
   </nav>
   <div class="hdr-right">
     <button id="statusChip" class="status-chip na" title="Trade status: open the Edge tab">…</button>
@@ -672,7 +676,7 @@ function navPush(){ if(navPop) return; const st={jv:S.view,day:S.view==="log"?S.
   if(cur&&cur.jv===st.jv&&cur.day===st.day) return;
   try{ history[cur&&cur.jv?"pushState":"replaceState"](st,"","#"+S.view); }catch(e){} }
 window.addEventListener("popstate",e=>{ const st=e.state; if(!st||!st.jv) return; navPop=true; S.dayFilter=st.day||null; setView(st.jv); navPop=false; });
-function setView(v){ S.view=v; rememberView(); navPush(); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
+function setView(v){ S.view=v; rememberView(); navPush(); $("#cogBtn")?.classList.toggle("on",v==="settings"); document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); }
 // a reload keeps you where you were (this tab only): the page, the day you had open, the video you were on
 function rememberView(){ try{ sessionStorage.setItem("journal.view",JSON.stringify({view:S.view,day:S.dayFilter||null,vid:typeof vState!=="undefined"?vState.sel:null})); }catch(e){} }
 function render(){
@@ -1641,6 +1645,7 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   fillAcctSelect();
   $("#acctSel").onchange=async e=>{ S.acct=e.target.value; S.cal=null; S.dayFilter=null; await kvSet("acct",S.acct); fillAcctSelect(); render(); };
   document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{ if(b.dataset.v!=="log") S.dayFilter=null; setView(b.dataset.v); });
+  $("#cogBtn").onclick=()=>{ S.dayFilter=null; setView("settings"); };
   $("#addBtn").onclick=()=>openEditor(null);
   $("#statusChip").onclick=()=>setView("edge");
   $("#backupBtn").onclick=backup;
@@ -1652,6 +1657,7 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   else setView(S.trades.length?"calendar":"import");
 })();
 </script>
-<script src="trading-videos.js?v=6"></script>
+<button type="button" id="cogBtn" class="cog-fab" data-v="settings" title="Settings" aria-label="Settings">⚙</button>
+<script src="trading-videos.js?v=7"></script>
 </body>
 </html>
