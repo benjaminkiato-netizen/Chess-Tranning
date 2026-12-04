@@ -1079,7 +1079,7 @@ function renderDash(m){
   const T=allEnriched();
   if(S.dayFilter){ const [y,mo]=S.dayFilter.split("-").map(Number); S.cal={y,m:mo-1}; }   // keep the calendar on the picked day's month
   if(!S.cal){ const last=T.length?T[T.length-1].date:new Date(); S.cal={y:last.getFullYear(),m:last.getMonth()}; }
-  const inMonth=t=>t.date.getFullYear()===S.cal.y&&t.date.getMonth()===S.cal.m;
+  const ym=S.cal.y+"-"+pad(S.cal.m+1), inMonth=t=>tday(t).slice(0,7)===ym;   // by trading day, like the calendar
   const scopeT=S.dayFilter?T.filter(t=>tday(t)===S.dayFilter):T.filter(inMonth);
   const scopeName=S.dayFilter?(()=>{ const [y,mo,d]=S.dayFilter.split("-"); return `${mo}/${d}/${y}`; })():new Date(S.cal.y,S.cal.m,1).toLocaleDateString("en-US",{month:"long",year:"numeric"});
   const sm=summary(scopeT);
@@ -1111,7 +1111,7 @@ function renderDash(m){
 function filtered(){
   return allEnriched().filter(t=>{
     if(S.dayFilter && tday(t)!==S.dayFilter) return false;
-    if(!S.dayFilter && S.view==="dash" && S.cal && (t.date.getFullYear()!==S.cal.y || t.date.getMonth()!==S.cal.m)) return false;
+    if(!S.dayFilter && S.view==="dash" && S.cal && tday(t).slice(0,7)!==S.cal.y+"-"+pad(S.cal.m+1)) return false;
     if(S.onlyUntagged && t.setup) return false;
     if(S.fDir && t.dir!==S.fDir) return false;
     if(S.fSetup && (t.setup||"(none)")!==S.fSetup) return false;
