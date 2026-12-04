@@ -175,6 +175,23 @@ tr.sel td{background:rgba(59,130,246,.12)}
 .week .lab{font-size:11px;color:var(--muted);text-transform:uppercase}
 .week .pnl{font-size:15px;font-weight:700}
 .selbar[hidden]{display:none!important}
+.rp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.rp-table table{width:100%} .rp-table td,.rp-table th{padding:7px 10px} .rp-table tbody tr:nth-child(even){background:rgba(255,255,255,.02)}
+.rp-help{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--line);font-size:10px;color:var(--muted);cursor:help}
+.rp-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:22px 0 10px} .rp-head h2{margin:0}
+.rp-key{display:inline-block;width:12px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}
+.rp-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.rp-chart h3{margin:0 0 10px}
+.rp-row{display:grid;grid-template-columns:118px minmax(0,1fr) auto;gap:8px;align-items:center;margin:3px 0;font-size:12px}
+.rp-cat{color:var(--muted);text-align:right;white-space:nowrap}
+.rp-track{position:relative;height:18px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.rp-zero{position:absolute;top:-2px;bottom:-2px;width:1px;background:#3a4450}
+.rp-bar{position:relative;display:block;height:7px;border-radius:2px;flex:none}
+.rp-bar.rp-w,i.rp-w{background:#22c55e} .rp-bar.rp-l,i.rp-l{background:#ef4444} .rp-bar.rp-a{background:#60a5fa;height:12px}
+.rp-val{font-family:ui-monospace,Menlo,monospace;font-size:11px;white-space:nowrap;min-width:110px;text-align:right}
+.rp-w-t{color:#4ade80} .rp-l-t{color:#f87171} .rp-a-t{color:#93c5fd}
+.rp-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 8px} .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (max-width:900px){.rp-pair{grid-template-columns:minmax(0,1fr)} .rp-row{grid-template-columns:92px minmax(0,1fr) auto}}
 .dscope{margin:2px 0 10px} .dscope a{color:#7fb0ff}
 .dstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
 .dstat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:18px 10px;text-align:center}
@@ -263,6 +280,7 @@ svg text{fill:var(--muted);font-size:11px}
   <nav id="nav">
     <button data-v="dash">Dashboard</button>
     <button data-v="stats">Stats</button>
+    <button data-v="reports">Reports</button>
     <button data-v="edge">Edge</button>
     <button data-v="discipline">Discipline</button>
     <button data-v="videos">Videos</button>
@@ -694,7 +712,7 @@ function rememberView(){ try{ sessionStorage.setItem("journal.view",JSON.stringi
 function render(){
   rememberView();
   const m=$("#main");
-  ({dash:renderDash,calendar:renderCalendar,log:renderLog,stats:renderStats,edge:renderEdge,discipline:renderDiscipline,videos:renderVideos,moments:renderMoments,import:renderImport,settings:renderSettings})[S.view](m);
+  ({reports:renderReports,dash:renderDash,calendar:renderCalendar,log:renderLog,stats:renderStats,edge:renderEdge,discipline:renderDiscipline,videos:renderVideos,moments:renderMoments,import:renderImport,settings:renderSettings})[S.view](m);
   updateStatusChip();
 }
 const inAcct = t=>S.acct==="all"||t.accountId===S.acct;
@@ -1718,12 +1736,13 @@ async function reload(){ S.trades=await getAll()||[]; render(); }
   if(document.readyState==="loading") await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));   // the Videos script loads after this one
   let saved=null; try{ saved=JSON.parse(sessionStorage.getItem("journal.view")||"null"); }catch(e){}
   if(history.state&&history.state.jv) saved={...(saved||{}),view:history.state.jv,day:history.state.day};   // coming back with Back/Forward
-  const VIEWS=["dash","calendar","log","stats","edge","discipline","videos","moments","import","settings"];
+  const VIEWS=["reports","dash","calendar","log","stats","edge","discipline","videos","moments","import","settings"];
   if(saved&&VIEWS.includes(saved.view)){ if((saved.view==="log"||saved.view==="dash")&&saved.day) S.dayFilter=saved.day; if(saved.vid&&typeof vState!=="undefined") vState.sel=saved.vid; setView(saved.view); }
   else setView(S.trades.length?"dash":"import");
 })();
 </script>
 <button type="button" id="cogBtn" class="cog-fab" data-v="settings" title="Settings" aria-label="Settings">⚙</button>
 <script src="trading-videos.js?v=9"></script>
+<script src="trading-reports.js?v=1"></script>
 </body>
 </html>
