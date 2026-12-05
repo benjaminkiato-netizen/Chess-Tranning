@@ -1494,13 +1494,17 @@ let returnView = "home";   // where "back" goes after a puzzle set
 // the browser's Back button steps back through the tabs you visited
 let navPop = false, navQuiet = false;
 function navPush(view){
-  if(navPop || view === "drill") return;
+  if(navPop) return;
   const cur = history.state;
   if(cur && cur.cv === view) return;
   try { history[cur && cur.cv && !navQuiet ? "pushState" : "replaceState"]({cv: view}, "", "#" + view); } catch(e){}
 }
 window.addEventListener("popstate", e => {
   const v = e.state && e.state.cv; if(!v) return;
+  if(v === "drill"){   // Forward into a game / puzzle you just left: reopen the game if we still have it
+    if($("drill").hidden && mode === "game" && curGame){ navPop = true; try { openGame(curGame); } finally { navPop = false; } }
+    return;
+  }
   if(!$("drill").hidden && mode === "live"){ try { history.pushState({cv: "play"}, "", "#play"); } catch(er){} return; }   // don't leave a live game by accident
   navPop = true; try { if(!$("drill").hidden && typeof sfStop === "function" && mode === "game") sfStop(); goTo(v); } finally { navPop = false; }
 });
