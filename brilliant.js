@@ -98,7 +98,7 @@
     const box = cg && cg.state && cg.state.dom && cg.state.dom.elements && cg.state.dom.elements.container;
     if (!box) return;
     if (k && sq && key != null && lastKey.get(cg) === key) return false;
-    box.querySelectorAll(".mflash").forEach(x => x.remove());
+    box.querySelectorAll(".mflash:not(.end)").forEach(x => x.remove());
     if (!k || !sq) { lastKey.delete(cg); return; }
     lastKey.set(cg, key);
     addCss();
@@ -112,5 +112,59 @@
     setTimeout(() => el.remove(), 1700);
     return true;
   }
-  window.Brilliant = { check, flash };
+  // ---- game over, chess.com style: the winner's king square turns green with a crown and "Winner",
+  // the loser's turns red with the reason (checkmate, timeout, resigned...); a draw greys both kings.
+  const SVG = {
+    crown: '<svg viewBox="0 0 24 24"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5v-2z"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-1 2v6l5 3 1-1.7-4-2.4V7h-2z"/></svg>',
+    flag: '<svg viewBox="0 0 24 24"><path d="M5 2h2v20H5V2zm3 1h11l-3 4.5L19 12H8V3z"/></svg>',
+    mate: '<svg viewBox="0 0 24 24"><path d="M9 2h2.4l-.7 5h3.6l.7-5h2.4l-.7 5H20v2.4h-3.6l-.5 3.6H19v2.4h-3.4l-.7 5.6h-2.4l.7-5.6H9.6l-.7 5.6H6.5l.7-5.6H4v-2.4h3.5l.5-3.6H5V7h3.3L9 2zm1.9 7.4l-.5 3.6H14l.5-3.6h-3.6z"/></svg>',
+    door: '<svg viewBox="0 0 24 24"><path d="M5 3h10v2H7v14h8v2H5V3zm11 4l5 5-5 5v-3.5h-6v-3h6V7z"/></svg>',
+    half: '<svg viewBox="0 0 24 24"><text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="900" font-family="system-ui,sans-serif" fill="#fff">½</text></svg>'
+  };
+  const LOSS = { mate: ["Checkmate", "mate"], resign: ["Resigned", "flag"], outoftime: ["Timeout", "clock"], time: ["Timeout", "clock"],
+    timeout: ["Abandoned", "door"], abandon: ["Abandoned", "door"] };
+  let endKey = new WeakMap(), endCss = false;
+  function addEndCss() {
+    if (endCss) return; endCss = true; addCss();
+    const st = document.createElement("style");
+    st.textContent = `
+.mflash.end{animation:mfl-out 3.4s ease forwards}
+.mflash.end .mf-sq{opacity:.8}
+.mflash.end .mf-ic{inset:22%;border-radius:50%;background:rgba(0,0,0,.18)}
+.mflash.end .mf-ic svg{width:70%;height:70%;fill:#fff}
+@keyframes mfl-out{0%,78%{opacity:1}100%{opacity:0}}`;
+    document.head.appendChild(st);
+  }
+  // res: {winner:"white"|"black"|null, how:"mate"|"resign"|"outoftime"|"time"|"timeout"|"stalemate"|"draw"|...}
+  function gameEnd(cg, res, key) {
+    const box = cg && cg.state && cg.state.dom && cg.state.dom.elements && cg.state.dom.elements.container;
+    if (!box) return false;
+    if (!res) { endKey.delete(cg); box.querySelectorAll(".mflash.end").forEach(x => x.remove()); return false; }
+    if (key != null && endKey.get(cg) === key) return false;
+    endKey.set(cg, key); addEndCss();
+    box.querySelectorAll(".mflash.end").forEach(x => x.remove());
+    const kings = {};
+    for (const [sq, p] of cg.state.pieces) if (p.role === "king") kings[p.color] = sq;
+    const white = cg.state.orientation !== "black";
+    const put = (sq, bg, icon, label) => {
+      if (!sq) return;
+      const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, x = white ? f : 7 - f, y = white ? 7 - r : r;
+      const el = document.createElement("div");
+      el.className = "mflash end" + (y === 0 ? " below" : "");
+      el.style.cssText = `left:${x * 12.5}%;top:${y * 12.5}%;--mf:${bg};--sq:${(box.clientWidth || 480) / 8}px`;
+      el.innerHTML = `<div class="mf-sq"></div><div class="mf-ic">${SVG[icon]}</div><div class="mf-lab">${label}</div>`;
+      box.appendChild(el); setTimeout(() => el.remove(), 3500);
+    };
+    if (res.winner === "white" || res.winner === "black") {
+      const loser = res.winner === "white" ? "black" : "white", l = LOSS[res.how] || ["Lost", "flag"];
+      put(kings[res.winner], "#81b64c", "crown", "Winner");
+      put(kings[loser], "#d33a2c", l[1], l[0]);
+    } else {
+      const lab = res.how === "stalemate" ? "Stalemate" : "Draw";
+      put(kings.white, "#8c8a88", "half", lab); put(kings.black, "#8c8a88", "half", lab);
+    }
+    return true;
+  }
+  window.Brilliant = { check, flash, gameEnd };
 })();

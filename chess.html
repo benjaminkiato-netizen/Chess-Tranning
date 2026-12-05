@@ -15,7 +15,7 @@
 .g-skip input{font:inherit;width:170px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg)}
 </style>
 <script src="chess-lab/vendor/chessground.iife.js"></script>
-<script src="brilliant.js?v=3"></script>
+<script src="brilliant.js?v=4"></script>
 <style>
 /* Layout: one narrow column. Home = theme checklist for today; Drill = board + controls. */
 :root{
@@ -1881,6 +1881,15 @@ function draw(badSq){
     }
   }
   if(!fk) window.Brilliant?.flash?.(mainCg, null);
+  // game over: Winner / Checkmate / Timeout / Resigned / Draw on the kings (live game, or the last move of a reviewed game)
+  let endRes = null, endK = null;
+  const realEnd = st => st && st.status && !["created","started","aborted","noStart","unknownFinish"].includes(st.status);
+  if(mode === "live" && live && live.over && live.view == null && realEnd(live.state)){
+    endRes = {winner: live.state.winner || null, how: live.state.status}; endK = "live:" + live.id;
+  } else if(mode === "game" && curGame && mainline && viewIdx > 0 && viewIdx === mainline.length - 1 && positions[viewIdx]?.fen === mainline[viewIdx].fen && realEnd(curGame)){
+    endRes = {winner: curGame.winner || null, how: curGame.status}; endK = "game:" + curGame.id;
+  }
+  window.Brilliant?.gameEnd?.(mainCg, endRes, endK);
 }
 let prevBoard = null, skipAnimTo = null, flashUntil = 0;
 const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;

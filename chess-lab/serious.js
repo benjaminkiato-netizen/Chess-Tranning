@@ -62,4 +62,18 @@
     });
   }
   if (window.__spar) setup(); else window.addEventListener('spar-ready', setup, { once: true });
+
+  // Game over on the board, chess.com style: Winner / Checkmate / Timeout / Resigned / Draw on the kings
+  window.addEventListener('spar-end', ev => {
+    setTimeout(() => {
+      try {
+        const sp = window.__spar && window.__spar.u, d = ev.detail || {};
+        if (!sp || !sp.cg || !window.Brilliant || !window.Brilliant.gameEnd) return;
+        const you = sp.you === 'b' ? 'black' : 'white', them = you === 'white' ? 'black' : 'white', c = sp.chess;
+        const winner = d.res === 'win' ? you : d.res === 'loss' ? them : null;
+        const how = d.how || (c && c.isCheckmate && c.isCheckmate() ? 'mate' : c && c.isStalemate && c.isStalemate() ? 'stalemate' : winner ? 'resign' : 'draw');
+        window.Brilliant.gameEnd(sp.cg, { winner, how }, 'spar:' + (sp.gid || '') + ':' + Date.now());
+      } catch (e) {}
+    }, 350);
+  });
 })();
