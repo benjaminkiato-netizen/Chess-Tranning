@@ -147,29 +147,41 @@
   }
   function untopple(cg) {
     const t = toppled.get(cg); if (!t) return;
-    toppled.delete(cg); t.mo.disconnect(); try { t.anim.cancel(); } catch (e) {} t.el.style.transformOrigin = "";
+    toppled.delete(cg); t.stop();
   }
+  // We don't animate chessground's own piece (it is placed with transforms we'd fight with): we hide it
+  // and animate a copy that sits exactly on its square, then leave the copy lying on its side.
   function topple(cg, sq) {
-    const el = sq && pieceEl(cg, sq); if (!el || !el.animate) return;
-    // the rotate / scale properties turn around the element's origin, but chessground places pieces with
-    // transform: translate(x, y) from the board's corner, so put the origin on the piece's real centre
-    const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/.exec(el.style.transform || "");
-    if (m) el.style.transformOrigin = `${+m[1] + el.offsetWidth / 2}px ${+m[2] + el.offsetHeight / 2}px`;
+    const el = sq && pieceEl(cg, sq), box = cg.state.dom.elements.container;
+    if (!el || !box || !el.animate) return;
+    const white = cg.state.orientation !== "black";
+    const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, x = white ? f : 7 - f, y = white ? 7 - r : r;
+    const wrap = document.createElement("div");
+    wrap.className = "mtopple";
+    wrap.style.cssText = `position:absolute;left:${x * 12.5}%;top:${y * 12.5}%;width:12.5%;height:12.5%;z-index:3;pointer-events:none`;
+    // a copy of the piece element itself, so it's drawn exactly like the board draws it (piece sets, ::before art)
+    const img = document.createElement("div");
+    img.style.cssText = "position:absolute;inset:0;transform-origin:50% calc(var(--pc-top, -15%) + 55%)";   // turn around the art's own centre
+    const c = el.cloneNode(false); c.removeAttribute("id");
+    c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;transform:none;visibility:visible;will-change:auto";
+    img.appendChild(c);
+    wrap.appendChild(img); box.appendChild(wrap);
+    el.style.visibility = "hidden";
     const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const anim = el.animate(reduce ? [{ rotate: "0deg" }, { rotate: "90deg" }] : [
-      { translate: "0 0", scale: 1, rotate: "0deg", offset: 0 },
-      { translate: "0 -22%", scale: 1.18, rotate: "0deg", offset: 0.38, easing: "ease-in-out" },
-      { translate: "0 -14%", scale: 1.12, rotate: "60deg", offset: 0.7, easing: "ease-in" },
-      { translate: "0 0", scale: 1, rotate: "90deg", offset: 1 }
+    img.animate(reduce ? [{ transform: "rotate(0deg)" }, { transform: "rotate(90deg)" }] : [
+      { transform: "translateY(0) scale(1) rotate(0deg)", offset: 0 },
+      { transform: "translateY(-22%) scale(1.18) rotate(0deg)", offset: 0.38, easing: "ease-in-out" },
+      { transform: "translateY(-14%) scale(1.12) rotate(60deg)", offset: 0.7, easing: "ease-in" },
+      { transform: "translateY(0) scale(1) rotate(90deg)", offset: 1 }
     ], { duration: reduce ? 1 : 900, delay: reduce ? 0 : 150, fill: "forwards" });
-    el.style.zIndex = "";
-    const t0 = el.style.transform, key = el.cgKey;
-    // the moment chessground moves this element (another position, a new game), stand the king back up
-    const mo = new MutationObserver(() => { if (!el.isConnected || el.cgKey !== key || el.style.transform !== t0) { if (toppled.get(cg)?.el === el) untopple(cg); else { mo.disconnect(); anim.cancel(); el.style.transformOrigin = ""; } } });
-    mo.observe(el, { attributes: true, attributeFilter: ["style", "class"] });
-    const b = cg.state.dom.elements.board; const mo2 = new MutationObserver(() => { if (!el.isConnected) { mo2.disconnect(); untopple(cg); } });
-    mo2.observe(b, { childList: true });
-    toppled.set(cg, { el, anim, mo: { disconnect() { mo.disconnect(); mo2.disconnect(); } } });
+    const t0 = el.style.transform, key = el.cgKey, b = cg.state.dom.elements.board;
+    let stopped = false;
+    const stop = () => { if (stopped) return; stopped = true; mo.disconnect(); mo2.disconnect(); wrap.remove(); el.style.visibility = ""; };
+    // the moment chessground moves this piece or the position changes, stand the king back up
+    const changed = () => { if (!el.isConnected || el.cgKey !== key || el.style.transform !== t0 || !cg.state.pieces.get(sq) || cg.state.pieces.get(sq).role !== "king") { if (toppled.get(cg)?.stop === stop) toppled.delete(cg); stop(); } };
+    const mo = new MutationObserver(changed); mo.observe(el, { attributes: true, attributeFilter: ["style", "class"] });
+    const mo2 = new MutationObserver(changed); mo2.observe(b, { childList: true });
+    toppled.set(cg, { stop });
   }
   // res: {winner:"white"|"black"|null, how:"mate"|"resign"|"outoftime"|"time"|"timeout"|"stalemate"|"draw"|...}
   function gameEnd(cg, res, key) {
