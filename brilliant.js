@@ -132,6 +132,11 @@
 .mflash.end{animation:mfl-out 3.4s ease forwards}
 .mflash.end .mf-sq{opacity:.8}
 .mflash.end.low{z-index:1}
+.mflash.end .mf-lab{left:68%;bottom:80%;transform:none;font-size:clamp(12px,calc(var(--sq,60px)*.22),17.6px);animation:mfl-lab2 .3s ease-out}
+.mflash.end.below .mf-lab{bottom:auto;top:4%}
+.mflash.end.redge .mf-lab{left:auto;right:4%}
+.mflash.end .mf-crown svg{width:1.05em;height:1.05em;fill:currentColor;vertical-align:-.15em;margin-right:.25em}
+@keyframes mfl-lab2{from{transform:translateY(30%);opacity:0}to{transform:none;opacity:1}}
 .mflash.end .mf-ic{inset:22%;border-radius:50%;background:rgba(0,0,0,.18)}
 .mflash.end .mf-ic svg{width:70%;height:70%;fill:#fff}
 @keyframes mfl-out{0%,78%{opacity:1}100%{opacity:0}}`;
@@ -147,11 +152,30 @@
   }
   function untopple(cg) {
     const t = toppled.get(cg); if (!t) return;
-    toppled.delete(cg); t.stop();
+    toppled.delete(cg); t.forEach(f => f());
   }
+  const TOPPLE = [
+    { transform: "translateY(0) scale(1) rotate(0deg)", offset: 0 },
+    { transform: "translateY(-22%) scale(1.18) rotate(0deg)", offset: 0.38, easing: "ease-in-out" },
+    { transform: "translateY(-14%) scale(1.12) rotate(60deg)", offset: 0.7, easing: "ease-in" },
+    { transform: "translateY(0) scale(1) rotate(90deg)", offset: 1 }
+  ];
+  // the winner's little dance: grow a bit, lean 15° left, back to the middle, lean right, back down
+  const DANCE = [
+    { transform: "scale(1) rotate(0deg)", offset: 0 },
+    { transform: "scale(1.15) rotate(0deg)", offset: 0.15, easing: "ease-out" },
+    { transform: "scale(1.15) rotate(-15deg)", offset: 0.35, easing: "ease-in-out" },
+    { transform: "scale(1.15) rotate(0deg)", offset: 0.5, easing: "ease-in-out" },
+    { transform: "scale(1.15) rotate(15deg)", offset: 0.68, easing: "ease-in-out" },
+    { transform: "scale(1.15) rotate(0deg)", offset: 0.84, easing: "ease-in-out" },
+    { transform: "scale(1) rotate(0deg)", offset: 1, easing: "ease-in" }
+  ];
+  function topple(cg, sq) { return animKing(cg, sq, TOPPLE, [{ transform: "rotate(0deg)" }, { transform: "rotate(90deg)" }], 900, true); }
+  function dance(cg, sq) { return animKing(cg, sq, DANCE, null, 1300, false); }
   // We don't animate chessground's own piece (it is placed with transforms we'd fight with): we hide it
   // and animate a copy that sits exactly on its square, then leave the copy lying on its side.
-  function topple(cg, sq) {
+  // stay: leave the copy in its final pose (toppled king); otherwise put the real piece back when done
+  function animKing(cg, sq, frames, reducedFrames, ms, stay) {
     const el = sq && pieceEl(cg, sq), box = cg.state.dom.elements.container;
     if (!el || !box || !el.animate) return;
     const white = cg.state.orientation !== "black";
@@ -168,20 +192,18 @@
     wrap.appendChild(img); box.appendChild(wrap);
     el.style.visibility = "hidden";
     const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    img.animate(reduce ? [{ transform: "rotate(0deg)" }, { transform: "rotate(90deg)" }] : [
-      { transform: "translateY(0) scale(1) rotate(0deg)", offset: 0 },
-      { transform: "translateY(-22%) scale(1.18) rotate(0deg)", offset: 0.38, easing: "ease-in-out" },
-      { transform: "translateY(-14%) scale(1.12) rotate(60deg)", offset: 0.7, easing: "ease-in" },
-      { transform: "translateY(0) scale(1) rotate(90deg)", offset: 1 }
-    ], { duration: reduce ? 1 : 900, delay: reduce ? 0 : 150, fill: "forwards" });
+    if (reduce && !reducedFrames) { wrap.remove(); el.style.visibility = ""; return; }
+    const anim = img.animate(reduce ? reducedFrames : frames, { duration: reduce ? 1 : ms, delay: reduce ? 0 : 150, fill: "forwards" });
     const t0 = el.style.transform, key = el.cgKey, b = cg.state.dom.elements.board;
     let stopped = false;
     const stop = () => { if (stopped) return; stopped = true; mo.disconnect(); mo2.disconnect(); wrap.remove(); el.style.visibility = ""; };
     // the moment chessground moves this piece or the position changes, stand the king back up
-    const changed = () => { if (!el.isConnected || el.cgKey !== key || el.style.transform !== t0 || !cg.state.pieces.get(sq) || cg.state.pieces.get(sq).role !== "king") { if (toppled.get(cg)?.stop === stop) toppled.delete(cg); stop(); } };
+    const changed = () => { if (!el.isConnected || el.cgKey !== key || el.style.transform !== t0 || !cg.state.pieces.get(sq) || cg.state.pieces.get(sq).role !== "king") stop(); };
     const mo = new MutationObserver(changed); mo.observe(el, { attributes: true, attributeFilter: ["style", "class"] });
     const mo2 = new MutationObserver(changed); mo2.observe(b, { childList: true });
-    toppled.set(cg, { stop });
+    if (!toppled.has(cg)) toppled.set(cg, []);
+    toppled.get(cg).push(stop);
+    if (!stay) anim.finished.then(stop, () => {});
   }
   // res: {winner:"white"|"black"|null, how:"mate"|"resign"|"outoftime"|"time"|"timeout"|"stalemate"|"draw"|...}
   function gameEnd(cg, res, key) {
@@ -201,14 +223,15 @@
       // the coloured square sits under the pieces (so a toppling king shows on top of it); icon + label above
       const low = document.createElement("div"); low.className = "mflash end low"; low.style.cssText = pos;
       low.innerHTML = `<div class="mf-sq"></div>`;
-      const top = document.createElement("div"); top.className = "mflash end" + (y === 0 ? " below" : ""); top.style.cssText = pos;
+      const top = document.createElement("div"); top.className = "mflash end" + (y === 0 ? " below" : "") + (x === 7 ? " redge" : ""); top.style.cssText = pos;
       top.innerHTML = (icon ? `<div class="mf-ic">${SVG[icon]}</div>` : "") + `<div class="mf-lab">${label}</div>`;
       box.appendChild(low); box.appendChild(top);
       setTimeout(() => { low.remove(); top.remove(); }, 3500);
     };
     if (res.winner === "white" || res.winner === "black") {
       const loser = res.winner === "white" ? "black" : "white", l = LOSS[res.how] || ["Lost", "flag"];
-      put(kings[res.winner], "#81b64c", "crown", "Winner");
+      // crown goes in the label so the dancing king stays visible
+      put(kings[res.winner], "#81b64c", null, `<span class="mf-crown">${SVG.crown}</span>Winner`); dance(cg, kings[res.winner]);
       if (res.how === "mate") { put(kings[loser], "#d33a2c", null, l[0]); topple(cg, kings[loser]); }
       else put(kings[loser], "#d33a2c", l[1], l[0]);
     } else {
