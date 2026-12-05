@@ -15,7 +15,7 @@
 .g-skip input{font:inherit;width:170px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg)}
 </style>
 <script src="chess-lab/vendor/chessground.iife.js"></script>
-<script src="brilliant.js?v=2"></script>
+<script src="brilliant.js?v=3"></script>
 <style>
 /* Layout: one narrow column. Home = theme checklist for today; Drill = board + controls. */
 :root{
@@ -181,6 +181,7 @@ body.dragging, body.dragging *{cursor:grabbing !important}
 .mini{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;color:#fff;font:800 10px/1 var(--body);flex:none}
 .mini svg{width:72%;height:72%;fill:#fff}
 @media (prefers-reduced-motion:no-preference){.mbadge{animation:pop .18s ease-out}}
+@keyframes mfl-show{to{opacity:1}}
 @keyframes pop{from{transform:translate(32%,-32%) scale(.4);opacity:0}to{transform:translate(32%,-32%) scale(1);opacity:1}}
 .ghost{position:fixed;z-index:50;pointer-events:none;will-change:transform;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
 .nav{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
@@ -1866,16 +1867,22 @@ function draw(badSq){
   if(!can) mainCg.selectSquare(null);
   // move-quality badge in game review
   const layer = b.querySelector(".badge-layer"); layer.innerHTML = "";
+  let fk = null, fto = null;
   if(mode === "game" && analysis && viewIdx > 0 && mainline && mainline[viewIdx] && positions[viewIdx]?.fen === mainline[viewIdx].fen){
     const kind = moveKind(viewIdx), to = positions[viewIdx].lm?.[1];
     if(kind && to){
+      // brilliant / great: big chess.com-style flash first, then the small corner badge
+      if(kind === "brill" || kind === "only"){ fk = kind; fto = to; }
+      if(fk && window.Brilliant?.flash?.(mainCg, to, kind, (curGame?.id || "") + ":" + viewIdx)) flashUntil = Date.now() + 1500;
+      const wait = Math.max(0, flashUntil - Date.now());
       const f = to.charCodeAt(0) - 97, r = +to[1] - 1;
       const x = color === "w" ? f : 7 - f, y = color === "w" ? 7 - r : r;
-      layer.innerHTML = `<div class="bsq" style="left:${x*12.5}%;top:${y*12.5}%">${badgeHtml(kind, "mbadge")}</div>`;
+      layer.innerHTML = `<div class="bsq" style="left:${x*12.5}%;top:${y*12.5}%${wait && fk ? `;opacity:0;animation:mfl-show 0s ${wait}ms forwards` : ""}">${badgeHtml(kind, "mbadge")}</div>`;
     }
   }
+  if(!fk) window.Brilliant?.flash?.(mainCg, null);
 }
-let prevBoard = null, skipAnimTo = null;
+let prevBoard = null, skipAnimTo = null, flashUntil = 0;
 const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 function snapshot(){
   const m = {};
