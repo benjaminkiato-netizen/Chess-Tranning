@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="pieces.css?v=12">
   <link rel="stylesheet" href="app.css?v=lv11">
   <link rel="stylesheet" href="drills.css?v=2">
+<script src="../back.js?v=1"></script>
 </head>
 <body>
   <div id="err-banner" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:100;background:#5c1a1a;color:#fff;border:1px solid #ff5e57;border-radius:10px;padding:10px 14px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap"></div>
@@ -218,11 +219,11 @@
       <div class="op-grid" id="drill-grid"></div>
       <div id="drill-manage" hidden></div>
     </div>
-    <div id="drill-run" hidden>
+    <div id="drill-run" hidden data-back-close>
       <div class="dr-board-col"><div id="drill-board"></div></div>
       <div class="dr-side">
         <div class="card">
-          <button class="link" id="dr-back">← All drills</button>
+          <button class="link" id="dr-back" data-close>← All drills</button>
           <h2 class="dr-title" id="dr-title"></h2>
           <div class="dr-sub" id="dr-sub"></div>
           <div class="dr-prog" id="dr-prog"></div>

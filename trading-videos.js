@@ -230,7 +230,11 @@ async function renderVideos(m) {
   $("#vQ", m).oninput = e => { vState.q = e.target.value; drawList(); };
   $("#vPl", m).onchange = e => { vState.pl = e.target.value; drawList(); };
   $("#vOnly", m).onchange = e => { vState.only = e.target.value; drawList(); };
-  $("#vList", m).onclick = e => { const b = e.target.closest("[data-id]"); if (!b) return; vState.sel = b.dataset.id; rememberView(); drawList(); drawMain(); };
+  $("#vList", m).onclick = e => { const b = e.target.closest("[data-id]"); if (!b || b.dataset.id === vState.sel) return;
+    // picking another video is a step Back can undo (back to the video you were on, at the time you were at)
+    const was = vState.sel, at = (typeof vNow === "function" && vNow()) || 0;
+    window.Back?.push(() => { vState.sel = was; vState.seek = at; rememberView(); if (S.view === "videos") render(); });
+    vState.sel = b.dataset.id; rememberView(); drawList(); drawMain(); };
   if (!V.vids[vState.sel]) vState.sel = shown()[0]?.id || null;
   drawList();
 

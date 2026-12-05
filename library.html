@@ -146,6 +146,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .toast.show{display:flex}
 .toast button{background:none;border:0;color:var(--lib);font:600 14px var(--body);cursor:pointer}
 </style>
+<script src="back.js?v=1"></script>
 </head>
 <body>
 <div class="wrap">
@@ -611,10 +612,12 @@ async function pumpPosters(){
   renderTmdbHint();
 }
 
-$("tabs").onclick = e => { const t = e.target.closest("[data-t]"); if(!t) return; view.type = t.dataset.t; render(); };
+// switching type (Movies, Books...) or status is a step Back can undo
+const viewStep = () => { const was = {type: view.type, status: view.status}; window.Back?.push(() => { view.type = was.type; view.status = was.status; render(); }); };
+$("tabs").onclick = e => { const t = e.target.closest("[data-t]"); if(!t || view.type === t.dataset.t) return; viewStep(); view.type = t.dataset.t; render(); };
 // the big Books / Movies / Anime tiles pick the category; clicking the open one shows everything again
-$("progress").onclick = e => { const t = e.target.closest(".pcard"); if(!t) return; view.type = view.type === t.dataset.t ? "all" : t.dataset.t; view.status = "all"; render(); };
-$("chips").onclick = e => { const c = e.target.closest(".chip"); if(!c) return; view.status = c.dataset.s; render(); };
+$("progress").onclick = e => { const t = e.target.closest(".pcard"); if(!t) return; viewStep(); view.type = view.type === t.dataset.t ? "all" : t.dataset.t; view.status = "all"; render(); };
+$("chips").onclick = e => { const c = e.target.closest(".chip"); if(!c || view.status === c.dataset.s) return; viewStep(); view.status = c.dataset.s; render(); };
 $("q").oninput = e => { view.q = e.target.value; const pos = e.target.selectionStart; render(); $("q").focus(); $("q").setSelectionRange(pos,pos); };
 $("sort").onchange = e => { view.sort = e.target.value; render(); };
 

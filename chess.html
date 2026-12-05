@@ -778,6 +778,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
 .gm-acct-tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;margin-right:6px;background:rgba(255,255,255,.08);color:var(--muted,#9aa)}
 .eng-ico{margin-right:4px;font-style:normal}
 </style>
+<script src="back.js?v=1"></script>
 </head>
 <body>
 <div class="wrap">
@@ -5223,7 +5224,8 @@ function snPanel(p){
   document.querySelectorAll("#snTabs button").forEach(b => b.classList.toggle("on", b.dataset.pane === p));
   if(p === "progress") $("snProgEmpty").hidden = S.sn.batches.length > 0;
 }
-$("snTabs").onclick = e => { const b = e.target.closest("button[data-pane]"); if(b) snPanel(b.dataset.pane); };
+$("snTabs").onclick = e => { const b = e.target.closest("button[data-pane]"); if(!b || b.dataset.pane === S.sn.panel) return;
+  const was = S.sn.panel; window.Back?.push(() => { if(!$("sn").hidden) snPanel(was); else S.sn.panel = was; }); snPanel(b.dataset.pane); };
 // one time: games analysed before inaccuracies were included get them added (their analysis is still saved)
 let snAdding = false;
 async function snAddInaccuracies(){
