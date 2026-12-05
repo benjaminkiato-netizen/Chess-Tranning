@@ -131,18 +131,53 @@
     st.textContent = `
 .mflash.end{animation:mfl-out 3.4s ease forwards}
 .mflash.end .mf-sq{opacity:.8}
+.mflash.end.low{z-index:1}
 .mflash.end .mf-ic{inset:22%;border-radius:50%;background:rgba(0,0,0,.18)}
 .mflash.end .mf-ic svg{width:70%;height:70%;fill:#fff}
 @keyframes mfl-out{0%,78%{opacity:1}100%{opacity:0}}`;
     document.head.appendChild(st);
   }
+  // Checkmate: the mated king lifts up, grows a little, then comes back down to its square tipped over 90°.
+  // It stays tipped over until the position changes (chessground moves or reuses the piece).
+  const toppled = new WeakMap();
+  function pieceEl(cg, sq) {
+    const b = cg.state.dom.elements.board;
+    for (const el of b.children) if (el.tagName === "PIECE" && el.cgKey === sq && !el.classList.contains("ghost")) return el;
+    return null;
+  }
+  function untopple(cg) {
+    const t = toppled.get(cg); if (!t) return;
+    toppled.delete(cg); t.mo.disconnect(); try { t.anim.cancel(); } catch (e) {} t.el.style.transformOrigin = "";
+  }
+  function topple(cg, sq) {
+    const el = sq && pieceEl(cg, sq); if (!el || !el.animate) return;
+    // the rotate / scale properties turn around the element's origin, but chessground places pieces with
+    // transform: translate(x, y) from the board's corner, so put the origin on the piece's real centre
+    const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/.exec(el.style.transform || "");
+    if (m) el.style.transformOrigin = `${+m[1] + el.offsetWidth / 2}px ${+m[2] + el.offsetHeight / 2}px`;
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const anim = el.animate(reduce ? [{ rotate: "0deg" }, { rotate: "90deg" }] : [
+      { translate: "0 0", scale: 1, rotate: "0deg", offset: 0 },
+      { translate: "0 -22%", scale: 1.18, rotate: "0deg", offset: 0.38, easing: "ease-in-out" },
+      { translate: "0 -14%", scale: 1.12, rotate: "60deg", offset: 0.7, easing: "ease-in" },
+      { translate: "0 0", scale: 1, rotate: "90deg", offset: 1 }
+    ], { duration: reduce ? 1 : 900, delay: reduce ? 0 : 150, fill: "forwards" });
+    el.style.zIndex = "";
+    const t0 = el.style.transform, key = el.cgKey;
+    // the moment chessground moves this element (another position, a new game), stand the king back up
+    const mo = new MutationObserver(() => { if (!el.isConnected || el.cgKey !== key || el.style.transform !== t0) { if (toppled.get(cg)?.el === el) untopple(cg); else { mo.disconnect(); anim.cancel(); el.style.transformOrigin = ""; } } });
+    mo.observe(el, { attributes: true, attributeFilter: ["style", "class"] });
+    const b = cg.state.dom.elements.board; const mo2 = new MutationObserver(() => { if (!el.isConnected) { mo2.disconnect(); untopple(cg); } });
+    mo2.observe(b, { childList: true });
+    toppled.set(cg, { el, anim, mo: { disconnect() { mo.disconnect(); mo2.disconnect(); } } });
+  }
   // res: {winner:"white"|"black"|null, how:"mate"|"resign"|"outoftime"|"time"|"timeout"|"stalemate"|"draw"|...}
   function gameEnd(cg, res, key) {
     const box = cg && cg.state && cg.state.dom && cg.state.dom.elements && cg.state.dom.elements.container;
     if (!box) return false;
-    if (!res) { endKey.delete(cg); box.querySelectorAll(".mflash.end").forEach(x => x.remove()); return false; }
+    if (!res) { endKey.delete(cg); untopple(cg); box.querySelectorAll(".mflash.end").forEach(x => x.remove()); return false; }
     if (key != null && endKey.get(cg) === key) return false;
-    endKey.set(cg, key); addEndCss();
+    endKey.set(cg, key); addEndCss(); untopple(cg);
     box.querySelectorAll(".mflash.end").forEach(x => x.remove());
     const kings = {};
     for (const [sq, p] of cg.state.pieces) if (p.role === "king") kings[p.color] = sq;
@@ -150,16 +185,20 @@
     const put = (sq, bg, icon, label) => {
       if (!sq) return;
       const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, x = white ? f : 7 - f, y = white ? 7 - r : r;
-      const el = document.createElement("div");
-      el.className = "mflash end" + (y === 0 ? " below" : "");
-      el.style.cssText = `left:${x * 12.5}%;top:${y * 12.5}%;--mf:${bg};--sq:${(box.clientWidth || 480) / 8}px`;
-      el.innerHTML = `<div class="mf-sq"></div><div class="mf-ic">${SVG[icon]}</div><div class="mf-lab">${label}</div>`;
-      box.appendChild(el); setTimeout(() => el.remove(), 3500);
+      const pos = `left:${x * 12.5}%;top:${y * 12.5}%;--mf:${bg};--sq:${(box.clientWidth || 480) / 8}px`;
+      // the coloured square sits under the pieces (so a toppling king shows on top of it); icon + label above
+      const low = document.createElement("div"); low.className = "mflash end low"; low.style.cssText = pos;
+      low.innerHTML = `<div class="mf-sq"></div>`;
+      const top = document.createElement("div"); top.className = "mflash end" + (y === 0 ? " below" : ""); top.style.cssText = pos;
+      top.innerHTML = (icon ? `<div class="mf-ic">${SVG[icon]}</div>` : "") + `<div class="mf-lab">${label}</div>`;
+      box.appendChild(low); box.appendChild(top);
+      setTimeout(() => { low.remove(); top.remove(); }, 3500);
     };
     if (res.winner === "white" || res.winner === "black") {
       const loser = res.winner === "white" ? "black" : "white", l = LOSS[res.how] || ["Lost", "flag"];
       put(kings[res.winner], "#81b64c", "crown", "Winner");
-      put(kings[loser], "#d33a2c", l[1], l[0]);
+      if (res.how === "mate") { put(kings[loser], "#d33a2c", null, l[0]); topple(cg, kings[loser]); }
+      else put(kings[loser], "#d33a2c", l[1], l[0]);
     } else {
       const lab = res.how === "stalemate" ? "Stalemate" : "Draw";
       put(kings.white, "#8c8a88", "half", lab); put(kings.black, "#8c8a88", "half", lab);
