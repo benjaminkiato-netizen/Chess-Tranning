@@ -3264,6 +3264,7 @@ function setDrillMode(m){
   document.querySelector("#drill .side").classList.toggle("gm", g);
   $("drill").classList.toggle("gm", g); $("drill").classList.toggle("livemode", L);
   $("gleft").hidden = !(g || L); $("gcoach").hidden = !g; $("matBox").hidden = !g;
+  if(!g) $("gpReport").hidden = true;   // a review's report never shows outside game review (e.g. during a live game)
   $("liveLeft").hidden = !L;
   document.querySelector(".wrap").classList.toggle("wide", g || L);
   placeGameBoxes(m);
