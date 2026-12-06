@@ -113,7 +113,6 @@ tr.mvrow{cursor:pointer} tr.mvrow:hover td{background:var(--surface2)}
 .meter b{font:700 17px var(--mono);text-align:right} .meter .lab{font-size:13px;color:var(--muted);text-align:right}
 .tip{display:flex;gap:10px;padding:8px 0} .tip b{white-space:nowrap}
 .prog{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;margin-top:10px} .prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
-.recent a{color:var(--fg);text-decoration:none} .recent a:hover{text-decoration:underline}
 .res{font:700 14px var(--mono)}
 .hidden{display:none}
 </style>
@@ -178,7 +177,6 @@ tr.mvrow{cursor:pointer} tr.mvrow:hover td{background:var(--surface2)}
       <div class="hd"><div><h2>Psychology</h2><div class="sub">How they handle wins, losses and long sessions (games less than 30 minutes apart count as one session).</div></div></div>
       <div id="psych"></div>
     </div>
-    <div class="card recent"><div class="hd"><h2>Recent games</h2></div><div id="recent"></div></div>
   </div>
 </div>
 
@@ -335,7 +333,7 @@ function render(){
   if(!view().length){ F.tc = "all"; }
   const V = view();
   timeSpeed = ["blitz", "rapid", "bullet", "classical"].includes(timeSpeed) && V.some(g => g.speed === timeSpeed && g.clocks) ? timeSpeed : ["blitz", "rapid", "bullet", "classical"].find(s => V.some(g => g.speed === s && g.clocks)) || null;
-  renderFilters(); renderHead(); renderDNA(); renderSide(); renderTime(); renderPsych(); renderRecent(); renderCheck();
+  renderFilters(); renderHead(); renderDNA(); renderSide(); renderTime(); renderPsych(); renderCheck();
 }
 function renderFilters(){
   const sites = [...new Set(G.map(g => g.site))];
@@ -623,14 +621,7 @@ function renderPsych(){
     M("Losses by resignation", P.resign + "%", P.resign < 25 ? "Fighter" : P.resign > 60 ? "Resigns early" : "Average", P.resign / 100, `${P.mated}% of their losses end in checkmate`);
 }
 
-/* ---------- recent + checklist ---------- */
-function renderRecent(){
-  $("recent").innerHTML = `<table>` + view().slice(-12).reverse().map(g => {
-    const o = g[g.opp], col = g.res === 1 ? "good" : g.res === 0 ? "bad" : "muted";
-    return `<tr><td>${g.me === "white" ? "⚪" : "⚫"} <a href="${g.url}" target="_blank" rel="noopener"><b>${esc(o.name)}</b></a> <span class="muted">(${o.rating ?? "?"})</span><div class="sub">${esc(g.opening?.name || "")}</div></td>
-      <td class="muted small">${esc(g.tc)} ${SPEED_NAME[g.speed] || g.speed}${G.some(x => x.site !== g.site) ? ` · ${SITE_NAME[g.site]}` : ""}</td><td class="muted small">${ago(g.date)}</td><td class="n res ${col}">${g.res === 1 ? "Won" : g.res === 0 ? "Lost" : "Draw"}</td></tr>`;
-  }).join("") + `</table>`;
-}
+/* ---------- checklist ---------- */
 function renderCheck(){
   const tips = [];
   for(const c of ["white", "black"]){
