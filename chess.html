@@ -586,17 +586,32 @@ a.link{color:var(--accent);font-weight:600;font-size:14px}
 .mrow button.link{font-size:13px;color:var(--muted)}
 @media (max-width:640px){.mrow{grid-template-columns:56px minmax(0,1fr) auto}.mrow .mn{grid-column:2/-1}}
 
-/* tabs */
-.tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:1080px;width:100%;margin:0 auto}
-.tabs .homelink{margin:0 10px 0 0}
-.tabs button{background:none;border-color:transparent;color:var(--muted);font-weight:600}
-.tabs button.on{background:var(--surface);border-color:var(--line);color:var(--fg)}
-/* Puzzles sub-menu: Today / Dashboard / Training / Rated / Rush */
-.tabs.subtabs{margin-top:8px;padding:4px;gap:4px;width:auto;max-width:1080px;justify-content:flex-start;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.tabs.subtabs button{font-size:14px;padding:6px 14px}
-.tabs.subtabs button.on{background:var(--accent, #6c5ce7);border-color:transparent;color:#fff}
-.tabs.subtabs[hidden]{display:none}
-
+/* side panel navigation */
+.sidenav{display:flex;flex-direction:column;gap:2px}
+.sidenav > button, .sidenav > a, .sd-sub button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;
+  padding:9px 12px;color:var(--muted);font:600 15px var(--body);text-decoration:none;cursor:pointer}
+.sidenav > button:hover, .sidenav > a:hover, .sd-sub button:hover{color:var(--fg);background:color-mix(in srgb, var(--fg) 5%, transparent)}
+.sidenav button.on{color:var(--fg);background:var(--surface);border-color:var(--line)}
+.sd-ic{width:22px;text-align:center;font-size:16px}
+.sd-hub{font-size:13px!important;margin-bottom:10px}
+.sd-sub{display:flex;flex-direction:column;gap:1px;margin:2px 0 6px 22px;padding-left:12px;border-left:1px solid var(--line)}
+.sd-sub button{font-size:14px;padding:6px 10px}
+.sd-sub button.on{background:color-mix(in srgb, var(--accent) 18%, transparent);border-color:transparent;color:var(--fg)}
+.sd-foot{display:flex;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.sd-foot .themebtn{width:auto;padding:6px 10px}
+.sidenav[hidden]{display:none}
+@media (min-width:1100px){
+  .sidenav{position:fixed;left:0;top:0;bottom:0;width:230px;padding:22px 14px;border-right:1px solid var(--line);background:var(--bg);overflow-y:auto;z-index:20}
+  body.has-side{padding-left:250px}
+}
+@media (max-width:1099px){
+  /* narrow screens: the panel becomes a scrolling bar at the top */
+  .sidenav{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:1080px;width:100%;margin:0 auto;gap:4px}
+  .sidenav > button, .sidenav > a, .sd-sub button{width:auto;padding:7px 10px;font-size:14px}
+  .sd-hub{margin:0!important}
+  .sd-sub{flex-direction:row;flex-wrap:wrap;margin:0;padding:0 0 0 8px;border-left:1px solid var(--line);order:0}
+  .sd-foot{margin:0 0 0 auto;padding:0;border:0}
+}
 /* dashboard */
 :root{--teal:#1f9fae;--teal-2:#167784;--gold:#c9a227;--gold-fg:#1c1606;--miss:#c9374f}
 #dash{max-width:1080px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px}
@@ -825,27 +840,30 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
 </style>
 <script src="back.js?v=1"></script>
 </head>
-<body>
+<body class="has-side">
 <div class="wrap">
 
-  <nav class="tabs" id="tabs" aria-label="Chess sections">
-    <a href="index.html" class="homelink">← Home</a>
-    <button id="tabPuz" class="on">Puzzles</button>
-    <button data-view="sn" id="tabSN">Learn from Mistakes</button>
-    <button data-view="games" id="tabGames">Games</button>
-    <button data-view="play" id="tabPlay">Play</button>
-    <a href="scout.html" class="homelink" title="Scout any Lichess / Chess.com player">Scout</a>
-    <button class="themebtn" style="margin:0 0 0 auto" title="Board colors" onclick="BoardTheme.open()">🎨</button>
-    <button class="themebtn" id="sndTop" title="Sound">🔊</button>
-    <a href="chess-lab/" class="homelink">Spar &amp; Review →</a>
-  </nav>
-  <nav class="tabs subtabs" id="puzTabs" aria-label="Puzzles">
-    <button data-view="home" class="on" id="tabToday">Today</button>
-    <button data-view="dash" id="tabDash">Dashboard</button>
-    <button data-view="train" id="tabTrain">Training</button>
-    <button data-view="rated" id="tabRated">Rated</button>
-    <button data-view="rush" id="tabRush">Rush</button>
-  </nav>
+  <aside class="sidenav" id="tabs" aria-label="Chess sections">
+    <a href="index.html" class="sd-hub" title="Back to the Practice Hub">← Practice Hub</a>
+    <button id="tabHome"><span class="sd-ic">🏠</span>Home</button>
+    <button id="tabPuz"><span class="sd-ic">🧩</span>Puzzles</button>
+    <nav class="sd-sub" id="puzTabs" aria-label="Puzzles">
+      <button data-view="home" id="tabToday" hidden>Today</button>
+      <button data-view="dash" id="tabDash">Dashboard</button>
+      <button data-view="train" id="tabTrain">Training</button>
+      <button data-view="rated" id="tabRated">Rated</button>
+      <button data-view="rush" id="tabRush">Rush</button>
+    </nav>
+    <button data-view="sn" id="tabSN"><span class="sd-ic">🎯</span>Learn from Mistakes</button>
+    <button data-view="games" id="tabGames"><span class="sd-ic">📂</span>Games</button>
+    <button data-view="play" id="tabPlay"><span class="sd-ic">⚔️</span>Play</button>
+    <a href="scout.html" title="Scout any Lichess / Chess.com player"><span class="sd-ic">🔭</span>Scout</a>
+    <a href="chess-lab/"><span class="sd-ic">🧪</span>Spar &amp; Review</a>
+    <div class="sd-foot">
+      <button class="themebtn" title="Board colors" onclick="BoardTheme.open()">🎨</button>
+      <button class="themebtn" id="sndTop" title="Sound">🔊</button>
+    </div>
+  </aside>
 
   <!-- PLAY -->
   <section id="play" hidden>
@@ -1602,10 +1620,9 @@ function show(view){
   $("rated").hidden = view!=="rated"; $("tabRated").classList.toggle("on", view==="rated");
   $("sn").hidden = view!=="sn"; $("tabSN").classList.toggle("on", view==="sn");
   if(view !== "rush" && typeof rushLeave === "function") rushLeave();
-  $("tabs").hidden = view==="drill";
-  const inPuz = ["home", "dash", "train", "rated", "rush"].includes(view);
-  $("tabPuz").classList.toggle("on", inPuz);
-  $("puzTabs").hidden = !inPuz;
+  $("tabs").hidden = view==="drill"; document.body.classList.toggle("has-side", view!=="drill");
+  const inPuz = ["dash", "train", "rated", "rush"].includes(view);
+  $("tabPuz").classList.toggle("on", inPuz); $("tabHome").classList.toggle("on", view==="home");
   if(inPuz) try { localStorage.setItem("chess.puzSub", view); } catch(e){}
   $("tabToday").classList.toggle("on", view==="home"); $("tabDash").classList.toggle("on", view==="dash");
   if(view !== "drill") window.scrollTo(0,0);
@@ -2602,11 +2619,11 @@ function goTo(view){
   else if(view === "sn"){ show("sn"); snTab(); }
   else { show("home"); renderHome(); }
 }
-$("tabToday").onclick = () => { show("home"); renderHome(); };
-// "Puzzles" opens the puzzle section you were last on (Today by default)
+$("tabToday").onclick = $("tabHome").onclick = () => { show("home"); renderHome(); };
+// "Puzzles" opens the puzzle section you were last on (Dashboard by default); Home is the front page
 $("tabPuz").onclick = () => {
-  let v = "home"; try { v = localStorage.getItem("chess.puzSub") || "home"; } catch(e){}
-  ({home: $("tabToday"), dash: $("tabDash"), train: $("tabTrain"), rated: $("tabRated"), rush: $("tabRush")}[v] || $("tabToday")).click();
+  let v = "dash"; try { v = localStorage.getItem("chess.puzSub") || "dash"; } catch(e){}
+  ({dash: $("tabDash"), train: $("tabTrain"), rated: $("tabRated"), rush: $("tabRush")}[v] || $("tabDash")).click();
 };
 $("tabDash").onclick = () => { show("dash"); renderRushDash(); loadDash(); };
 $("sendLichess").checked = S.submit;
