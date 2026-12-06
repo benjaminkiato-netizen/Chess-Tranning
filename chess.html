@@ -238,6 +238,10 @@ a.playon:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .h2-inrow{display:flex;gap:10px} .h2-inrow input{flex:1;min-width:0;padding:12px 14px;border-radius:12px;font-size:15px}
 .h2-inrow .primary{padding:12px 18px;border-radius:12px;font-weight:700;white-space:nowrap}
 .h2-play{align-items:stretch;text-align:center}
+.h2-play-hd{display:flex;align-items:center;justify-content:center;gap:14px}
+.h2-rated{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--fg);cursor:pointer;padding:3px 10px;border:1px solid var(--line);border-radius:999px}
+.h2-rated input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+.h2-rated.off{opacity:.55;cursor:default}
 .h2-play-art{display:flex;justify-content:center;align-items:flex-end;gap:0;padding:6px 0;min-height:120px}
 .h2-play-art img{width:96px;height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.3))} .h2-play-art img+img{margin-left:-26px;transform:translateY(6px)}
 .h2-play select{padding:11px;border-radius:12px;font-size:15px;text-align:center}
@@ -1161,7 +1165,8 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
         </form>
       </div>
       <div class="card h2-play">
-        <div class="eyebrow">▶ Play online</div>
+        <div class="h2-play-hd"><div class="eyebrow">▶ Play online</div>
+          <label for="hRated" class="h2-rated"><input type="checkbox" id="hRated"> Rated</label></div>
         <div class="h2-play-art" aria-hidden="true"><img src="chess-lab/pieces/soft/wk.png?v=19" alt=""><img src="chess-lab/pieces/soft/bk.png?v=19" alt=""></div>
         <select id="hTc" aria-label="Time control"></select>
         <button class="primary" id="hPlay">Start game</button>
@@ -5541,7 +5546,11 @@ function renderHomeCards(){
   if(document.activeElement !== $("hUser")) $("hUser").value = sel && sel !== "*" ? sel : (list[0] || (site === "lichess" ? S.lichessUser : S.chesscomUser) || "");
   $("hUser").placeholder = site === "chesscom" ? "e.g. Hikaru" : "e.g. DrNykterstein";
   const opp = {random: "a random player", friend: S.playFriend ? S.playFriend : "a friend", ai: `the Lichess computer (level ${S.playLevel})`, bot: S.playBot || "a Lichess bot"}[S.playOpp] || "a random player";
-  $("hOpp").textContent = `vs ${opp} · ${S.playRated ? "rated" : "casual"} · Powered by Lichess`;
+  const ai = S.playOpp === "ai";
+  $("hRated").checked = !ai && !!S.playRated; $("hRated").disabled = ai;
+  $("hRated").parentElement.classList.toggle("off", ai);
+  $("hRated").parentElement.title = ai ? "Games against the Lichess computer are never rated" : "Rated games count toward your Lichess rating";
+  $("hOpp").textContent = `vs ${opp} · ${!ai && S.playRated ? "rated" : "casual"} · Powered by Lichess`;
 }
 {
   const opts = [["blitz", "Blitz"], ["rapid", "Rapid"], ["classical", "Classical"]].flatMap(([k, lab]) => TCS[k].map(([t, i]) => `<option value="${t}+${i}">${t} min${i ? ` + ${i}s` : ""} · ${lab}</option>`));
@@ -5549,6 +5558,7 @@ function renderHomeCards(){
   const last = S.homeTc || (S.lastPlay ? `${S.lastPlay.t}+${S.lastPlay.inc}` : "10+0");
   if([...$("hTc").options].some(o => o.value === last)) $("hTc").value = last;
 }
+$("hRated").onchange = e => { S.playRated = e.target.checked; save(); if($("plRated")) $("plRated").checked = S.playRated; renderHomeCards(); };
 $("hTc").onchange = e => { S.homeTc = e.target.value; save(); };
 $("hPlay").onclick = () => { const [t, i] = $("hTc").value.split("+").map(Number); S.homeTc = $("hTc").value; save(); playTab().then(() => startPlay(t, i)); };
 $("hSites").onclick = e => {
