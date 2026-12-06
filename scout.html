@@ -40,6 +40,21 @@ h2{font:700 21px/1.2 var(--display);margin:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px}
 .muted{color:var(--muted)} .num{font-family:var(--mono)} .small{font-size:13px}
 .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+.dna .dna-top{text-align:center;padding:6px 0 4px}
+.dna .dna-ic{font-size:34px;line-height:1}
+.dna .dna-name{font:800 26px/1.15 var(--display);color:var(--warn);margin:6px 0 6px}
+.dna .dna-desc{color:var(--muted);max-width:520px;margin:0 auto;font-size:15px;line-height:1.5}
+.dna .dna-like{color:var(--muted);font-size:13px;margin-top:6px} .dna .dna-like b{color:var(--fg);font-weight:600}
+.dna .dna-body{display:grid;grid-template-columns:minmax(280px,400px) 1fr;gap:18px;align-items:center;margin-top:10px}
+@media (max-width:720px){.dna .dna-body{grid-template-columns:1fr}}
+.dna svg{width:100%;height:auto;display:block}
+.dna .dna-row{display:grid;grid-template-columns:28px 120px 1fr 44px;gap:10px;align-items:center;padding:8px 0}
+.dna .dna-row span{color:var(--fg);font-size:14px} .dna .dna-row b{font:700 16px var(--mono);text-align:right}
+.dna .dna-bar{height:8px;border-radius:9px;background:var(--surface2);overflow:hidden} .dna .dna-bar i{display:block;height:100%;border-radius:9px}
+.dna .dna-why{grid-column:2/-1;font-size:12px;color:var(--muted);margin-top:-6px}
+.dna .dna-dom{display:flex;justify-content:center;gap:28px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;text-align:center}
+.dna .dna-dom small{display:block;font-size:11px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.dna .dna-dom b{font:700 16px var(--display)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 input, select{font:15px var(--body);padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--surface2);color:var(--fg)}
 button{font:600 14px var(--body);padding:9px 14px;border-radius:9px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);cursor:pointer}
@@ -132,6 +147,7 @@ tr.mvrow{cursor:pointer} tr.mvrow:hover td{background:var(--surface2)}
   <div id="report" class="hidden">
     <div class="card" id="filters" style="position:sticky;top:0;z-index:5;padding:12px 20px"></div>
     <div class="card" id="head"></div>
+    <div class="card dna" id="dna"></div>
     <div class="card" id="check"></div>
     <div class="card">
       <div class="hd"><div><h2>How to beat them</h2><div class="sub">Their opening results with each colour. Steer into their weak lines and stay out of their strong ones.</div></div>
@@ -319,7 +335,7 @@ function render(){
   if(!view().length){ F.tc = "all"; }
   const V = view();
   timeSpeed = ["blitz", "rapid", "bullet", "classical"].includes(timeSpeed) && V.some(g => g.speed === timeSpeed && g.clocks) ? timeSpeed : ["blitz", "rapid", "bullet", "classical"].find(s => V.some(g => g.speed === s && g.clocks)) || null;
-  renderFilters(); renderHead(); renderSide(); renderTime(); renderPsych(); renderRecent(); renderCheck();
+  renderFilters(); renderHead(); renderDNA(); renderSide(); renderTime(); renderPsych(); renderRecent(); renderCheck();
 }
 function renderFilters(){
   const sites = [...new Set(G.map(g => g.site))];
@@ -470,6 +486,110 @@ function renderTime(){
     (mid != null ? M("Time per move, moves 10–30", mid.toFixed(1) + "s", "", "", Math.min(1, mid / 20)) : "");
 }
 $("timeSeg").onclick = e => { const b = e.target.closest("[data-t]"); if(b) keepInPlace(b, () => { timeSpeed = b.dataset.t; renderTime(); }); };
+
+/* ---------- Chess DNA: a style fingerprint from the games (no engine needed) ----------
+   Each score is 0-100, 50 = typical. Most are measured against their own opponents in the same games, so
+   they mean the same thing at any rating. A score needs enough games behind it, otherwise it shows "–". */
+const DNA_AX = [
+  {k: "aggr", name: "Aggression", ic: "🔥"}, {k: "tact", name: "Tactics", ic: "🎯"}, {k: "pos", name: "Positional", ic: "🏛️"},
+  {k: "end", name: "Endgame", ic: "♔"}, {k: "time", name: "Time Mgmt", ic: "⏱️"}, {k: "cons", name: "Consistency", ic: "📊"}];
+const clamp100 = x => Math.max(0, Math.min(100, Math.round(x)));
+const stretch = (score, k = 1.6) => clamp100(50 + (score - 50) * k);          // a result % -> a 0-100 score
+function dna(gs){
+  const D = {}, why = {};
+  if(gs.length < 10) return null;
+  // --- aggression: captures + checks (checks count double) and early f/g/h pawn storms, theirs vs their opponents'
+  let mine = 0, theirs = 0, storms = 0, oppStorms = 0, mv = 0;
+  // --- tactics / positional / endgame buckets
+  let shortW = 0, shortL = 0, mateW = 0, mateL = 0; const mid = [], eg = [];
+  for(const g of gs){
+    const off = g.me === "white" ? 0 : 1, M = g.moves, n = Math.min(M.length, 60);
+    for(let i = 0; i < n; i++){
+      const t = M[i], v = (t.includes("x") ? 1 : 0) + (/[+#]/.test(t) ? 2 : 0);
+      if(i % 2 === off){ mine += v; mv++; } else theirs += v;
+      if(i < 30 && /^[fgh][45]$/.test(t) && (i % 2 === 0 ? /4$/.test(t) : /5$/.test(t))) (i % 2 === off) ? storms++ : oppStorms++;
+    }
+    let caps = 0, egAt = -1; for(let i = 0; i < M.length; i++){ if(M[i].includes("x")) caps++; if(caps >= 16 && egAt < 0) egAt = i; }
+    if(g.res === 1 && M.length <= 60) shortW++; if(g.res === 0 && M.length <= 60) shortL++;
+    if(g.res === 1 && g.status === "mate") mateW++; if(g.res === 0 && g.status === "mate") mateL++;
+    if(egAt >= 0 && M.length - egAt >= 6) eg.push(g);                              // got to an endgame and played it out
+    else if(M.length > 50 && g.status !== "outoftime" && g.status !== "timeout") mid.push(g);   // decided in a long middlegame
+  }
+  const ratio = (mine + 5) / (theirs + 5);
+  D.aggr = clamp100(50 + 90 * Math.log2(ratio) + 25 * (storms - oppStorms) / gs.length);
+  why.aggr = `Captures and checks: ${Math.round((ratio - 1) * 100) >= 0 ? "+" : ""}${Math.round((ratio - 1) * 100)}% vs their opponents · pawn storms in ${pct(storms, gs.length)}% of games`;
+  const tq = (shortW + mateW + 1) / (shortW + shortL + mateW + mateL + 2) * 100;
+  D.tact = shortW + shortL + mateW + mateL >= 6 ? stretch(tq, 1.8) : null;
+  why.tact = `Quick games (under 30 moves): ${shortW} won, ${shortL} lost · mates: ${mateW} given, ${mateL} taken`;
+  const ms = tally(mid), es = tally(eg);
+  D.pos = mid.length >= 6 ? stretch(ms.score) : null;
+  why.pos = `${Math.round(ms.score)}% score in ${mid.length} long games decided in the middlegame`;
+  D.end = eg.length >= 6 ? stretch(es.score) : null;
+  why.end = `${Math.round(es.score)}% score in ${eg.length} games that reached an endgame`;
+  // --- time: who runs out of time, and how often they get very low
+  const cg = gs.filter(g => g.clocks && g.init);
+  if(cg.length >= 8){
+    const dec = cg.filter(g => g.res !== .5).length || 1;
+    const flagW = cg.filter(g => g.res === 1 && g.status === "outoftime").length, flagL = cg.filter(g => g.res === 0 && (g.status === "outoftime" || g.status === "timeout")).length;
+    const low = cg.filter(g => { const c = myClocks(g); return c?.length && Math.min(...c) < g.init * 100 * 0.05; }).length;
+    D.time = clamp100(60 + (flagW - flagL) / dec * 220 - (low / cg.length * 100 - 20) * 0.6);
+    why.time = `Wins on time ${flagW}, losses on time ${flagL} · under 5% of the clock in ${pct(low, cg.length)}% of games`;
+  } else { D.time = null; why.time = "Not enough games with clock data"; }
+  // --- consistency: beating lower-rated players, and not tilting after a loss
+  const lower = gs.filter(g => g[g.opp].rating && g[g.me].rating && g[g.me].rating - g[g.opp].rating >= 50), lt = tally(lower);
+  const P = psych(), lossRate = P.all.n ? P.all.l / P.all.n * 100 : 50, tilt = P.afterLoss.n >= 5 ? P.afterLoss.l / P.afterLoss.n * 100 - lossRate : 0;
+  D.cons = lower.length >= 5 || P.afterLoss.n >= 5 ? clamp100((lower.length >= 5 ? 50 + (lt.score - 64) * 1.6 : 50) - Math.max(0, tilt) * 2.5 - Math.max(0, P.maxL - 5) * 3 + 8) : null;
+  why.cons = `${lower.length >= 5 ? `${Math.round(lt.score)}% vs lower-rated players` : "Few games vs lower-rated players"} · ${tilt > 3 ? `loses ${Math.round(tilt)}% more often right after a loss` : "steady after losses"} · longest losing streak ${P.maxL}`;
+  return {D, why};
+}
+const DNA_TYPES = {
+  speed: ["⚡", "Speed Demon", "Fast, instinctive and dangerous on the clock. They're at their best when time is short and the position is messy.", "Hikaru Nakamura"],
+  attacker: ["🔥", "Attacker", "Goes straight for the king. Lots of checks, captures and pawn storms, and they'd rather sacrifice than sit still.", "Mikhail Tal"],
+  tactician: ["🎯", "Tactician", "Sharp-eyed and quick to punish. Games against them tend to be decided by a combination.", "Garry Kasparov"],
+  strategist: ["🏛️", "Strategist", "Patient and positional. They build small edges in long middlegames rather than going for tactics.", "Anatoly Karpov"],
+  squeezer: ["🧱", "Squeezer", "Grinds out long games and converts in the endgame. Expect a long game; they won't give you a quick win.", "Magnus Carlsen"],
+  technician: ["♔", "Endgame Technician", "Comfortable trading down. The fewer pieces on the board, the better they play.", "José Raúl Capablanca"],
+  rock: ["🪨", "Rock", "Solid and hard to beat. They rarely throw games away against weaker players and don't tilt.", "Vladimir Kramnik"],
+  allround: ["⚖️", "All-rounder", "No big strength or weakness. A balanced style without one obvious thing to exploit.", "Fabiano Caruana"]
+};
+function dnaType(D){
+  const ax = DNA_AX.filter(a => D[a.k] != null).sort((a, b) => D[b.k] - D[a.k]);
+  if(ax.length < 2) return null;
+  const [d1, d2] = ax, vals = ax.map(a => D[a.k]);
+  let t;
+  if(Math.max(...vals) - Math.min(...vals) < 18) t = "allround";
+  else if(d1.k === "time" || ((d1.k === "aggr" || d1.k === "tact") && d2.k === "time")) t = "speed";
+  else if(d1.k === "aggr" || (d1.k === "tact" && d2.k === "aggr")) t = "attacker";
+  else if(d1.k === "tact") t = "tactician";
+  else if(d1.k === "pos") t = d2.k === "end" ? "squeezer" : "strategist";
+  else if(d1.k === "end") t = d2.k === "pos" || d2.k === "cons" ? "squeezer" : "technician";
+  else t = "rock";
+  return {t: DNA_TYPES[t], d1, d2};
+}
+function dnaRadar(D){
+  const cx = 210, cy = 150, R = 100, n = DNA_AX.length, pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const ring = f => DNA_AX.map((_, i) => pt(i, R * f).map(v => v.toFixed(1)).join(",")).join(" ");
+  const poly = DNA_AX.map((a, i) => pt(i, R * Math.max(4, D[a.k] ?? 50) / 100).map(v => v.toFixed(1)).join(",")).join(" ");
+  const lab = DNA_AX.map((a, i) => { const [x, y] = pt(i, R + 22), anc = Math.abs(x - cx) < 5 ? "middle" : x > cx ? "start" : "end";
+    return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${anc}" font-size="12" fill="var(--muted)">${a.ic} ${a.name}</text>`; }).join("");
+  return `<svg viewBox="0 0 420 300" role="img" aria-label="Style radar">
+    ${[.25, .5, .75, 1].map(f => `<polygon points="${ring(f)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join("")}
+    ${DNA_AX.map((_, i) => { const [x, y] = pt(i, R); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line)"/>`; }).join("")}
+    <polygon points="${poly}" fill="rgba(155,93,229,.22)" stroke="#9b5de5" stroke-width="2.5" stroke-linejoin="round"/>
+    ${lab}</svg>`;
+}
+function renderDNA(){
+  const V = view(), r = dna(V);
+  if(!r){ $("dna").innerHTML = `<div class="hd"><div><h2>Chess DNA</h2><div class="sub">Their playing-style fingerprint</div></div></div><p class="sub">Needs at least 10 games with these filters.</p>`; return; }
+  const {D, why} = r, ty = dnaType(D);
+  const col = v => v == null ? "var(--line)" : v >= 70 ? "#22c55e" : v >= 40 ? "#3b82f6" : "#ef4444";
+  $("dna").innerHTML = `<div class="hd"><div><h2>Chess DNA</h2><div class="sub">Their playing-style fingerprint · ${V.length} games · 50 = typical</div></div></div>
+    ${ty ? `<div class="dna-top"><div class="dna-ic">${ty.t[0]}</div><div class="dna-name">${ty.t[1]}</div><div class="dna-desc">${ty.t[2]}</div><div class="dna-like">Plays like <b>${ty.t[3]}</b></div></div>` : ""}
+    <div class="dna-body"><div>${dnaRadar(D)}</div><div>
+      ${DNA_AX.map(a => `<div class="dna-row" title="${esc(why[a.k] || "")}"><span>${a.ic}</span><span>${a.name}</span><div class="dna-bar"><i style="width:${D[a.k] ?? 0}%;background:${col(D[a.k])}"></i></div><b>${D[a.k] ?? "–"}</b><div class="dna-why">${esc(why[a.k] || "")}</div></div>`).join("")}
+    </div></div>
+    ${ty ? `<div class="dna-dom"><div><small>Dominant</small><b>${ty.d1.ic} ${ty.d1.name}</b></div><div><small>Secondary</small><b>${ty.d2.ic} ${ty.d2.name}</b></div></div>` : ""}`;
+}
 
 /* ---------- psychology ---------- */
 function psych(){
