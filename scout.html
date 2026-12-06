@@ -74,6 +74,21 @@ button:disabled{opacity:.5;cursor:default}
 .stat b{display:block;font:700 22px/1.1 var(--mono)} .stat span{font-size:13px;color:var(--muted)}
 /* lists of lines */
 .two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.ops-col{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--surface2);min-width:0}
+.ops-hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ops-hd h3{margin:0;font:700 17px var(--display)} .ops-hd span{font-size:12px;color:var(--muted)}
+.op-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 52px;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.op-row:hover .op-nm{text-decoration:underline}
+.op-nm{font-weight:650;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
+.op-meta{font-size:12px;color:var(--muted);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.op-tag{font-size:11px;font-weight:600;padding:1px 7px;border-radius:5px;white-space:nowrap}
+.op-tag.mine{background:color-mix(in srgb, var(--warn) 22%, transparent);color:var(--warn)}
+.op-tag.theirs{background:color-mix(in srgb, var(--fg) 10%, transparent);color:var(--muted)}
+.op-bar{display:flex;height:7px;border-radius:5px;overflow:hidden;gap:2px} .op-bar i{display:block;border-radius:2px}
+.op-bar .w{background:#7cb342} .op-bar .d{background:#8a8f94} .op-bar .l{background:#e57368}
+.op-sc{font:700 16px var(--mono);text-align:right} .op-sc.good{color:#8bc34a} .op-sc.bad{color:#e57368}
+.ops-more{margin-top:10px;width:100%}
+@media (max-width:520px){.op-row{grid-template-columns:minmax(0,1fr) 46px}.op-bar{display:none}}
 @media (max-width:760px){ .two{grid-template-columns:1fr} }
 .line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .line:last-child{border-bottom:0}
@@ -154,10 +169,9 @@ tr.mvrow{cursor:pointer} tr.mvrow:hover td{background:var(--surface2)}
       <div class="two"><div><h3 class="bad" style="margin:0 0 4px">Weaknesses <span class="sub">where they score worst</span></h3><div id="weak"></div></div>
         <div><h3 class="good" style="margin:0 0 4px">Strengths <span class="sub">where they score best</span></h3><div id="strong"></div></div></div>
     </div>
-    <div class="card">
-      <div class="hd"><div><h2>By family</h2><div class="sub" id="famSub"></div></div>
-        <div class="row"><div class="seg sideSeg"><button data-side="white" class="on">White</button><button data-side="black">Black</button></div><button id="expandAll">Expand all</button></div></div>
-      <table><thead><tr><th>Opening</th><th>ECO</th><th class="n">Games</th><th>Last</th><th style="width:34%">Win · draw · loss</th><th class="n">Score</th><th class="n" id="vsAvgTh">vs avg</th></tr></thead><tbody id="famBody"></tbody></table>
+    <div class="card" id="opsCard">
+      <div class="hd"><div><h2>Openings</h2><div class="sub">Every line they've played, most played first. Click one to open it in the repertoire below.</div></div></div>
+      <div class="two ops"><div class="ops-col" id="opsW"></div><div class="ops-col" id="opsB"></div></div>
     </div>
     <div class="card">
       <div class="hd"><div><h2>Repertoire</h2><div class="sub">Click through the moves they play. Arrows show their most common choices.</div></div>
@@ -195,13 +209,14 @@ const F = {sites: new Set(), speeds: new Set(), tc: "all"};
 const SITE_NAME = {lichess: "Lichess", chesscom: "Chess.com"};
 // "3+2" style time control for a game (minutes + increment seconds), "Daily" for correspondence
 const tcOf = g => g.speed === "correspondence" ? "Daily" : g.init != null ? `${g.init % 60 ? (g.init / 60).toFixed(1).replace(/\.0$/, "") : g.init / 60}+${g.inc || 0}` : "?";
-let FAM = null;   // opening family names, to group Chess.com's opening names the same way as Lichess's
+let FAM = null, BOOK = null;   // opening family names, to group Chess.com's opening names the same way as Lichess's
 
 /* ---------- loading ---------- */
 async function families(){
   if(FAM) return FAM;
   try{
     const o = await (await fetch("chess-lab/openings.json")).json();
+    BOOK = o;
     FAM = [...new Set(Object.values(o).map(v => famOf(v.split("|")[1])))].sort((a,b) => b.length - a.length);
   }catch(e){ FAM = []; }
   return FAM;
@@ -357,7 +372,7 @@ $("filters").onclick = e => {
 };
 function renderSide(){
   document.querySelectorAll(".sideSeg button").forEach(b => b.classList.toggle("on", b.dataset.side === side));
-  renderBeat(); renderFamilies(); exRender();
+  renderBeat(); renderOps(); exRender();
 }
 function renderHead(){
   const V = view(), t = tally(V), last10 = tally(V.slice(-10)), first = (V[0] || G[0]).date;
@@ -400,32 +415,50 @@ function renderBeat(){
 // clicking a line opens it in the repertoire explorer
 for(const id of ["weak", "strong"]) $(id).onclick = e => { const l = e.target.closest(".line[data-moves]"); if(!l) return; exPath = l.dataset.moves ? l.dataset.moves.split(" ") : []; exRender(); $("exBoard").scrollIntoView({behavior: "smooth", block: "center"}); };
 
-function renderFamilies(){
-  const mine = view().filter(g => g.me === side), all = tally(mine), by = {};
-  for(const g of mine) (by[famOf(g.opening?.name)] ||= []).push(g);
-  const rows = Object.entries(by).map(([f, gs]) => ({f, gs, t: tally(gs)})).sort((a, b) => b.t.n - a.t.n);
-  $("famSub").textContent = `${all.n} games as ${side} · scores ${all.score.toFixed(1)}%`;
-  $("vsAvgTh").textContent = `vs ${all.score.toFixed(1)}%`;
-  const ecoRange = gs => { const e = [...new Set(gs.map(g => g.opening?.eco).filter(Boolean))].sort(); return e.length ? e[0] + (e.length > 1 ? "–" + e[e.length - 1] : "") : ""; };
-  const diff = t => { const d = t.score - all.score; return t.n >= 10 && Math.abs(d) >= 3 ? `<span class="${d > 0 ? "good" : "bad"}">${d > 0 ? "+" : ""}${d.toFixed(1)}</span>` : `<span class="muted">–</span>`; };
-  $("famBody").innerHTML = rows.map((r, i) => {
-    const subs = {}; for(const g of r.gs) (subs[g.opening?.name || "Unknown"] ||= []).push(g);
-    const sub = Object.entries(subs).map(([n, gs]) => ({n, gs, t: tally(gs)})).sort((a, b) => b.t.n - a.t.n);
-    return `<tr class="fam" data-i="${i}"><td><b>${esc(r.f)}</b></td><td class="muted small">${ecoRange(r.gs)}</td><td class="n">${r.t.n}</td><td class="muted small">${ago(r.t.last)}</td><td>${wdl(r.t)}</td><td class="n">${r.t.score.toFixed(1)}%</td><td class="n">${diff(r.t)}</td></tr>`
-      + sub.map(s => `<tr class="sub hidden" data-p="${i}" data-moves="${esc(typicalMoves(s.gs, 12).join(" "))}" style="cursor:pointer"><td>${esc(s.n.includes(":") ? s.n.split(":").slice(1).join(":").trim() : s.n)}</td><td class="muted small">${esc(s.gs[0].opening?.eco || "")}</td><td class="n">${s.t.n}</td><td class="muted small">${ago(s.t.last)}</td><td>${wdl(s.t)}</td><td class="n">${s.t.score.toFixed(1)}%</td><td class="n">${diff(s.t)}</td></tr>`).join("");
-  }).join("");
+/* ---------- openings, both colours side by side ---------- */
+// Who picked the line: replay one game until its last position that's named in the opening book; whoever
+// made that move chose it. As White, "their choice" = they steered into it; "opponent's choice" = the other side did.
+const chooserCache = new Map();
+function chooser(name, gs){
+  if(!BOOK) return null;
+  if(chooserCache.has(name)) return chooserCache.get(name);
+  let who = null;
+  try{
+    const g = gs[0], c = new Chess(); let last = null, lastAny = null;
+    for(let i = 0; i < Math.min(g.moves.length, 36); i++){
+      if(!c.move(g.moves[i], {sloppy: true})) break;
+      const k = c.fen().split(" ").slice(0, 3).join(" "), hit = BOOK[k];
+      if(hit){ lastAny = i; if(hit.split("|")[1] === name) last = i; }
+    }
+    const i = last ?? lastAny;
+    if(i != null) who = i % 2 === 0 ? "white" : "black";
+  }catch(e){}
+  chooserCache.set(name, who); return who;
 }
-$("famBody").onclick = e => {
-  const f = e.target.closest("tr.fam");
-  if(f){ f.classList.toggle("open"); document.querySelectorAll(`#famBody tr.sub[data-p="${f.dataset.i}"]`).forEach(r => r.classList.toggle("hidden", !f.classList.contains("open"))); return; }
-  const s = e.target.closest("tr.sub[data-moves]");
-  if(s){ exPath = s.dataset.moves ? s.dataset.moves.split(" ") : []; exRender(); $("exBoard").scrollIntoView({behavior: "smooth", block: "center"}); }
-};
-$("expandAll").onclick = () => {
-  const open = !document.querySelector("#famBody tr.fam.open");
-  document.querySelectorAll("#famBody tr.fam").forEach(r => r.classList.toggle("open", open));
-  document.querySelectorAll("#famBody tr.sub").forEach(r => r.classList.toggle("hidden", !open));
-  $("expandAll").textContent = open ? "Collapse all" : "Expand all";
+const opsOpen = {white: false, black: false};
+function renderOps(){
+  if(!BOOK) families().then(() => { if(BOOK) renderOps(); });
+  for(const color of ["white", "black"]){
+    const L = lines(color, 1).sort((a, b) => b.t.n - a.t.n), n = L.reduce((a, x) => a + x.t.n, 0), show = opsOpen[color] ? L : L.slice(0, 10);
+    const row = x => {
+      const who = chooser(x.name, x.gs), sc = Math.round(x.t.score), W = pct(x.t.w, x.t.n), D = pct(x.t.d, x.t.n), Lo = Math.max(0, 100 - W - D);
+      const tag = who == null ? "" : who === color ? `<span class="op-tag mine" title="They chose this line">their choice</span>` : `<span class="op-tag theirs" title="Their opponents steered into this line">opponent's choice</span>`;
+      return `<div class="op-row" data-side="${color}" data-moves="${esc(typicalMoves(x.gs, 12).join(" "))}" title="Open in the repertoire">
+        <div><div class="op-nm">${esc(x.name)}</div><div class="op-meta">${tag}<span>${esc(x.eco || "")} · ${x.t.n} game${x.t.n === 1 ? "" : "s"} · ${x.t.w}W ${x.t.d}D ${x.t.l}L · ${ago(x.t.last)}</span></div></div>
+        <div class="op-bar" title="${x.t.w} wins · ${x.t.d} draws · ${x.t.l} losses"><i class="w" style="width:${W}%"></i><i class="d" style="width:${D}%"></i><i class="l" style="width:${Lo}%"></i></div>
+        <div class="op-sc ${x.t.n >= 5 && sc >= 55 ? "good" : x.t.n >= 5 && sc < 45 ? "bad" : ""}">${sc}%</div></div>`;
+    };
+    $(color === "white" ? "opsW" : "opsB").innerHTML = `<div class="ops-hd"><h3>As ${color === "white" ? "White" : "Black"}</h3><span>${L.length} line${L.length === 1 ? "" : "s"} · ${n} games</span></div>`
+      + (show.map(row).join("") || `<p class="sub">No games as ${color} with these filters.</p>`)
+      + (L.length > 10 ? `<button class="ops-more" data-more="${color}">${opsOpen[color] ? "Show fewer" : `Show all ${L.length}`}</button>` : "");
+  }
+}
+$("opsCard").onclick = e => {
+  const m = e.target.closest("[data-more]");
+  if(m){ opsOpen[m.dataset.more] = !opsOpen[m.dataset.more]; renderOps(); return; }
+  const r = e.target.closest(".op-row"); if(!r) return;
+  side = r.dataset.side; exPath = r.dataset.moves ? r.dataset.moves.split(" ") : [];
+  renderSide(); $("exBoard").scrollIntoView({behavior: "smooth", block: "center"});
 };
 
 /* ---------- repertoire explorer ---------- */
