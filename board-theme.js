@@ -164,7 +164,7 @@
     cg-board::before, .op-board::before, .board:not(.cgb)::after, .mb::after{content:"";position:absolute;inset:0;pointer-events:none;
       background:var(--bt-gloss) 0 0/100% 100%, var(--bt-dust) center/cover no-repeat;mix-blend-mode:screen;opacity:.58}
     cg-board::after, .op-board::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
-      background:var(--bt-bump) 0 0/100% 100%;mix-blend-mode:overlay;opacity:.18}
+      background:var(--bt-bump) 0 0/100% 100%;mix-blend-mode:overlay;opacity:.07}
     html.bt-clean cg-board::after, html.bt-clean .op-board::after{display:none}
     .board:not(.cgb)::after, .mb::after{z-index:0}
     html.bt-clean cg-board::before, html.bt-clean .op-board::before, html.bt-clean .board:not(.cgb)::after, html.bt-clean .mb::after{display:none}`;
