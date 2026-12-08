@@ -8,62 +8,63 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
-/* Hub, unslopped (polish pass, after unslop by @heydamir): quiet neutral chrome, one accent, the four pictures carry the colour.
-   Direction: steady, private, a little warm; a desk early in the morning before the market opens. */
+/* Layout: centered greeting, four equal doors (Trading | Chess | Library | Trip) that stack on phones. Dark to match the apps. */
 :root{
-  --bg:#0f0f10; --panel:#161617; --raise:#1c1c1e; --line:rgba(236,232,226,.08); --line2:rgba(236,232,226,.16);
-  --fg:#ecE8e2; --fg2:#b4afa7; --muted:#7f7a73; --accent:#e8c98f;
-  --chess:#eed5a4; --chess-dark:#355a31;
+  --bg:#0b0d10; --panel:#13171c; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
+  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --thai:#fb923c;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
-  --ease:cubic-bezier(.2,.7,.2,1);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1180px;min-height:100vh;margin:0 auto;padding:48px 0 40px;display:flex;flex-direction:column;justify-content:center;gap:40px}
-.hello{position:relative;display:flex;flex-direction:column;gap:8px}
-.eyebrow{font-size:13px;color:var(--muted);font-weight:500}
-h1{font-family:var(--display);font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0;font-weight:500;letter-spacing:-.01em}
-.doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:56px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:36px}
+.hello{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1{font-family:var(--display);font-size:clamp(30px,5vw,48px);line-height:1.08;margin:0;text-wrap:balance;font-weight:700}
+.doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
 @media (max-width:1000px){.doors{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px){.doors{grid-template-columns:minmax(0,1fr)}.wrap{justify-content:flex-start;padding-top:32px;gap:28px}}
-a.door{display:flex;flex-direction:column;gap:20px;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);
-  border-radius:16px;padding:20px;min-width:0;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
-a.door:hover{border-color:var(--line2);background:var(--raise)}
-a.door:active{transform:scale(.995)}
-a.door:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.art{height:160px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#121213;border:1px solid var(--line)}
-.art svg{width:100%;height:100%}
-.chess .art{background:repeating-conic-gradient(var(--chess) 0 25%, var(--chess-dark) 0 50%) 0 0/40px 40px;border:0}
-.chess .art img{width:124px;height:124px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
-.txt{display:flex;flex-direction:column;gap:4px}
-h2{font-family:var(--display);font-size:24px;margin:0;line-height:1.15;font-weight:500}
-.door p{margin:0;color:var(--fg2);font-size:14px}
-.stat{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:18px}
+@media (max-width:700px){.doors{grid-template-columns:minmax(0,1fr)}}
+a.door{display:flex;flex-direction:column;gap:18px;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;padding:24px;min-width:0}
+@media (prefers-reduced-motion:no-preference){a.door{transition:transform .15s,border-color .15s}a.door:hover{transform:translateY(-3px)}}
+a.door.trade:hover,a.door.trade:focus-visible{border-color:var(--trade)}
+a.door.chess:hover,a.door.chess:focus-visible{border-color:var(--chess)}
+a.door.lib:hover,a.door.lib:focus-visible{border-color:var(--lib)}
+a.door.thai:hover,a.door.thai:focus-visible{border-color:var(--thai)}
+a.door:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.art{height:150px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.trade .art{background:#0e1115;border:1px solid var(--line)}
+.trade .art svg{width:100%;height:100%}
+.chess .art{background:repeating-conic-gradient(var(--chess) 0 25%, var(--chess-dark) 0 50%) 0 0/50px 50px;position:relative}
+.chess .art img{width:120px;height:120px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
+.door p{margin:0;color:var(--muted)}
+.stat{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
 .stat b{color:var(--fg);font-weight:500}
-.go{margin-top:auto;display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid var(--line);font-size:14px;font-weight:500;color:var(--fg2)}
-.go svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;transition:transform .2s var(--ease)}
-a.door:hover .go{color:var(--fg)} a.door:hover .go svg{transform:translateX(2px)}
-.syncbtn{position:absolute;right:0;top:0;display:inline-flex;align-items:center;gap:8px;font:500 13px var(--body);color:var(--fg2);background:var(--panel);
-  border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;transition:border-color .2s var(--ease),color .2s var(--ease)}
-.syncbtn:hover{border-color:var(--line2);color:var(--fg)}
-.syncbtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5}
-.syncbtn .dot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
-.syncbtn.on .dot{background:#6fbf73}
-@media (max-width:700px){.syncbtn{position:static;align-self:flex-start;order:3}}
+.go{margin-top:auto;font-weight:600}
+.hello{position:relative}
+.syncbtn{position:absolute;right:0;top:-6px;font:600 13px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);
+  border-radius:999px;padding:7px 14px;cursor:pointer}
+.syncbtn:hover{border-color:var(--muted)}
+.syncbtn.on{border-color:#2f7d4f}
+.trade .go{color:var(--trade)} .chess .go{color:var(--chess)} .lib .go{color:var(--lib)} .thai .go{color:var(--thai)}
+.lib .art{background:#120f1c;border:1px solid var(--line)}
+.lib .art svg{width:100%;height:100%}
+.thai .art{background:#1a120b;border:1px solid var(--line)}
+.thai .art svg{width:100%;height:100%}
 </style>
 <script src="back.js?v=1"></script>
 </head>
 <body>
 <div class="wrap">
   <div class="hello">
-    <button class="syncbtn" id="syncBtn" onclick="window.HubSync && HubSync.openPanel()"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span id="syncTxt">Sync</span><i class="dot"></i></button>
+    <button class="syncbtn" id="syncBtn" onclick="window.HubSync && HubSync.openPanel()">☁ Sync</button>
     <div class="eyebrow" id="date"></div>
-    <h1 id="greet"></h1>
+    <h1 id="greet">What would you like to work on today?</h1>
   </div>
 
   <div class="doors">
@@ -76,42 +77,41 @@ a.door:hover .go{color:var(--fg)} a.door:hover .go svg{transform:translateX(2px)
           </g>
         </svg>
       </div>
-      <div class="txt"><h2>Trading</h2><p>NQ journal with calendar, stats, edge and discipline</p></div>
-      <div class="stat" id="tradeStat"></div>
-      <span class="go">Open journal<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      <div><h2>Trading</h2><p>Trade journal: calendar, trades, stats, edge and discipline.</p></div>
+      <span class="go">Open journal →</span>
     </a>
 
     <a class="door chess" href="chess.html">
       <div class="art" aria-hidden="true"><img src="chess-lab/pieces/soft/wn.png?v=25" alt=""></div>
-      <div class="txt"><h2>Chess</h2><p>Daily puzzles by theme, reviews and sparring</p></div>
+      <div><h2>Chess</h2><p>Daily Lichess puzzles by theme, with failed-puzzle redos.</p></div>
       <div class="stat" id="chessStat"></div>
-      <span class="go">Start puzzles<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      <span class="go">Start puzzles →</span>
     </a>
 
     <a class="door lib" href="library.html">
       <div class="art" aria-hidden="true">
         <svg viewBox="0 0 300 150" preserveAspectRatio="xMidYMax meet"><g id="spines"></g><rect x="20" y="132" width="260" height="6" rx="2" fill="#2a2440"/></svg>
       </div>
-      <div class="txt"><h2>Library</h2><p>Books, movies and anime to get through</p></div>
+      <div><h2>Library</h2><p>Books, movies and anime to get through.</p></div>
       <div class="stat" id="libStat"></div>
-      <span class="go">Open library<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      <span class="go">Open library →</span>
     </a>
 
     <a class="door thai" href="trip.html">
       <div class="art" aria-hidden="true">
         <svg viewBox="0 0 300 150" preserveAspectRatio="xMidYMax meet"><g id="skyline"></g></svg>
       </div>
-      <div class="txt"><h2>Trip</h2><p>Bangkok move: budget, apartments and visa</p></div>
+      <div><h2>Trip</h2><p>Bangkok move: budget, apartments, money and visa plan.</p></div>
       <div class="stat" id="thaiStat"></div>
-      <span class="go">Open plan<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      <span class="go">Open plan →</span>
     </a>
   </div>
 </div>
 
 <script>
-// the title is the day itself; the line above says whose desk this is
-document.getElementById("date").textContent = "Dede's practice hub";
-document.getElementById("greet").textContent = new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+document.getElementById("date").textContent = new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+const h = new Date().getHours();
+document.getElementById("greet").textContent = (h<12?"Good morning, Dede.":h<18?"Good afternoon, Dede.":"Good evening, Dede.") + " What would you like to work on today?";
 
 // candlestick art: a seeded range-bound walk
 (function(){
@@ -166,7 +166,7 @@ document.getElementById("greet").textContent = new Date().toLocaleDateString(und
   document.getElementById("libStat").innerHTML = items.length
     ? `<span>Done <b>${n("done")}/${items.filter(i=>i.status!=="dropped").length}</b></span>` + (n("doing") ? `<span>In progress <b>${n("doing")}</b></span>` : "")
       + (() => { const r = items.filter(i => i.rating); return r.length ? `<span>Avg <b>★ ${(r.reduce((a,i)=>a+i.rating,0)/r.length).toFixed(1)}</b></span>` : ""; })()
-    : `<span>Nothing added yet</span>`;
+    : `<span>Your recommendations are waiting</span>`;
 })();
 
 // Bangkok skyline + BTS viaduct art, and the move plan's monthly buffer
@@ -192,32 +192,8 @@ document.getElementById("greet").textContent = new Date().toLocaleDateString(und
 })();
 </script>
 <script>
-// trading: this month's trade count and net, read from the journal's saved trades
-(function(){
-  const el = document.getElementById("tradeStat");
-  // only open the journal's database if it already exists: opening a missing one would create it empty
-  // and break the journal's own first-time setup
-  if(!indexedDB.databases) return;
-  indexedDB.databases().then(list => {
-    if(!list.some(d => d.name === "nq-trade-journal")) return;
-    const rq = indexedDB.open("nq-trade-journal");
-    rq.onsuccess = () => { try{
-      const db = rq.result; if(!db.objectStoreNames.contains("trades")) return;
-      const all = db.transaction("trades").objectStore("trades").getAll();
-      all.onsuccess = () => {
-        const now = new Date(), m = now.getFullYear()*12 + now.getMonth();
-        const T = (all.result || []).filter(t => { const d = new Date(t.entryTime); return d.getFullYear()*12 + d.getMonth() === m; });
-        if(!T.length){ el.innerHTML = "<span>No trades this month</span>"; return; }
-        const net = T.reduce((a,t) => a + (+t.net || 0), 0);
-        el.innerHTML = `<span>This month <b>${T.length}</b> trades</span><span>Net <b>${net < 0 ? "−" : "+"}$${Math.abs(Math.round(net)).toLocaleString("en-US")}</b></span>`;
-      };
-    }catch(e){} };
-  }).catch(() => {});
-})();
-</script>
-<script>
   // show whether sync is on
-  (function(){ var b=document.getElementById('syncBtn'); if (window.HubSync && HubSync.connected()) { document.getElementById('syncTxt').textContent='Sync on'; b.classList.add('on'); } })();
+  (function(){ var b=document.getElementById('syncBtn'); if (window.HubSync && HubSync.connected()) { b.textContent='☁ Sync on'; b.classList.add('on'); } })();
 </script>
 </body>
 </html>
