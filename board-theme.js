@@ -153,6 +153,11 @@
     /* dust: a photo of white specks on black, screened over the squares so only the specks show */
     cg-board::before, .op-board::before, .board:not(.cgb)::after, .mb::after{content:"";position:absolute;inset:0;pointer-events:none;
       background:var(--bt-dust) center/cover no-repeat;mix-blend-mode:screen;opacity:.55}
+    /* a thin dark line around every square, like a printed board */
+    cg-board::after, .op-board::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+      background:linear-gradient(to right, rgba(0,0,0,.5) 1px, transparent 1px) 0 0/12.5% 100%,
+                 linear-gradient(to bottom, rgba(0,0,0,.5) 1px, transparent 1px) 0 0/100% 12.5%;
+      box-shadow:inset 0 0 0 1px rgba(0,0,0,.55)}
     .board:not(.cgb)::after, .mb::after{z-index:0}
     html.bt-clean cg-board::before, html.bt-clean .op-board::before, html.bt-clean .board:not(.cgb)::after, html.bt-clean .mb::after{display:none}`;
   document.head.appendChild(wear);
