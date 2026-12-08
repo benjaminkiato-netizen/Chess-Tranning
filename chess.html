@@ -518,8 +518,9 @@ button.mv{white-space:nowrap;overflow:hidden}
 .side.gm .gp-movebox{padding:0;overflow:hidden}
 .side.gm .gp-movebox .gp-moves{max-height:min(46vh,520px);padding:6px 10px}
 .gp-open{padding:9px 14px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);background:color-mix(in srgb, var(--fg) 3%, transparent)}
-.side.gm #gpReport{order:1} .side.gm #gcoach{order:1} .side.gm #engine{order:2} .side.gm .gp-movebox{order:3} .side.gm #gpGraph{order:4} .side.gm #nav{order:5} .side.gm #gpTop{order:6} .side.gm #gpBottom{order:7}
-.side.gm #gpPlayers,.side.gm .gp-comment{display:none}
+.side.gm #gpReport{order:1} .side.gm #gcoach{order:1} .side.gm .gp-movebox{order:1} .side.gm #gpGraph{order:1} .side.gm #nav{order:2} .side.gm #engine{order:3} .side.gm #gpTop{order:6} .side.gm #gpBottom{order:7}
+.side.gm #gpPlayers,.side.gm .gp-comment,.side.gm .drill-top{display:none}
+.side.gm .gp-movebox[hidden]{display:none}
 .side.gm .gcoach{display:flex} .side.gm .gcoach[hidden]{display:none}
 .side.gm .gcoach .coach-card{flex:1;min-height:132px;border-radius:14px}
 .side.gm #gpGraph{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
@@ -3360,7 +3361,7 @@ function placeGameBoxes(m = mode){
     if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
     return;
   }
-  left.appendChild(box); under.appendChild(coach); under.prepend($("gpReport")); $("gpPlayers").after($("gpGraph")); $("gpBottom").before(nav);
+  box.hidden = false; left.appendChild(box); under.appendChild(coach); under.prepend($("gpReport")); $("gpPlayers").after($("gpGraph")); $("gpBottom").before(nav);
   if(L) left.prepend($("back")); else if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
 }
 matchMedia("(min-width:1500px)").addEventListener("change", () => { if(mode === "game") placeGameBoxes(); });
@@ -4004,8 +4005,11 @@ function gameSync(){
   // chess.com style: the starting position shows the game summary (move quality per player); any move shows the coach
   const atStart = viewIdx === 0 && onMain && !!gAnalysis(curGame);
   $("gcoach").hidden = atStart; if(!atStart) $("gpReport").hidden = true;
-  // the graph sits with the summary on the starting position, and under the move list during the review
-  if($("gpGraph").parentElement.classList.contains("side")) $("gpGraph").style.order = atStart ? "1" : "";
+  // one slot, two faces (chess.com style): the starting position shows the summary + graph; any move shows
+  // the coach, the move list and the graph. ← back to the start brings the summary back.
+  if($("gpReport").parentElement.classList.contains("side")){
+    document.querySelector("#drill .gp-movebox").hidden = atStart;
+  }
   gPly = onMain ? viewIdx : -1;
   const list = $("gpMoves");
   list.querySelectorAll(".mv.cur").forEach(x => x.classList.remove("cur"));
