@@ -152,12 +152,14 @@ body.dragging, body.dragging *{cursor:grabbing !important}
 .board{touch-action:none}
 .sq{user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 .bw{display:flex;gap:8px;align-items:stretch;min-width:0}
-.evalbar{width:14px;flex:none;position:relative;border-radius:3px;overflow:hidden;background:#2a2a2a;visibility:hidden;box-shadow:0 0 0 1px #1d2b1b}
+/* eval bar, chess.com style: wide, square-edged, white / charcoal, the score written across it at the winning end */
+.evalbar{width:26px;flex:none;position:relative;border-radius:2px;overflow:hidden;background:#403d39;visibility:hidden}
 .evalbar.on{visibility:visible}
-.evalbar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f4f0;transition:height .35s ease}
-.evalbar.black-pov{background:#f4f4f0} .evalbar.black-pov i{background:#2a2a2a}
-.evalbar span{position:absolute;left:0;right:0;text-align:center;font:600 9px/1 var(--mono);writing-mode:vertical-rl;transform:rotate(180deg);color:#777}
-.evalbar span.lo{bottom:4px} .evalbar span.hi{top:4px}
+.evalbar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#fff;transition:height .6s cubic-bezier(.25,.8,.25,1)}
+.evalbar.black-pov{background:#fff} .evalbar.black-pov i{background:#403d39}
+.evalbar span{position:absolute;left:0;right:0;text-align:center;font:700 10.5px/1 var(--body);letter-spacing:-.02em;white-space:nowrap;z-index:1}
+.evalbar span.lo{bottom:6px;color:#403d39} .evalbar span.hi{top:6px;color:#fff}
+.evalbar.black-pov span.lo{color:#fff} .evalbar.black-pov span.hi{color:#403d39}
 @media (prefers-reduced-motion:reduce){.evalbar i{transition:none}}
 .engine{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .eng-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
@@ -2419,7 +2421,9 @@ function setBar(l){
   const mine = color === "w" ? w : 100 - w;   // fill = your side, from the bottom
   $("evalFill").style.height = mine + "%";
   $("evalbar").classList.toggle("black-pov", color === "b");
-  $("evalTxt").textContent = l ? (l.over ? (l.over === "w" ? "1-0" : "0-1") : fmtScore(l).replace("+","")) : "";
+  // chess.com writes the size of the edge (no sign) at the end of the side that's ahead: 1.4, 12, M3
+  $("evalTxt").textContent = !l ? "" : l.over ? (l.over === "w" ? "1-0" : "0-1")
+    : l.type === "mate" ? "M" + Math.abs(l.val) : (Math.abs(l.val) / 100).toFixed(Math.abs(l.val) >= 1000 ? 0 : 1);
   $("evalTxt").className = (mine >= 50 ? "lo" : "hi");
 }
 function engineUpdate(){
