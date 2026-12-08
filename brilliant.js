@@ -80,13 +80,14 @@
 .mflash .mf-ic{position:absolute;inset:14%;border-radius:12%;display:flex;align-items:center;justify-content:center;color:#fff;
   font:900 clamp(16px,calc(var(--sq,60px)*.5),44px)/1 system-ui,sans-serif;letter-spacing:-.06em;text-shadow:0 2px 0 rgba(0,0,0,.18);
   animation:mfl-pop .32s cubic-bezier(.3,1.6,.5,1)}
-.mflash .mf-lab{position:absolute;left:50%;bottom:calc(100% - 10%);transform:translateX(-50%);white-space:nowrap;background:#fff;color:var(--mf);
+.mflash .mf-lab{position:absolute;left:68%;bottom:80%;transform:none;white-space:nowrap;background:#fff;color:var(--mf);
   font:800 clamp(11px,calc(var(--sq,60px)*.2),16px)/1 system-ui,sans-serif;padding:.38em .75em;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.35);
   animation:mfl-lab .3s ease-out}
-.mflash.below .mf-lab{bottom:auto;top:calc(100% - 10%)}
+.mflash.below .mf-lab{bottom:auto;top:4%}
+.mflash.redge .mf-lab{left:auto;right:4%}
 @keyframes mfl-in{from{opacity:0}to{opacity:.85}}
 @keyframes mfl-pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
-@keyframes mfl-lab{from{transform:translate(-50%,30%);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+@keyframes mfl-lab{from{transform:translateY(30%);opacity:0}to{transform:none;opacity:1}}
 @keyframes mfl-out{0%,78%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.mflash,.mflash *{animation-duration:.01s!important}.mflash{animation:mfl-out 1.6s step-end forwards}}`;
     document.head.appendChild(st);
@@ -105,7 +106,7 @@
     const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, white = cg.state.orientation !== "black";
     const x = white ? f : 7 - f, y = white ? 7 - r : r;
     const d = FLASH[k], el = document.createElement("div");
-    el.className = "mflash" + (y === 0 ? " below" : "");
+    el.className = "mflash" + (y === 0 ? " below" : "") + (x === 7 ? " redge" : "");
     el.style.cssText = `left:${x * 12.5}%;top:${y * 12.5}%;--mf:${d.bg};--sq:${(box.clientWidth || 480) / 8}px`;
     el.innerHTML = `<div class="mf-sq"></div><div class="mf-ic">${d.icon}</div><div class="mf-lab">${d.label}</div>`;
     box.appendChild(el);
