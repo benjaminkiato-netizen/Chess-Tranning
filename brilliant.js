@@ -66,8 +66,8 @@
   // ---- chess.com-style flash on the board when you step onto a brilliant or great move:
   // the square fills with the colour, a big icon covers the piece and a label pops above it, then it fades.
   const FLASH = {
-    brilliant: { bg: "#19aaa4", icon: "!!", label: "Brilliant!" },
-    great: { bg: "#2f7fd1", icon: "!", label: "Great!" }
+    brilliant: { bg: "#19aaa4", icon: "!!", label: "Brilliant" },
+    great: { bg: "#2f7fd1", icon: "!", label: "Great" }
   };
   const KIND = { brill: "brilliant", brilliant: "brilliant", only: "great", great: "great" };
   let css = false, lastKey = new WeakMap();
@@ -85,6 +85,9 @@
   animation:mfl-lab .3s ease-out}
 .mflash.below .mf-lab{bottom:auto;top:4%}
 .mflash.redge .mf-lab{left:auto;right:4%}
+.mflash.mv{animation:none}
+.mflash.mv .mf-lab{background:color-mix(in srgb, var(--mf) 28%, #fff);color:#151515;border:1.5px solid #222;border-radius:6px;
+  font:700 clamp(12px,calc(var(--sq,60px)*.27),21px)/1 system-ui,sans-serif;padding:.28em .45em;box-shadow:0 2px 4px rgba(0,0,0,.25)}
 @keyframes mfl-in{from{opacity:0}to{opacity:.85}}
 @keyframes mfl-pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes mfl-lab{from{transform:translateY(30%);opacity:0}to{transform:none;opacity:1}}
@@ -106,11 +109,11 @@
     const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, white = cg.state.orientation !== "black";
     const x = white ? f : 7 - f, y = white ? 7 - r : r;
     const d = FLASH[k], el = document.createElement("div");
-    el.className = "mflash" + (y === 0 ? " below" : "") + (x === 7 ? " redge" : "");
+    // the squares themselves are shaded by the board; here just the word, in a tinted tag at the top-right
+    el.className = "mflash mv" + (y === 0 ? " below" : "") + (x === 7 ? " redge" : "");
     el.style.cssText = `left:${x * 12.5}%;top:${y * 12.5}%;--mf:${d.bg};--sq:${(box.clientWidth || 480) / 8}px`;
-    el.innerHTML = `<div class="mf-sq"></div><div class="mf-ic">${d.icon}</div><div class="mf-lab">${d.label}</div>`;
+    el.innerHTML = `<div class="mf-lab">${d.label}</div>`;
     box.appendChild(el);
-    setTimeout(() => el.remove(), 1700);
     return true;
   }
   // ---- game over, chess.com style: the winner's king square turns green with a crown and "Winner",

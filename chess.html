@@ -15,7 +15,7 @@
 .g-skip input{font:inherit;width:170px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg)}
 </style>
 <script src="chess-lab/vendor/chessground.iife.js"></script>
-<script src="brilliant.js?v=8"></script>
+<script src="brilliant.js?v=9"></script>
 <style>
 /* Layout: one narrow column. Home = theme checklist for today; Drill = board + controls. */
 :root{
@@ -114,14 +114,13 @@ summary{cursor:pointer;font-weight:600}
 .board.cgb cg-board{background-color:var(--sq-l,#eed5a4);background-image:conic-gradient(var(--sq-d,#355a31) 0 25%, transparent 0 50%, var(--sq-d,#355a31) 0 75%, transparent 0);background-size:25% 25%}
 .board.cgb piece{background-size:92% 92%;background-position:center;background-repeat:no-repeat}
 .board.cgb cg-board square.last-move{background-color:rgba(214,40,40,.55)}
-.board.cgb cg-board square.last-move.great{background-color:rgba(60,140,235,.55)}
-.board.cgb cg-board square.last-move.q-brill{background-color:rgba(25,170,164,.68)}
-.board.cgb cg-board square.last-move.q-best{background-color:rgba(47,154,72,.62)}
-.board.cgb cg-board square.last-move.q-good{background-color:rgba(95,174,78,.6)}
-.board.cgb cg-board square.last-move.q-ok{background-color:rgba(166,207,140,.6)}
-.board.cgb cg-board square.last-move.q-inacc{background-color:rgba(242,178,72,.55)}
-.board.cgb cg-board square.last-move.q-mist{background-color:rgba(226,112,22,.66)}
-.board.cgb cg-board square.last-move.q-blun{background-color:rgba(200,28,28,.72)}
+/* move-quality squares: the destination in the move's colour, the square it came from in a lighter tint */
+.board.cgb cg-board square.last-move.q-brill{--q:25,170,164} .board.cgb cg-board square.last-move.q-only{--q:47,127,209}
+.board.cgb cg-board square.last-move.q-best{--q:47,154,72} .board.cgb cg-board square.last-move.q-good{--q:95,174,78}
+.board.cgb cg-board square.last-move.q-ok{--q:140,190,110} .board.cgb cg-board square.last-move.q-inacc{--q:242,178,72}
+.board.cgb cg-board square.last-move.q-mist{--q:226,112,22} .board.cgb cg-board square.last-move.q-blun{--q:200,28,28}
+.board.cgb cg-board square.last-move[class*="q-"]{background-color:rgba(var(--q),.78)}
+.board.cgb cg-board square.last-move.q-from{background-color:color-mix(in srgb, rgb(var(--q)) 58%, #fff)}
 .board.cgb cg-board square.selected{background-color:rgba(190,220,50,.85)}
 .board.cgb cg-board square.move-dest{background:radial-gradient(rgba(20,30,20,.28) 26%, transparent 27%)}
 .board.cgb cg-board square.oc.move-dest{background:radial-gradient(transparent 0%, transparent 78%, rgba(20,30,20,.28) 79%)}
@@ -2091,8 +2090,8 @@ function draw(badSq){
      && positions[viewIdx].lm){
     // the move's from/to squares take its colour: blue for an only move, dark green for the best move, green for a good move, light green for an OK one, yellow-orange for an inaccuracy,
     // orange for a mistake, deep red for a blunder
-    const q = {brill:"q-brill", only:"great", best:"q-best", good:"q-good", ok:"q-ok", inacc:"q-inacc", mist:"q-mist", blun:"q-blun"}[moveKind(viewIdx)];
-    if(q) for(const sq of positions[viewIdx].lm) custom.set(sq, q);
+    const q = {brill:"q-brill", only:"q-only", best:"q-best", good:"q-good", ok:"q-ok", inacc:"q-inacc", mist:"q-mist", blun:"q-blun"}[moveKind(viewIdx)];
+    if(q){ custom.set(positions[viewIdx].lm[0], q + " q-from"); custom.set(positions[viewIdx].lm[1], q); }
   }
   mainCg.set({
     orientation: cgColor(color), fen: game.fen(), turnColor: cgColor(game.turn()),
@@ -2111,11 +2110,11 @@ function draw(badSq){
     if(kind && to){
       // brilliant / great: big chess.com-style flash first, then the small corner badge
       if(kind === "brill" || kind === "only"){ fk = kind; fto = to; }
-      if(fk && window.Brilliant?.flash?.(mainCg, to, kind, (curGame?.id || "") + ":" + viewIdx)) flashUntil = Date.now() + 1500;
-      const wait = Math.max(0, flashUntil - Date.now());
+      if(fk) window.Brilliant?.flash?.(mainCg, to, kind, (curGame?.id || "") + ":" + viewIdx);
       const f = to.charCodeAt(0) - 97, r = +to[1] - 1;
       const x = color === "w" ? f : 7 - f, y = color === "w" ? 7 - r : r;
-      layer.innerHTML = `<div class="bsq" style="left:${x*12.5}%;top:${y*12.5}%${wait && fk ? `;opacity:0;animation:mfl-show 0s ${wait}ms forwards` : ""}">${badgeHtml(kind, "mbadge")}</div>`;
+      // brilliant / great get the word tag instead of the corner badge
+      layer.innerHTML = fk ? "" : `<div class="bsq" style="left:${x*12.5}%;top:${y*12.5}%">${badgeHtml(kind, "mbadge")}</div>`;
     }
   }
   if(!fk) window.Brilliant?.flash?.(mainCg, null);
