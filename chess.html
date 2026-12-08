@@ -518,6 +518,37 @@ button.mv{white-space:nowrap;overflow:hidden}
 .side.gm .gp-movebox{padding:0;overflow:hidden}
 .side.gm .gp-movebox .gp-moves{max-height:min(46vh,520px);padding:6px 10px}
 .gp-open{padding:9px 14px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);background:color-mix(in srgb, var(--fg) 3%, transparent)}
+/* game review panel, chess.com style: one dark panel with a header, coach bubble, buttons, moves, graph, controls */
+.rv-head,.rv-btns{display:none}
+.side.gm{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 0 14px;gap:0!important;overflow:hidden}
+.side.gm > *:not(.rv-head){margin-left:14px;margin-right:14px}
+.side.gm > * + *{margin-top:12px}
+.side.gm .rv-head{display:grid;grid-template-columns:36px 36px 1fr 36px;align-items:center;order:0;padding:10px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb, var(--fg) 4%, transparent);margin:0}
+.rv-head button{background:none;border:0;padding:4px;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;border-radius:8px}
+.rv-head button:hover,.rv-head button.on{color:var(--fg);background:color-mix(in srgb, var(--fg) 8%, transparent)} #rvFav.on{color:#e0567a}
+.rv-title{text-align:center;font:700 17px var(--display);display:flex;align-items:center;justify-content:center;gap:8px}
+.rv-logo{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#81b64c;color:#fff;font-size:12px}
+.side.gm .rv-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;order:1}
+.side.gm .rv-btns button{padding:10px 8px;border-radius:9px;font-weight:700;font-size:14px;background:color-mix(in srgb, var(--fg) 9%, transparent);border:1px solid transparent;color:var(--fg)}
+.side.gm .rv-btns button.on{border-color:var(--accent)}
+.side.gm .rv-btns .primary{background:#81b64c;color:#fff}
+.side.gm .rv-btns button[hidden]{display:none} .side.gm .rv-btns:has(#rvExplain[hidden]) {grid-template-columns:1fr}
+/* coach: avatar + white speech bubble */
+.side.gm .gcoach{display:flex;align-items:flex-start;gap:12px}
+.side.gm .gcoach::before{content:"";flex:none;width:70px;height:86px;background:url(chess-lab/pieces/soft/wn.png?v=19) center/contain no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+.side.gm .gcoach .coach-card{position:relative;background:#fff;color:#2b2a28;border:0;border-radius:12px;min-height:96px;padding:12px 14px}
+.side.gm .gcoach .coach-card::before{content:"";position:absolute;left:-8px;top:24px;border:8px solid transparent;border-left:0;border-right-color:#fff}
+.side.gm .gcoach .coach-card *{color:#2b2a28}
+.side.gm .gcoach .coach-move,.side.gm .gcoach .coach-own,.side.gm .gcoach .coach-empty{color:#6b6965!important}
+.side.gm .gcoach .coach-card a{color:#2f7d32}
+.side.gm .gcoach .coach-kind{font-size:16px} .side.gm .gcoach .coach-text p{font-size:14px;margin:6px 0 0}
+.side.gm .gcoach .coach-badge{width:28px;height:28px}
+/* move list: striped rows */
+.side.gm .gp-movebox{background:transparent;border:0;border-radius:0}
+.side.gm .gp-movebox .gp-moves{padding:0;max-height:min(42vh,470px)}
+.side.gm .gp-open{background:none;border:0;padding:2px 2px 8px}
+.side.gm:not(.lines) #engine{display:none}
+.side.gm #nav .nav-btns button{padding:12px 0;font-size:18px}
 .side.gm #gpReport{order:1} .side.gm #gcoach{order:1} .side.gm .gp-movebox{order:1} .side.gm #gpGraph{order:1} .side.gm #nav{order:2} .side.gm #engine{order:3} .side.gm #gpTop{order:6} .side.gm #gpBottom{order:7}
 .side.gm #gpPlayers,.side.gm .gp-comment,.side.gm .drill-top{display:none}
 .side.gm .gp-movebox[hidden]{display:none}
@@ -1314,6 +1345,17 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
     </div>
     </div>
     <div class="side">
+    <div class="rv-head" id="rvHead">
+      <button id="rvBack" title="Back to your games" aria-label="Back to your games">←</button>
+      <button id="rvFav" title="Add to favorites" aria-label="Favorite">♡</button>
+      <b class="rv-title"><span class="rv-logo" aria-hidden="true">★</span>Game Review</b>
+      <button id="rvLines" title="Show Stockfish's lines" aria-label="Show engine lines">🔍</button>
+    </div>
+    <div class="rv-btns" id="rvBtns">
+      <button id="rvExplain" title="Show Stockfish's lines for this position">💡 Explain</button>
+      <button id="rvBest" title="Show the best move here instead">★ Best</button>
+      <button id="rvNext" class="primary">→ Next</button>
+    </div>
     <div class="drill-top">
       <div>
         <div class="eyebrow" id="d-count"></div>
@@ -3348,15 +3390,29 @@ function setDrillMode(m){
     ? "Click any move or use ← → to step through. Play your own moves to try other lines; the engine follows."
     : "Explore freely: move any piece for either side. Use ← → to step through moves.";
 }
+$("rvBack").onclick = () => goTo("games");
+$("rvFav").onclick = () => { if(!curGame) return; S.gfav ||= {}; if(S.gfav[curGame.id]) delete S.gfav[curGame.id]; else S.gfav[curGame.id] = Date.now(); save(); gameSync(); };
+const rvLinesToggle = () => { S.rvLines = !S.rvLines; save(); document.querySelector("#drill .side").classList.toggle("lines", !!S.rvLines); $("rvLines").classList.toggle("on", !!S.rvLines); $("rvExplain").classList.toggle("on", !!S.rvLines); };
+$("rvLines").onclick = $("rvExplain").onclick = rvLinesToggle;
+$("rvNext").onclick = () => { if(viewIdx < positions.length - 1) setView(viewIdx + 1); };
+// Best: go back to the position before this move and play what Stockfish wanted instead
+$("rvBest").onclick = () => {
+  const k = viewIdx, A = curGame && gAnalysis(curGame), b = A?.evals?.[k-1]?.best;
+  if(k < 1) return;
+  if(!b){ const kind = moveKind(k); if(kind === "best" || kind === "brill" || kind === "only"){ const bt = $("rvBest"); bt.textContent = "✓ Already best"; setTimeout(() => bt.textContent = "★ Best", 1500); } else setView(k - 1); return; }
+  setView(k - 1);
+  setTimeout(() => { const legal = legalFrom(b.slice(0,2), b.slice(2,4)); if(legal.length){ skipAnimTo = null; analysisMove(b.slice(0,2), b.slice(2,4), legal[0]); } }, 60);
+};
 // game review, chess.com style: board on the left; one panel on the right with the engine lines on top,
 // then the opening + move list, the move buttons, the players / graph and your notes. The coach's
 // commentary sits under the board. Live games and puzzles keep their own layouts.
 function placeGameBoxes(m = mode){
   const g = m === "game", L = m === "live";
   const nav = $("nav"), coach = $("gcoach"), left = $("gleft"), under = document.querySelector("#drill .gunder"), box = document.querySelector("#drill .gp-movebox");
+  document.querySelector("#drill .side").classList.toggle("lines", !!S.rvLines); $("rvLines").classList.toggle("on", !!S.rvLines); $("rvExplain").classList.toggle("on", !!S.rvLines);
   if(g){
     // top of the panel: the coach's explanation of the move (or, on the starting position, the summary)
-    $("engine").before(coach); coach.before($("gpReport"));
+    $("engine").before(coach); coach.before($("gpReport")); coach.after($("rvBtns"));
     $("engine").after(box); box.after(nav); box.after($("gpGraph"));
     if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
     return;
@@ -4007,6 +4063,10 @@ function gameSync(){
   $("gcoach").hidden = atStart; if(!atStart) $("gpReport").hidden = true;
   // one slot, two faces (chess.com style): the starting position shows the summary + graph; any move shows
   // the coach, the move list and the graph. ← back to the start brings the summary back.
+  $("rvFav").textContent = S.gfav?.[curGame.id] ? "♥" : "♡"; $("rvFav").classList.toggle("on", !!S.gfav?.[curGame.id]);
+  $("rvNext").textContent = atStart ? "Start review" : "→ Next";
+  $("rvExplain").hidden = $("rvBest").hidden = atStart;
+  $("rvNext").disabled = viewIdx >= mainline.length - 1 && onMain;
   if($("gpReport").parentElement.classList.contains("side")){
     document.querySelector("#drill .gp-movebox").hidden = atStart;
   }
