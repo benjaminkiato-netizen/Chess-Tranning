@@ -136,7 +136,7 @@
   document.head.appendChild(coords);
   /* Wear: a faint layer of dirt and grime over every board's squares (under the pieces), so boards don't
      look factory-clean. Multiplied onto the square colours, so it shows on light squares and barely on dark
-     ones, like real dirt. Drawn once as an SVG noise texture; 🎨 has a Clean / Worn switch (chesslab.boardWear). */
+     ones, like real dirt. (Now a dust photo, chess-lab/textures/dust.jpg, screened on top; 🎨 has a Clean / Worn switch (chesslab.boardWear). */
   const WKEY = 'chesslab.boardWear';
   const grimeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" preserveAspectRatio="none">
 <filter id="m" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="4" seed="11"/>
@@ -148,11 +148,11 @@
 <rect width="600" height="600" filter="url(#m)"/><rect width="600" height="600" filter="url(#s)"/><rect width="600" height="600" filter="url(#g)"/></svg>`;
   const wear = document.createElement('style');
   wear.textContent = `
-    :root{--bt-grime:url("data:image/svg+xml,${encodeURIComponent(grimeSvg)}")}
+    :root{--bt-dust:url("${new URL('chess-lab/textures/dust.jpg?v=1', document.currentScript ? document.currentScript.src : location.href).href}")}
     .board:not(.cgb), .mb{position:relative}
+    /* dust: a photo of white specks on black, screened over the squares so only the specks show */
     cg-board::before, .op-board::before, .board:not(.cgb)::after, .mb::after{content:"";position:absolute;inset:0;pointer-events:none;
-      background:var(--bt-grime) 0 0/100% 100%, radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(70,52,32,.22) 100%);
-      mix-blend-mode:multiply;opacity:.6}
+      background:var(--bt-dust) center/cover no-repeat;mix-blend-mode:screen;opacity:.55}
     .board:not(.cgb)::after, .mb::after{z-index:0}
     html.bt-clean cg-board::before, html.bt-clean .op-board::before, html.bt-clean .board:not(.cgb)::after, html.bt-clean .mb::after{display:none}`;
   document.head.appendChild(wear);
