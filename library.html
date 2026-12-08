@@ -145,18 +145,94 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:none;gap:12px;align-items:center;z-index:5}
 .toast.show{display:flex}
 .toast button{background:none;border:0;color:var(--lib);font:600 14px var(--body);cursor:pointer}
+
+/* ---- unslop pass (after unslop by @heydamir, CC BY 4.0). Direction: calm, bookish, a little warm; a home shelf with cloth spines
+   and a reading lamp. Quiet warm-grey chrome, one lamp accent, the covers carry the colour. Signature: a bookmark ribbon on what you're in the middle of. */
+:root{
+  --bg:#111110; --panel:#18181a; --panel2:#1f1f21; --line:rgba(236,232,226,.08); --line2:rgba(236,232,226,.16);
+  --fg:#ece8e2; --fg2:#b4afa7; --muted:#837e76; --lib:#d9b26a; --accent:#d9b26a;
+  --todo:#837e76; --doing:#d9a441; --done:#86b06f; --drop:#c27565; --ease:cubic-bezier(.2,.7,.2,1);
+}
+svg.i{width:16px;height:16px;flex:none}
+h1{font-weight:500;letter-spacing:-.01em} .sub{color:var(--fg2)}
+.homelink{display:inline-flex;align-items:center;gap:8px;font-weight:500;color:var(--fg2)}
+.syncbtn{display:inline-flex;align-items:center;gap:8px;font-weight:500;color:var(--fg2);border-radius:8px;padding:8px 12px;transition:border-color .2s var(--ease),color .2s var(--ease)}
+.syncbtn:hover{border-color:var(--line2);color:var(--fg)}
+.syncbtn .dot{width:6px;height:6px;border-radius:50%;background:var(--muted)} .syncbtn.on{border-color:var(--line)} .syncbtn.on .dot{background:var(--done)}
+.pcard{padding:16px;gap:12px;min-height:0;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+.pcard:hover{border-color:var(--line2);transform:none}
+.pcard.on{border-color:var(--line2);background:var(--panel2);box-shadow:inset 0 1px 0 rgba(236,232,226,.06)}
+.pcard .big{gap:8px} .pcard .ico{display:flex;color:var(--fg2)} .pcard .ico svg.i{width:18px;height:18px}
+.pcard .big b{font-family:var(--display);font-size:18px;font-weight:500}
+.pcard .big em{font-size:13px}
+.pcard span{font-size:12px}
+.pcard .avg{color:var(--fg)}
+.bar{height:4px;background:var(--panel2)} .bar i{background:var(--accent)}
+.viewing b{font-weight:500;display:inline-flex;align-items:center;gap:8px} .viewing b svg.i{color:var(--fg2)}
+.viewing span{font-size:12px} .viewing button{color:var(--fg2);font-weight:500} .viewing button:hover{color:var(--fg)}
+.chip{font-weight:500;border-radius:8px;padding:6px 12px;transition:border-color .2s var(--ease),color .2s var(--ease)}
+.chip:hover{color:var(--fg)}
+.chip.on{color:var(--fg);border-color:var(--line2);background:var(--panel2)}
+input,select,textarea{border-radius:8px}
+input:focus,select:focus,textarea:focus{border-color:var(--line2);box-shadow:0 0 0 2px rgba(217,178,106,.35)}
+button.pri{display:inline-flex;align-items:center;gap:8px;font-weight:500;color:#141413;background:var(--fg);border-radius:8px;padding:9px 14px}
+button.pri:hover{background:#fff}
+button.ghost{display:inline-flex;align-items:center;gap:8px;font-weight:500;color:var(--fg2);border-radius:8px;padding:8px 12px;transition:border-color .2s var(--ease),color .2s var(--ease)}
+button.ghost:hover{border-color:var(--line2);color:var(--fg)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.item{border-left:1px solid var(--line);border-radius:12px}
+.item[data-s="dropped"]{opacity:.6}
+.list.grid{gap:16px}
+.list.grid .item, .list.grid .item.has-p{border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.list.grid .t{font-weight:500;padding:12px 12px 0}
+.item .kind{font:400 12px var(--body);text-transform:none;letter-spacing:0;color:var(--muted);border:0;padding:0}
+.genre{font-size:12px;color:var(--fg2);border-radius:4px;background:transparent}
+.poster{position:relative;font-size:0}
+.poster img{position:relative;z-index:1}
+.cloth{position:absolute;inset:0;background:var(--cl);display:flex;flex-direction:column;justify-content:space-between;padding:12% 10% 10%;
+  box-shadow:inset 6px 0 0 rgba(0,0,0,.18), inset 7px 0 0 rgba(255,255,255,.04)}
+.cloth-t{font:500 15px/1.2 var(--display);color:rgba(240,232,215,.88);text-align:left;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.cloth-b{font:400 11px var(--mono);color:rgba(240,232,215,.5)}
+.item:not(.grid *) .cloth{padding:10% 8%} .item:not(.grid *) .cloth-t{font-size:9px} .item:not(.grid *) .cloth-b{display:none}
+.list.grid .item[data-s="doing"] .poster::before{content:"";position:absolute;z-index:2;top:0;right:14px;width:14px;height:28px;background:var(--accent);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.item[data-s="doing"]:not(.grid *){border-left:2px solid var(--accent)}
+.poster.loading{animation:none;opacity:.7}
+.item .poster.link::after{content:"";background:rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.5'%3E%3Cpolygon points='7 4 20 12 7 20 7 4'/%3E%3C/svg%3E") center/16px no-repeat;z-index:3;transition:opacity .2s var(--ease)}
+.seg{border-radius:8px}
+.seg button{font-weight:500;color:var(--muted);transition:color .2s var(--ease),background-color .2s var(--ease)}
+.seg button:hover{color:var(--fg)}
+.seg button.on[data-v="todo"]{background:#2a2a2c;color:var(--fg)}
+.seg button.on[data-v="doing"]{background:rgba(217,164,65,.16);color:#e3bd77}
+.seg button.on[data-v="done"]{background:rgba(134,176,111,.16);color:#a7c993}
+.seg button.on[data-v="dropped"]{background:rgba(194,117,101,.16);color:#d49b8f}
+.icon{display:inline-flex}
+.list.grid .side .icon{z-index:3;background:rgba(17,17,16,.72);padding:6px;border-radius:8px}
+.list.grid .side .icon[data-act="edit"]{right:44px}
+.star i{background:linear-gradient(90deg,var(--accent) var(--f),#3a3936 var(--f));-webkit-background-clip:text;background-clip:text}
+.score.set{color:var(--accent)}
+.review{border-left-color:var(--line2)} .review b{color:var(--fg2);font:500 12px var(--body);text-transform:none;letter-spacing:0}
+.tmdb-hint{border-style:solid}
+.toast button{color:var(--accent)}
+dialog{border-radius:16px} dialog h2{font-weight:500} dialog label{font-weight:500}
+@media (max-width:560px){
+  .pcard{padding:12px;gap:8px;align-items:stretch}
+  .pcard .big{flex-direction:row;align-items:center;gap:8px} .pcard .big b{font-size:16px} .pcard .big em{margin-left:auto}
+  .pcard .row{flex-direction:row;gap:8px}
+  .pcard .row:last-child > span:last-child{display:none}
+}
 </style>
 <script src="back.js?v=1"></script>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <a href="index.html" class="homelink">← Home</a>
-    <button class="syncbtn" id="syncBtn" onclick="window.HubSync && HubSync.openPanel()">☁ Sync</button>
+    <a href="index.html" class="homelink"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Home</a>
+    <button class="syncbtn" id="syncBtn" onclick="window.HubSync && HubSync.openPanel()"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span id="syncTxt">Sync</span><i class="dot"></i></button>
   </div>
   <div>
     <h1>Library</h1>
-    <p class="sub">Books, movies, anime and TV shows to get through.</p>
+    <p class="sub">Books, movies, anime and TV shows to get through</p>
   </div>
 
   <div class="progress" id="progress"></div>
@@ -165,19 +241,19 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 
   <div class="tools">
     <div class="chips" id="chips"></div>
-    <input class="search" id="q" type="search" placeholder="Search title, author, note…">
+    <input class="search" id="q" type="search" placeholder="Search">
     <select id="sort" aria-label="Sort">
-      <option value="status">Sort: status</option>
-      <option value="added">Sort: newest</option>
-      <option value="title">Sort: A–Z</option>
-      <option value="rating">Sort: top rated</option>
+      <option value="status">By status</option>
+      <option value="added">Newest first</option>
+      <option value="title">Title A to Z</option>
+      <option value="rating">Top rated</option>
     </select>
-    <button class="pri" id="addBtn">+ Add</button>
+    <button class="pri" id="addBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add</button>
     <button class="ghost" id="watchBtn" title="The site you watch anime on: clicking an anime's poster searches for it there"></button>
     <button class="ghost" id="watchTvBtn" title="The site you watch TV shows on: clicking a show's poster searches for it there"></button>
     <button class="ghost" id="watchMovieBtn" title="The site you watch movies on: clicking a movie's poster searches for it there"></button>
     <button class="ghost" id="layoutBtn" title="Switch between a poster grid and a list"></button>
-    <button class="ghost" id="tmdbBtn" title="The Movie Database: posters and genres for movies that aren't on Wikipedia">🎬 TMDB key</button>
+    <button class="ghost" id="tmdbBtn" title="The Movie Database: posters and genres for movies that aren't on Wikipedia"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>TMDB key</button>
   </div>
 
   <div class="tmdb-hint" id="tmdbHint" hidden></div>
@@ -275,17 +351,17 @@ function render(){
     const n = S.items.filter(i => i.type===t).length;
     return `<button class="pcard ${view.type===t?"on":""}" data-t="${t}" title="${view.type===t ? "Show everything" : "Show only " + m.label.toLowerCase()}">`
       + `<div class="big"><span class="ico">${ICON[t]||""}</span><b>${m.label}</b><em>${n}</em></div>`
-      + `<div class="row"><span>${done}/${all.length} ${t==="book"?"read":"watched"}</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>`
-      + `<div class="row"><span>${avg ? `avg <span class="avg">★ ${avg}/10</span>` : "no ratings yet"}</span><span>${rated.length ? rated.length+" rated" : ""}</span></div></button>`;
+      + `<div class="row"><span>${done} of ${all.length} ${t==="book"?"read":"watched"}</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>`
+      + `<div class="row"><span>${avg ? `Avg <span class="avg">${avg}</span>/10` : "No ratings yet"}</span><span>${rated.length ? rated.length+" rated" : ""}</span></div></button>`;
   }).join("");
   // tabs
   const count = t => S.items.filter(i => t==="all" || i.type===t).length;
   $("tabs").innerHTML = view.type === "all"
     ? `<div class="viewing"><b>Everything</b><span>${count("all")}</span><span style="margin-left:auto">Click Books, Movies, Anime or TV Shows above to see just those</span></div>`
-    : `<div class="viewing"><b>${ICON[view.type]||""} ${TYPES[view.type].label}</b><span>${count(view.type)}</span><button data-t="all">Show all (${count("all")}) ✕</button></div>`;
+    : `<div class="viewing"><b>${ICON[view.type]||""} ${TYPES[view.type].label}</b><span>${count(view.type)}</span><button data-t="all">Show all ${count("all")}</button></div>`;
   // status chips
   const tt = view.type==="all" ? null : view.type;
-  $("chips").innerHTML = [["all","All"],...["todo","doing","done","dropped"].map(s=>[s,statusLabel(s,tt)]),["rated","★ Rated"]].map(([k,l]) =>
+  $("chips").innerHTML = [["all","All"],...["todo","doing","done","dropped"].map(s=>[s,statusLabel(s,tt)]),["rated","Rated"]].map(([k,l]) =>
     `<button class="chip ${view.status===k?"on":""}" data-s="${k}">${l}</button>`).join("");
   $("q").value = view.q; $("sort").value = view.sort;
   // list
@@ -298,10 +374,10 @@ function render(){
     added:(a,b)=>b.added-a.added, title:byTitle, rating:(a,b)=>(b.rating||0)-(a.rating||0) || STATUS_ORDER.indexOf(a.status)-STATUS_ORDER.indexOf(b.status) || byTitle(a,b)
   }[view.sort]);
   $("list").classList.toggle("grid", layout === "grid");
-  $("layoutBtn").textContent = layout === "grid" ? "☰ List" : "▦ Grid";
-  $("watchBtn").textContent = watchTpl("anime") ? `▶ Anime: ${siteName(watchTpl("anime"))}` : "▶ Watch anime on…";
-  $("watchMovieBtn").textContent = watchTpl("movie") ? `▶ Movies: ${siteName(watchTpl("movie"))}` : "▶ Watch movies on…";
-  $("watchTvBtn").textContent = watchTpl("tv") ? `▶ TV: ${siteName(watchTpl("tv"))}` : "▶ Watch TV on…";
+  $("layoutBtn").innerHTML = layout === "grid" ? `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg>List` : `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Grid`;
+  $("watchBtn").innerHTML = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>` + (watchTpl("anime") ? `Anime: ${esc(siteName(watchTpl("anime")))}` : "Anime site");
+  $("watchMovieBtn").innerHTML = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>` + (watchTpl("movie") ? `Movies: ${esc(siteName(watchTpl("movie")))}` : "Movie site");
+  $("watchTvBtn").innerHTML = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>` + (watchTpl("tv") ? `TV: ${esc(siteName(watchTpl("tv")))}` : "TV site");
   $("watchBtn").hidden = !["all", "anime"].includes(view.type);
   $("watchMovieBtn").hidden = !["all", "movie"].includes(view.type);
   $("watchTvBtn").hidden = !["all", "tv"].includes(view.type);
@@ -313,14 +389,14 @@ function render(){
         <div class="seg" role="group" aria-label="Status">${["todo","doing","done","dropped"].map(s =>
           `<button data-v="${s}" class="${i.status===s?"on":""}">${statusLabel(s,i.type)}</button>`).join("")}</div>
         ${canRate(i) ? `<span class="rate" data-r="${i.rating||0}">${starsHTML(i.rating||0)}<span class="score ${i.rating?"set":""}" title="${RATE_WORDS[i.rating||0]}">${i.rating ? i.rating+"/10" : "Rate"}</span></span>` : ""}
-        <button class="icon" data-act="edit" title="Edit">✎</button>
-        <button class="icon" data-act="del" title="Delete">✕</button>
+        <button class="icon" data-act="edit" title="Edit" aria-label="Edit"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg></button>
+        <button class="icon" data-act="del" title="Delete" aria-label="Delete"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
       </div>
       ${metaHTML(i)}
       ${i.note ? `<p class="note">${esc(i.note)}</p>` : ""}
       ${i.review ? `<p class="review"><b>My take</b>${esc(i.review)}</p>` : ""}
-    </div>`).join("") : `<div class="empty">Nothing here${q?" for that search":""}.</div>`;
-  const b = $("syncBtn"); if (window.HubSync && HubSync.connected()) { b.textContent = "☁ Sync on"; b.classList.add("on"); }
+    </div>`).join("") : `<div class="empty">Nothing here${q?" for that search":""}</div>`;
+  const b = $("syncBtn"); if (window.HubSync && HubSync.connected()) { $("syncTxt").textContent = "Sync on"; b.classList.add("on"); }
   queuePosters(items);
   coverHint();
 }
@@ -350,19 +426,25 @@ if(!PC.__anime2){ for(const k of Object.keys(PC)) if(k.startsWith("anime|") && !
 const pKey = i => `${i.type}|${i.title.toLowerCase()}|${(i.by||"").toLowerCase()}`;
 // "no cover found" is only remembered for 3 days: the sources get new entries, so look again after that
 const noCoverExpired = e => e && !e.url && (!e.t || Date.now() - e.t > 3 * 864e5);
-const ICON = {book:"📖", movie:"🎬", anime:"📺", tv:"🖥️"};
+const ICON = {"book": "<svg class=\"i\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/></svg>", "movie": "<svg class=\"i\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M7 3v18\"/><path d=\"M3 7.5h4\"/><path d=\"M3 12h18\"/><path d=\"M3 16.5h4\"/><path d=\"M17 3v18\"/><path d=\"M17 7.5h4\"/><path d=\"M17 16.5h4\"/></svg>", "anime": "<svg class=\"i\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\" ry=\"2\"/><polyline points=\"17 2 12 7 7 2\"/></svg>", "tv": "<svg class=\"i\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z\"/><path d=\"M12 17v4\"/><path d=\"M8 21h8\"/><rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\"/></svg>"};
 function metaHTML(i){
   if(!i.by && !i.genre) return "";
   const g = (i.genre || "").split(",").map(x => x.trim()).filter(Boolean).map(x => `<span class="genre">${esc(x)}</span>`).join("");
   return `<div class="by">${i.by ? esc(i.by) : ""}${g ? `<span class="genres">${g}</span>` : ""}</div>`;
 }
+// no image: a plain cloth cover with the title set on it, its colour picked from the title so it stays the same
+const CLOTH = ["#3d3a33","#34403a","#3b3446","#46362f","#2f3b45","#443f2c","#3a2f33","#2e3a3a"];
+function clothCover(i){
+  let h = 0; for(const c of i.title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `<div class="cloth" style="--cl:${CLOTH[h % CLOTH.length]}" aria-hidden="true"><span class="cloth-t">${esc(i.title)}</span><span class="cloth-b">${esc(TYPES[i.type].one)}</span></div>`;
+}
 function posterHTML(i){
   const url = i.poster || PC[pKey(i)]?.url;
   const lk = watchLink(i) ? ` link" title="Open ${i.watch ? "your link" : "on " + siteName(watchTpl(i.type))}` : "";
-  if(url) return `<div class="poster${lk}"><img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='${ICON[i.type]||"🎞"}'"></div>`;
+  if(url) return `<div class="poster${lk}">${clothCover(i)}<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>`;
   const looking = !PC[pKey(i)] || noCoverExpired(PC[pKey(i)]), retry = pFail[pKey(i)];
-  if(lk) return `<div class="poster${lk}">${ICON[i.type]||"🎞"}</div>`;
-  return `<div class="poster${looking && !retry ? " loading" : ""}" title="${retry ? `Couldn't reach the cover sites (${esc(retry.why || "busy")}). Trying again shortly…` : looking ? "Looking for a cover…" : "No cover found. Edit to paste an image link."}">${ICON[i.type]||"🎞"}</div>`;
+  if(lk) return `<div class="poster${lk}">${clothCover(i)}</div>`;
+  return `<div class="poster${looking && !retry ? " loading" : ""}" title="${retry ? `Couldn't reach the cover sites (${esc(retry.why || "busy")}). Trying again shortly…` : looking ? "Looking for a cover…" : "No cover found. Edit to paste an image link."}">${clothCover(i)}</div>`;
 }
 const BOOK_GENRES = [["Science fiction",/science fiction|sci-fi/],["Fantasy",/\bfantasy\b/],["Horror",/\bhorror\b/],["Mystery",/\bmystery|detective/],
   ["Thriller",/thriller|suspense/],["Romance",/\bromance\b|love stories/],["Humor",/humou?r|comic|satire/],["Historical fiction",/historical fiction/],
@@ -552,7 +634,7 @@ function tmdbBad(){ try{ localStorage.removeItem(TMDB_KEY); }catch(e){} toast("T
 function renderTmdbHint(){
   const h = $("tmdbHint"); if(!h) return;
   const missing = S.items.filter(i => i.type === "movie" && !i.poster && PC[pKey(i)] && !PC[pKey(i)].url).length;
-  $("tmdbBtn").textContent = tmdbKey() ? "🎬 TMDB ✓" : "🎬 TMDB key";
+  $("tmdbBtn").innerHTML = tmdbKey() ? `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>TMDB key set` : `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>TMDB key`;
   h.hidden = !missing || !!tmdbKey();
   h.innerHTML = `${missing} movie${missing === 1 ? " has" : "s have"} no poster because ${missing === 1 ? "it isn't" : "they aren't"} on Wikipedia. A free TMDB key fills ${missing === 1 ? "it" : "them"} in. <button class="ghost" onclick="$('tmdbBtn').click()">Add key</button>`;
 }
