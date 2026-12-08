@@ -511,6 +511,20 @@ button.mv{white-space:nowrap;overflow:hidden}
   .drill-grid.gm .coach-text, .drill-grid.gm .coach-text p{font-size:16px}
   .drill-grid.gm .coach-text p:is(.coach-line,.coach-note,.coach-empty), .drill-grid.gm .coach-empty{font-size:15px}
 }
+/* game review, chess.com style: board | one right-hand panel */
+.side.gm #engine{order:1} .side.gm .gp-movebox{order:2} .side.gm #nav{order:3} .side.gm #gpTop{order:4} .side.gm #gpBottom{order:5}
+.side.gm .eng-note{display:none}
+.side.gm .gp-movebox{padding:0;overflow:hidden}
+.side.gm .gp-movebox .gp-moves{max-height:min(46vh,520px);padding:6px 10px}
+.gp-open{padding:9px 14px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);background:color-mix(in srgb, var(--fg) 3%, transparent)}
+.side.gm #nav{margin:0}
+.side.gm .gp-movebox .gp-comment{padding:8px 14px;border-top:1px solid var(--line)}
+@media (min-width:1100px){
+  .drill-grid.gm{grid-template-columns:auto 420px;justify-content:center}
+  .drill-grid.gm .gleft{display:none}
+  .drill-grid.gm .bcol{order:1} .drill-grid.gm .side{order:2}
+  .drill-grid.gm .board{width:min(900px, calc(100vw - 32px - 48px - 420px - 40px), calc(100vh - 48px))}
+}
 .coach-card{gap:12px;padding:16px}
 .coach-top{display:flex;align-items:center;gap:10px}
 .coach-badge{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
@@ -1258,6 +1272,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
   <section id="drill" class="drill-grid" hidden>
     <div class="gleft" id="gleft" hidden>
       <div class="gp gp-movebox">
+        <div class="gp-open" id="gpOpen" hidden></div>
         <div class="gp-moves" id="gpMoves"></div>
         <div class="gp-comment" id="gpComment"></div>
       </div>
@@ -3293,7 +3308,7 @@ function setDrillMode(m){
   $("gpTop").hidden = !g; $("gpBottom").hidden = !g;
   document.querySelector("#drill .side").classList.toggle("gm", g);
   $("drill").classList.toggle("gm", g); $("drill").classList.toggle("livemode", L);
-  $("gleft").hidden = !(g || L); $("gcoach").hidden = !g; $("matBox").hidden = !g;
+  $("gleft").hidden = !L; $("gcoach").hidden = !g; $("matBox").hidden = !g;
   if(!g) $("gpReport").hidden = true;   // a review's report never shows outside game review (e.g. during a live game)
   $("liveLeft").hidden = !L;
   document.querySelector(".wrap").classList.toggle("wide", g || L);
@@ -3309,15 +3324,19 @@ function setDrillMode(m){
     ? "Click any move or use ← → to step through. Play your own moves to try other lines; the engine follows."
     : "Explore freely: move any piece for either side. Use ← → to step through moves.";
 }
-// game review on wide screens: the coach's commentary sits top-left above the move list, and the
-// move buttons / play-on box sits under the board beside the report. Narrower: buttons top-left as before.
+// game review, chess.com style: board on the left; one panel on the right with the engine lines on top,
+// then the opening + move list, the move buttons, the players / graph and your notes. The coach's
+// commentary sits under the board. Live games and puzzles keep their own layouts.
 function placeGameBoxes(m = mode){
-  const g = m === "game", L = m === "live", wide = matchMedia("(min-width:1500px)").matches;
-  const nav = $("nav"), coach = $("gcoach"), left = $("gleft"), under = document.querySelector("#drill .gunder");
-  if(g && wide){ under.appendChild(nav); left.prepend(coach); }
-  else{ under.appendChild(coach); if(g) left.prepend(nav); else $("gpBottom").before(nav); }
-  // wide screens: "← All games" sits top-left; live: "← Play" goes to the empty left column
-  if((g && wide) || L) left.prepend($("back")); else if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
+  const g = m === "game", L = m === "live";
+  const nav = $("nav"), coach = $("gcoach"), left = $("gleft"), under = document.querySelector("#drill .gunder"), box = document.querySelector("#drill .gp-movebox");
+  if(g){
+    $("engine").after(box); box.after(nav); under.appendChild(coach);
+    if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
+    return;
+  }
+  left.appendChild(box); under.appendChild(coach); $("gpBottom").before(nav);
+  if(L) left.prepend($("back")); else if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
 }
 matchMedia("(min-width:1500px)").addEventListener("change", () => { if(mode === "game") placeGameBoxes(); });
 // a player's name in a game as a link to their profile (Lichess or Chess.com); computer opponents stay plain
@@ -3705,6 +3724,7 @@ function openGame(g){
   if(!g) return;
   sfStop();
   mode = "game"; curGame = g; color = myColor(g);
+  { const on = g.opening?.name; $("gpOpen").hidden = !on; $("gpOpen").textContent = on ? `${g.opening.eco ? g.opening.eco + " · " : ""}${on}` : ""; }
   game = g.initialFen ? new Chess(g.initialFen) : new Chess();
   positions = [{fen: game.fen(), lm: null}]; gSan = [];
   for(const san of g.moves.split(" ").filter(Boolean)){
