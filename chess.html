@@ -514,11 +514,30 @@ button.mv{white-space:nowrap;overflow:hidden}
   .drill-grid.gm .coach-text p:is(.coach-line,.coach-note,.coach-empty), .drill-grid.gm .coach-empty{font-size:15px}
 }
 /* game review, chess.com style: board | one right-hand panel */
-.side.gm #engine{order:1} .side.gm .gp-movebox{order:2} .side.gm #nav{order:3} .side.gm #gpTop{order:4} .side.gm #gpBottom{order:5}
 .side.gm .eng-note{display:none}
 .side.gm .gp-movebox{padding:0;overflow:hidden}
 .side.gm .gp-movebox .gp-moves{max-height:min(46vh,520px);padding:6px 10px}
 .gp-open{padding:9px 14px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);background:color-mix(in srgb, var(--fg) 3%, transparent)}
+.side.gm #gpReport{order:1} .side.gm #gcoach{order:1} .side.gm #engine{order:2} .side.gm .gp-movebox{order:3} .side.gm #gpGraph{order:4} .side.gm #nav{order:5} .side.gm #gpTop{order:6} .side.gm #gpBottom{order:7}
+.side.gm #gpPlayers,.side.gm .gp-comment{display:none}
+.side.gm .gcoach{display:flex} .side.gm .gcoach[hidden]{display:none}
+.side.gm .gcoach .coach-card{flex:1;min-height:132px;border-radius:14px}
+.side.gm #gpGraph{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.side.gm #gpReport{display:block;padding:16px 18px;border-radius:14px}
+.side.gm #gpReport[hidden]{display:none}
+.rs-row{display:grid;grid-template-columns:minmax(0,1fr) 96px 28px 96px;align-items:center;gap:6px;padding:5px 0;font-size:14px}
+.rs-row > :nth-child(n+2){justify-self:center}
+.rs-head{font-size:12.5px;font-weight:700;padding-bottom:8px} .rs-head .rs-pl{display:flex;align-items:center;justify-content:center;gap:4px;width:96px;overflow:hidden;white-space:nowrap}
+.rs-head .rs-pl a,.rs-head .rs-pl span{overflow:hidden;text-overflow:ellipsis}
+.rs-pl.me{color:var(--accent)} .rs-pl a{color:inherit}
+.rs-lb{font-weight:600}
+.rs-box{min-width:56px;text-align:center;padding:6px 8px;border-radius:7px;background:#fff;color:#1d1d1b;font-size:15px}
+.rs-box.dk{background:color-mix(in srgb, var(--fg) 14%, var(--surface));color:var(--fg)}
+.rs-n{font-weight:800;font-size:15px}
+.rs-row .bdg{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:#fff;font:800 11px/1 var(--body)} .rs-row .bdg svg{width:72%;height:72%;fill:#fff}
+.rs-sep{height:1px;background:var(--line);margin:8px 0}
+.rs-acpl{font-size:12.5px;color:var(--muted)} .rs-acpl .rs-lb{font-weight:500}
+.rs-foot{margin:10px 0 0;font-size:12.5px;color:var(--muted);text-align:center}
 .side.gm #nav{margin:0}
 .side.gm .gp-movebox .gp-comment{padding:8px 14px;border-top:1px solid var(--line)}
 @media (min-width:1100px){
@@ -3335,11 +3354,13 @@ function placeGameBoxes(m = mode){
   const g = m === "game", L = m === "live";
   const nav = $("nav"), coach = $("gcoach"), left = $("gleft"), under = document.querySelector("#drill .gunder"), box = document.querySelector("#drill .gp-movebox");
   if(g){
-    $("engine").after(box); box.after(nav); under.appendChild(coach);
+    // top of the panel: the coach's explanation of the move (or, on the starting position, the summary)
+    $("engine").before(coach); coach.before($("gpReport"));
+    $("engine").after(box); box.after(nav); box.after($("gpGraph"));
     if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
     return;
   }
-  left.appendChild(box); under.appendChild(coach); $("gpBottom").before(nav);
+  left.appendChild(box); under.appendChild(coach); under.prepend($("gpReport")); $("gpPlayers").after($("gpGraph")); $("gpBottom").before(nav);
   if(L) left.prepend($("back")); else if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
 }
 matchMedia("(min-width:1500px)").addEventListener("change", () => { if(mode === "game") placeGameBoxes(); });
@@ -3897,8 +3918,25 @@ function renderReport(){
       <div class="rp-rows">${rows}</div></div>`;
   };
   const hasCls = !!A.cls;
-  box.innerHTML = col("w") + col("b") + (hasCls ? "" : `<p class="summary rp-note">Best / good / OK counts appear once the game is analysed in your browser (Run again). Lichess's own analysis only marks mistakes.</p>`);
-  box.hidden = false;
+  // one table, chess.com style: label | White | badge | Black
+  const pw = g.players.white, pb = g.players.black, sw = A.players?.w || {}, sb = A.players?.b || {};
+  const rate = (c, p, st) => moves[c] >= 10 ? estRating(st.acpl, st.accuracy, p?.aiLevel ? 0 : +p?.rating || 0) : null;
+  const rw = rate("w", pw, sw), rb = rate("b", pb, sb);
+  const res = g.winner ? (g.winner === "white" ? "1-0" : "0-1") : g.status === "started" ? "" : "½-½";
+  const all = ["brill", "only", "best", "good", "ok", "inacc", "mist", "blun"];
+  box.innerHTML = `<div class="rs">
+    <div class="rs-row rs-head"><span></span><span class="rs-pl ${me === "w" ? "me" : ""}"><i class="dot w"></i>${playerLink(pw, g)}</span><span></span><span class="rs-pl ${me === "b" ? "me" : ""}"><i class="dot b"></i>${playerLink(pb, g)}</span></div>
+    <div class="rs-row"><span class="rs-lb">Accuracy</span><b class="rs-box num">${sw.accuracy ?? "–"}</b><span></span><b class="rs-box dk num">${sb.accuracy ?? "–"}</b></div>
+    <div class="rs-sep"></div>
+    ${all.map(kd => `<div class="rs-row"><span class="rs-lb">${kd === "only" ? "Great" : names[kd]}</span><span class="rs-n num" style="color:${BADGE[kd].bg}">${cnt.w[kd] || 0}</span><span class="bdg" style="background:${BADGE[kd].bg}" title="${BADGE[kd].t}">${BADGE[kd].html}</span><span class="rs-n num" style="color:${BADGE[kd].bg}">${cnt.b[kd] || 0}</span></div>`).join("")}
+    <div class="rs-sep"></div>
+    <div class="rs-row" title="A rough estimate from this game's accuracy and average centipawn loss, not an official rating"><span class="rs-lb">Game rating</span><b class="rs-box num">${rw || "–"}</b><span></span><b class="rs-box dk num">${rb || "–"}</b></div>
+    <div class="rs-row rs-acpl"><span class="rs-lb">Avg. centipawn loss</span><span class="num">${sw.acpl ?? "–"}</span><span></span><span class="num">${sb.acpl ?? "–"}</span></div>
+    ${res ? `<p class="rs-foot">${res} · ${esc(g.status === "mate" ? "checkmate" : g.status === "resign" ? "resignation" : g.status === "outoftime" ? "time" : g.status || "")} · press → to start the review</p>` : ""}
+    ${hasCls ? "" : `<p class="summary rp-note">Best / good / OK counts appear once the game is analysed in your browser (Run again). Lichess's own analysis only marks mistakes.</p>`}
+  </div>`;
+  // in the right-hand panel it only shows on the starting position; elsewhere (narrow screens) as before
+  box.hidden = $("gpReport").parentElement.classList.contains("side") ? !(viewIdx === 0 && positions[0]?.fen === mainline[0]?.fen) : false;
 }
 function moveKind(k){
   const A = curGame && gAnalysis(curGame), j = A?.evals?.[k-1]?.judgment;
@@ -3963,6 +4001,11 @@ function gameSync(){
   try { renderReport(); } catch(e){ console.warn("report", e); }
   if(mode !== "game" || !curGame) return;
   const onMain = positions[viewIdx] && mainline[viewIdx] && positions[viewIdx].fen === mainline[viewIdx].fen;
+  // chess.com style: the starting position shows the game summary (move quality per player); any move shows the coach
+  const atStart = viewIdx === 0 && onMain && !!gAnalysis(curGame);
+  $("gcoach").hidden = atStart; if(!atStart) $("gpReport").hidden = true;
+  // the graph sits with the summary on the starting position, and under the move list during the review
+  if($("gpGraph").parentElement.classList.contains("side")) $("gpGraph").style.order = atStart ? "1" : "";
   gPly = onMain ? viewIdx : -1;
   const list = $("gpMoves");
   list.querySelectorAll(".mv.cur").forEach(x => x.classList.remove("cur"));
