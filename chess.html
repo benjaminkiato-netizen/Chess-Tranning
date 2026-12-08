@@ -550,6 +550,20 @@ button.mv{white-space:nowrap;overflow:hidden}
 .side.gm .gp-open{background:none;border:0;padding:2px 2px 8px}
 .side.gm:not(.lines) #engine{display:none}
 .side.gm #nav .nav-btns button{padding:12px 0;font-size:18px}
+/* player bars above / below the board in a game review (chess.com style) */
+.drill-grid.gm .lv-board-player{display:flex;border:0;background:none;padding:6px 0 6px 34px;border-radius:0}
+.drill-grid.gm .lv-name{gap:10px;overflow:visible}
+.gb-av{width:38px;height:38px;border-radius:4px;background:color-mix(in srgb, var(--fg) 12%, var(--surface));padding:3px;box-sizing:border-box;flex:none}
+.gb-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.gb-nm{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;white-space:nowrap} .gb-nm a{color:inherit;text-decoration:none}
+.gb-rt{font-weight:400;color:var(--muted);font-size:13.5px}
+.gb-cap{display:flex;align-items:center;height:16px;gap:4px} .gb-cap img{width:17px;height:17px;margin-left:-8px} .gb-grp{display:inline-flex;padding-left:8px}
+.gb-up{font-size:12px;color:var(--muted);font-weight:600;margin-left:2px}
+.drill-grid.gm .lv-clock{min-width:124px;text-align:right;font:600 26px/1 var(--mono);padding:9px 12px;border-radius:5px;background:color-mix(in srgb, var(--fg) 30%, var(--surface));color:color-mix(in srgb, var(--fg) 70%, var(--surface));display:flex;justify-content:space-between;align-items:center;gap:8px;box-sizing:border-box}
+.drill-grid.gm .lv-clock:not(.run){justify-content:flex-end}
+.drill-grid.gm .lv-clock.run{background:#fff;color:#262421}
+.drill-grid.gm .lv-clock[hidden]{display:none}
+.gb-ic{font-size:18px;opacity:.85}
 .side.gm #engine{order:1} .side.gm #gpReport{order:2} .side.gm #gcoach{order:2} .side.gm .gp-movebox{order:2} .side.gm #gpGraph{order:2} .side.gm #nav{order:3} .side.gm #gpTop{order:6} .side.gm #gpBottom{order:7}
 .side.gm #gpPlayers,.side.gm .gp-comment,.side.gm .drill-top{display:none}
 .side.gm .gp-movebox[hidden]{display:none}
@@ -577,7 +591,7 @@ button.mv{white-space:nowrap;overflow:hidden}
   .drill-grid.gm{grid-template-columns:auto 420px;justify-content:center}
   .drill-grid.gm .gleft{display:none}
   .drill-grid.gm .bcol{order:1} .drill-grid.gm .side{order:2}
-  .drill-grid.gm .board{width:min(900px, calc(100vw - 32px - 48px - 420px - 40px), calc(100vh - 48px))}
+  .drill-grid.gm .board{width:min(900px, calc(100vw - 32px - 48px - 420px - 40px), calc(100vh - 48px - 124px))}
 }
 .coach-card{gap:12px;padding:16px}
 .coach-top{display:flex;align-items:center;gap:10px}
@@ -3378,6 +3392,7 @@ function setDrillMode(m){
   $("gleft").hidden = !L; $("gcoach").hidden = !g; $("matBox").hidden = !g;
   if(!g) $("gpReport").hidden = true;   // a review's report never shows outside game review (e.g. during a live game)
   $("liveLeft").hidden = !L;
+  if(!g){ $("lvMeClock").hidden = $("lvOppClock").hidden = false; }
   document.querySelector(".wrap").classList.toggle("wide", g || L);
   placeGameBoxes(m);
   document.querySelector("#drill .drill-top").hidden = L;   // live: header row goes away so the move panel fills from the top
@@ -4110,6 +4125,7 @@ function gameSync(){
   } else com = '<span class="muted">Starting position. Press → to begin.</span>';
   $("gpComment").innerHTML = com;
   renderMaterial(positions[viewIdx]?.fen);
+  renderGameBars(positions[viewIdx]?.fen);
   renderCoach(onMain, d, A, e);
   const mn = $("gpMoveNote");
   const can = onMain && gPly > 0;
@@ -4121,6 +4137,40 @@ function gameSync(){
 /* Material: for each side, the enemy pieces it has captured (pawns first, then knights, bishops, rooks, queen)
    and "+N" for the side that is ahead. Counts come from what is missing from the board, so promotions are handled
    by the point total rather than the icons. */
+// chess.com-style player bars above and below the board during a game review: avatar, name (rating),
+// the pieces they've taken with their material edge, and their clock at this point in the game
+function renderGameBars(fen){
+  if(mode !== "game" || !curGame || !fen) return;
+  const g = curGame, START = {p:8, n:2, b:2, r:2, q:1}, have = {w:{p:0,n:0,b:0,r:0,q:0}, b:{p:0,n:0,b:0,r:0,q:0}};
+  for(const ch of fen.split(" ")[0]) if(/[pnbrq]/i.test(ch)) have[ch === ch.toLowerCase() ? "b" : "w"][ch.toLowerCase()]++;
+  const pts = c => Object.keys(START).reduce((a, t) => a + have[c][t] * PVAL[t], 0), diff = pts("w") - pts("b");
+  const taken = side => {       // pieces this side has captured = the other colour's missing pieces
+    const lost = side === "w" ? "b" : "w"; let html = "";
+    for(const t of ["p", "n", "b", "r", "q"]){ const n = Math.max(0, START[t] - have[lost][t]); if(n) html += `<span class="gb-grp">${`<img src="${PIECES[lost + t]}" alt="">`.repeat(n)}</span>`; }
+    const up = side === "w" ? diff : -diff;
+    return html + (up > 0 ? `<span class="gb-up">+${up}</span>` : "");
+  };
+  // clock: the time left after that side's last move up to this position
+  const clocks = g.clocks || [], init = (g.clock?.initial || 0) * 100;
+  const ply = Math.min(viewIdx, mainline.length - 1), tomove = fen.split(" ")[1];
+  const clockOf = side => {
+    if(!g.clock) return "";
+    let k = ply; while(k > 0 && (mainline[k-1]?.fen.split(" ")[1] !== side)) k--;   // last ply made by `side`
+    const cs = k > 0 ? clocks[k-1] : init;
+    return cs == null ? "" : fmtClock(cs);
+  };
+  const bar = (el, side) => {
+    const p = side === "w" ? g.players.white : g.players.black;
+    el.querySelector(".lv-name").innerHTML = `<img class="gb-av" src="${PIECES[side + "p"]}" alt="">
+      <span class="gb-txt"><span class="gb-nm">${playerLink(p, g)} <span class="gb-rt num">(${p.rating ?? "?"})</span>${side === color ? '<span class="gh-you">you</span>' : ""}</span>
+      <span class="gb-cap">${taken(side)}</span></span>`;
+    el.querySelector(".lv-adv").textContent = "";
+    const c = el.querySelector(".lv-clock"), t = clockOf(side);
+    c.innerHTML = t ? `${tomove === side ? '<span class="gb-ic" aria-hidden="true">⏱</span>' : ""}${t}` : ""; c.hidden = !t;
+    c.classList.toggle("run", tomove === side); c.classList.remove("low");
+  };
+  bar($("lvMe"), color); bar($("lvOpp"), color === "w" ? "b" : "w");
+}
 function renderMaterial(fen){
   const box = $("matBox"); if(!box || !fen) return;
   const START = {p:8, n:2, b:2, r:2, q:1}, have = {w:{p:0,n:0,b:0,r:0,q:0,k:0}, b:{p:0,n:0,b:0,r:0,q:0,k:0}};
