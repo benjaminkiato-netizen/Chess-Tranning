@@ -1,17 +1,17 @@
 /* Piece sets live in pieces/<set>/, one PNG per piece. board-theme.js sets --pc-wk etc. to the chosen set;
    soft is the fallback. Used by every board on the site. */
-.cg-wrap piece.king.white { background-image: var(--pc-wk, url("pieces/soft/wk.png?v=22")); }
-.cg-wrap piece.queen.white { background-image: var(--pc-wq, url("pieces/soft/wq.png?v=22")); }
-.cg-wrap piece.rook.white { background-image: var(--pc-wr, url("pieces/soft/wr.png?v=22")); }
-.cg-wrap piece.bishop.white { background-image: var(--pc-wb, url("pieces/soft/wb.png?v=22")); }
-.cg-wrap piece.knight.white { background-image: var(--pc-wn, url("pieces/soft/wn.png?v=22")); }
-.cg-wrap piece.pawn.white { background-image: var(--pc-wp, url("pieces/soft/wp.png?v=22")); }
-.cg-wrap piece.king.black { background-image: var(--pc-bk, url("pieces/soft/bk.png?v=22")); }
-.cg-wrap piece.queen.black { background-image: var(--pc-bq, url("pieces/soft/bq.png?v=22")); }
-.cg-wrap piece.rook.black { background-image: var(--pc-br, url("pieces/soft/br.png?v=22")); }
-.cg-wrap piece.bishop.black { background-image: var(--pc-bb, url("pieces/soft/bb.png?v=22")); }
-.cg-wrap piece.knight.black { background-image: var(--pc-bn, url("pieces/soft/bn.png?v=22")); }
-.cg-wrap piece.pawn.black { background-image: var(--pc-bp, url("pieces/soft/bp.png?v=22")); }
+.cg-wrap piece.king.white { background-image: var(--pc-wk, url("pieces/soft/wk.png?v=23")); }
+.cg-wrap piece.queen.white { background-image: var(--pc-wq, url("pieces/soft/wq.png?v=23")); }
+.cg-wrap piece.rook.white { background-image: var(--pc-wr, url("pieces/soft/wr.png?v=23")); }
+.cg-wrap piece.bishop.white { background-image: var(--pc-wb, url("pieces/soft/wb.png?v=23")); }
+.cg-wrap piece.knight.white { background-image: var(--pc-wn, url("pieces/soft/wn.png?v=23")); }
+.cg-wrap piece.pawn.white { background-image: var(--pc-wp, url("pieces/soft/wp.png?v=23")); }
+.cg-wrap piece.king.black { background-image: var(--pc-bk, url("pieces/soft/bk.png?v=23")); }
+.cg-wrap piece.queen.black { background-image: var(--pc-bq, url("pieces/soft/bq.png?v=23")); }
+.cg-wrap piece.rook.black { background-image: var(--pc-br, url("pieces/soft/br.png?v=23")); }
+.cg-wrap piece.bishop.black { background-image: var(--pc-bb, url("pieces/soft/bb.png?v=23")); }
+.cg-wrap piece.knight.black { background-image: var(--pc-bn, url("pieces/soft/bn.png?v=23")); }
+.cg-wrap piece.pawn.black { background-image: var(--pc-bp, url("pieces/soft/bp.png?v=23")); }
 
 /* Pieces centred in their square (like ChessSigma): the image is drawn at 110% of the square and lifted by
    --pc-top (set per piece set by board-theme.js) so the pieces sit in the middle. A background can't spill outside its element,
