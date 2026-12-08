@@ -525,7 +525,8 @@ button.mv{white-space:nowrap;overflow:hidden}
 .side.gm > * + *{margin-top:12px}
 .side.gm .rv-head{display:grid;grid-template-columns:36px 36px 1fr 36px;align-items:center;order:0;padding:10px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb, var(--fg) 4%, transparent);margin:0}
 .rv-head button{background:none;border:0;padding:4px;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;border-radius:8px}
-.rv-head button:hover,.rv-head button.on{color:var(--fg);background:color-mix(in srgb, var(--fg) 8%, transparent)} #rvFav.on{color:#e0567a}
+.rv-head button:disabled{opacity:.3;cursor:default}
+.rv-head button:not(:disabled):hover,.rv-head button.on{color:var(--fg);background:color-mix(in srgb, var(--fg) 8%, transparent)} #rvFav.on{color:#e0567a}
 .rv-title{text-align:center;font:700 17px var(--display);display:flex;align-items:center;justify-content:center;gap:8px}
 .rv-logo{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#81b64c;color:#fff;font-size:12px}
 .side.gm .rv-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;order:2}
@@ -3390,8 +3391,8 @@ function setDrillMode(m){
     ? "Click any move or use ← → to step through. Play your own moves to try other lines; the engine follows."
     : "Explore freely: move any piece for either side. Use ← → to step through moves.";
 }
-// ← goes back to the game summary (accuracy, move quality, game rating); from the summary, back to your games
-$("rvBack").onclick = () => { if(viewIdx > 0 || positions[0]?.fen !== mainline[0]?.fen) setView(0); else goTo("games"); };
+// ← only ever brings up the game summary (accuracy, move quality, game rating); it never leaves the game
+$("rvBack").onclick = () => setView(0);
 $("rvFav").onclick = () => { if(!curGame) return; S.gfav ||= {}; if(S.gfav[curGame.id]) delete S.gfav[curGame.id]; else S.gfav[curGame.id] = Date.now(); save(); gameSync(); };
 const rvLinesToggle = () => { S.rvLines = !S.rvLines; save(); document.querySelector("#drill .side").classList.toggle("lines", !!S.rvLines); $("rvLines").classList.toggle("on", !!S.rvLines); $("rvExplain").classList.toggle("on", !!S.rvLines); };
 $("rvLines").onclick = $("rvExplain").onclick = rvLinesToggle;
@@ -4064,6 +4065,7 @@ function gameSync(){
   $("gcoach").hidden = atStart; if(!atStart) $("gpReport").hidden = true;
   // one slot, two faces (chess.com style): the starting position shows the summary + graph; any move shows
   // the coach, the move list and the graph. ← back to the start brings the summary back.
+  $("rvBack").disabled = atStart;
   $("rvFav").textContent = S.gfav?.[curGame.id] ? "♥" : "♡"; $("rvFav").classList.toggle("on", !!S.gfav?.[curGame.id]);
   $("rvNext").textContent = atStart ? "Start review" : "→ Next";
   $("rvExplain").hidden = $("rvBest").hidden = atStart;
