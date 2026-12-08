@@ -702,6 +702,11 @@ a.link{color:var(--accent);font-weight:600;font-size:14px}
 .mrow button.link{font-size:13px;color:var(--muted)}
 @media (max-width:640px){.mrow{grid-template-columns:56px minmax(0,1fr) auto}.mrow .mn{grid-column:2/-1}}
 
+/* theme picker, bottom-left, while the side panel is hidden (in a game or puzzle) */
+.theme-fab{position:fixed;left:18px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--surface);
+  font-size:22px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .15s}
+.theme-fab:hover{transform:scale(1.08)}
+body:not(.has-side) .theme-fab{display:flex}
 /* side panel navigation */
 .sidenav{display:flex;flex-direction:column;gap:2px}
 .sidenav > button, .sidenav > a, .sd-sub button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;
@@ -959,6 +964,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
 <body class="has-side">
 <div class="wrap">
 
+  <button class="theme-fab" id="themeFab" title="Board &amp; piece theme" aria-label="Board and piece theme" onclick="BoardTheme.open()">🎨</button>
   <aside class="sidenav" id="tabs" aria-label="Chess sections">
     <a href="index.html" class="sd-hub" title="Back to the Practice Hub">← Practice Hub</a>
     <button id="tabHome"><span class="sd-ic">🏠</span>Home</button>
