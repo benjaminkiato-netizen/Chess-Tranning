@@ -77,6 +77,8 @@
 .bt-swatch:hover{border-color:#3a414b}
 .bt-swatch.on{border-color:#8b7cf6}
 .bt-swatch i{display:block;width:100%;aspect-ratio:1;border-radius:6px;background-size:50% 50%}
+.bt-swatch i{position:relative;overflow:hidden}
+.bt-swatch i.bt-wear-worn::after{content:"";position:absolute;inset:0;background:var(--bt-grime) 0 0/200% 200%;mix-blend-mode:multiply;opacity:.7}
 .bt-swatch .bt-pcs{display:grid;grid-template-columns:1fr 1fr;width:100%;aspect-ratio:2/1;border-radius:6px;overflow:hidden}
 .bt-pcs span{background:var(--sq-l,#eed5a4);display:flex;align-items:flex-end;justify-content:center}
 .bt-pcs span:nth-child(2){background:var(--sq-d,#355a31)}
@@ -89,16 +91,24 @@
         `<button class="bt-swatch" data-id="${t.id}"><i style="${checker(t)}"></i>${t.name}</button>`).join('')}</div>
         <h2>Pieces</h2><div class="bt-grid">${SETS.map((s) =>
         `<button class="bt-swatch" data-set="${s.id}"><span class="bt-pcs"><span><img alt="" src="${pieceUrl('wn', s.id)}"></span><span><img alt="" src="${pieceUrl('bk', s.id)}"></span></span>${s.name}</button>`).join('')}</div>
+        <h2>Finish</h2><div class="bt-grid">${[['worn', 'Worn'], ['clean', 'Clean']].map(([id, name]) =>
+        `<button class="bt-swatch" data-wear="${id}"><i class="bt-wear-${id}" style="${checker(THEMES.find((x) => x.id === read(KEY, 'classic')) || THEMES[0])}"></i>${name}</button>`).join('')}</div>
         <div class="bt-row"><button id="bt-done">Done</button></div>`;
       d.addEventListener('click', (e) => {
         const b = e.target.closest('.bt-swatch');
-        if (b && b.dataset.id) { save(KEY, b.dataset.id); applyBoard(b.dataset.id); }
+        if (b && b.dataset.id) {
+          save(KEY, b.dataset.id); applyBoard(b.dataset.id);
+          const t = THEMES.find((x) => x.id === b.dataset.id) || THEMES[0];
+          d.querySelectorAll('.bt-swatch[data-wear] i').forEach((i) => { i.style.cssText = checker(t); });
+        }
         if (b && b.dataset.set) { save(PKEY, b.dataset.set); applyPieces(b.dataset.set); }
+        if (b && b.dataset.wear) { save(WKEY, b.dataset.wear); applyWear(b.dataset.wear); }
         if (e.target.id === 'bt-done' || e.target === d) d.close();
       });
       document.body.appendChild(d);
     }
-    applyBoard(read(KEY, 'classic')); applyPieces(curSet());
+    applyBoard(read(KEY, 'classic')); applyPieces(curSet()); applyWear(curWear());
+    d.querySelectorAll('.bt-swatch[data-wear] i').forEach((i) => { i.style.cssText = checker(THEMES.find((x) => x.id === read(KEY, 'classic')) || THEMES[0]); });
     d.showModal();
   }
   /* Drag feel, on every chessground board: the piece you pick up lifts (a little bigger, with a shadow),
@@ -124,6 +134,35 @@
     .cg-wrap coords.files coord{padding:0 .32em .28em 0;flex:1 1 0 !important}
     .cg-wrap coords coord{text-transform:lowercase !important}`;
   document.head.appendChild(coords);
+  /* Wear: a faint layer of dirt and grime over every board's squares (under the pieces), so boards don't
+     look factory-clean. Multiplied onto the square colours, so it shows on light squares and barely on dark
+     ones, like real dirt. Drawn once as an SVG noise texture; 🎨 has a Clean / Worn switch (chesslab.boardWear). */
+  const WKEY = 'chesslab.boardWear';
+  const grimeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" preserveAspectRatio="none">
+<filter id="m" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="4" seed="11"/>
+<feColorMatrix values="0 0 0 0 .32 0 0 0 0 .25 0 0 0 0 .16 1.7 0 0 0 -.82"/></filter>
+<filter id="s" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4"/>
+<feColorMatrix values="0 0 0 0 .26 0 0 0 0 .2 0 0 0 0 .13 0 0 2.2 0 -1.22"/></filter>
+<filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="2"/>
+<feColorMatrix values="0 0 0 0 .18 0 0 0 0 .14 0 0 0 0 .1 0 5 0 0 -3.3"/></filter>
+<rect width="600" height="600" filter="url(#m)"/><rect width="600" height="600" filter="url(#s)"/><rect width="600" height="600" filter="url(#g)"/></svg>`;
+  const wear = document.createElement('style');
+  wear.textContent = `
+    :root{--bt-grime:url("data:image/svg+xml,${encodeURIComponent(grimeSvg)}")}
+    .board:not(.cgb), .mb{position:relative}
+    cg-board::before, .op-board::before, .board:not(.cgb)::after, .mb::after{content:"";position:absolute;inset:0;pointer-events:none;
+      background:var(--bt-grime) 0 0/100% 100%, radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(70,52,32,.22) 100%);
+      mix-blend-mode:multiply;opacity:.6}
+    .board:not(.cgb)::after, .mb::after{z-index:0}
+    html.bt-clean cg-board::before, html.bt-clean .op-board::before, html.bt-clean .board:not(.cgb)::after, html.bt-clean .mb::after{display:none}`;
+  document.head.appendChild(wear);
+  const applyWear = (v) => {
+    document.documentElement.classList.toggle('bt-clean', v === 'clean');
+    document.querySelectorAll('.bt-swatch[data-wear]').forEach((b) => b.classList.toggle('on', b.dataset.wear === v));
+  };
+  const curWear = () => (read(WKEY, 'worn') === 'clean' ? 'clean' : 'worn');
+  applyWear(curWear());
+  window.addEventListener('storage', (e) => { if (e.key === WKEY) applyWear(curWear()); });
   let hoverEl = null, hoverBoard = null;
   const clearHover = () => { if (hoverEl) hoverEl.remove(); if (hoverBoard) hoverBoard.classList.remove('bt-dragging'); hoverEl = hoverBoard = null; };
   document.addEventListener('pointermove', (e) => {
