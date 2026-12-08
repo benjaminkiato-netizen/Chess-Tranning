@@ -146,26 +146,13 @@
 <filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="2"/>
 <feColorMatrix values="0 0 0 0 .18 0 0 0 0 .14 0 0 0 0 .1 0 5 0 0 -3.3"/></filter>
 <rect width="600" height="600" filter="url(#m)"/><rect width="600" height="600" filter="url(#s)"/><rect width="600" height="600" filter="url(#g)"/></svg>`;
-  const glossSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><defs>
-<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".28" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".85" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/></linearGradient>
-<radialGradient id="h" cx=".3" cy=".22" r=".35"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-<filter id="r" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 2.6 -0.85"/></filter>
-<mask id="m"><rect width="800" height="800" filter="url(#r)"/></mask></defs>
-<g mask="url(#m)"><rect width="800" height="800" fill="url(#g)"/><rect width="800" height="800" fill="url(#h)"/></g></svg>`;
   const wear = document.createElement('style');
   wear.textContent = `
-    :root{--bt-dust:url("${new URL('chess-lab/textures/dust.jpg?v=1', document.currentScript ? document.currentScript.src : location.href).href}");
-      --bt-bump:url("${new URL('chess-lab/textures/dust-bump.jpg?v=1', document.currentScript ? document.currentScript.src : location.href).href}");
-      --bt-gloss:url("data:image/svg+xml,${encodeURIComponent(glossSvg)}")}
+    :root{--bt-dust:url("${new URL('chess-lab/textures/dust.jpg?v=1', document.currentScript ? document.currentScript.src : location.href).href}")}
     .board:not(.cgb), .mb{position:relative}
-    /* dust: a photo of white specks on black, screened over the squares so only the specks show.
-       Gloss: a soft sheen from the top-left corner, broken up by a roughness noise so it isn't a perfect polish.
-       Bump: the dust specks raised very slightly (a shading map made from the same photo), barely visible. */
+    /* dust: a photo of white specks on black, screened over the squares so only the specks show */
     cg-board::before, .op-board::before, .board:not(.cgb)::after, .mb::after{content:"";position:absolute;inset:0;pointer-events:none;
-      background:var(--bt-gloss) 0 0/100% 100%, var(--bt-dust) center/cover no-repeat;mix-blend-mode:screen;opacity:.58}
-    cg-board::after, .op-board::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
-      background:var(--bt-bump) 0 0/100% 100%;mix-blend-mode:overlay;opacity:.07}
-    html.bt-clean cg-board::after, html.bt-clean .op-board::after{display:none}
+      background:var(--bt-dust) center/cover no-repeat;mix-blend-mode:screen;opacity:.55}
     .board:not(.cgb)::after, .mb::after{z-index:0}
     html.bt-clean cg-board::before, html.bt-clean .op-board::before, html.bt-clean .board:not(.cgb)::after, html.bt-clean .mb::after{display:none}`;
   document.head.appendChild(wear);
