@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <script src="sync.js"></script>
-<script src="board-theme.js?v=26"></script>
+<script src="board-theme.js?v=27"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Puzzle Drill</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <link rel="stylesheet" href="chess-lab/vendor/chessground.base.css">
-<link rel="stylesheet" href="chess-lab/pieces.css?v=13">
+<link rel="stylesheet" href="chess-lab/pieces.css?v=14">
 <style>.themebtn{background:none;border:0;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px}.themebtn:hover{background:rgba(127,127,127,.15)}.g-skip{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .g-skip input{font:inherit;width:170px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg)}
 </style>
@@ -536,7 +536,7 @@ button.mv{white-space:nowrap;overflow:hidden}
 .side.gm .rv-btns button[hidden]{display:none} .side.gm .rv-btns:has(#rvExplain[hidden]) {grid-template-columns:1fr}
 /* coach: avatar + white speech bubble */
 .side.gm .gcoach{display:flex;align-items:flex-start;gap:12px}
-.side.gm .gcoach::before{content:"";flex:none;width:70px;height:86px;background:url(chess-lab/pieces/soft/wn.png?v=20) center/contain no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+.side.gm .gcoach::before{content:"";flex:none;width:70px;height:86px;background:url(chess-lab/pieces/soft/wn.png?v=21) center/contain no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
 .side.gm .gcoach .coach-card{position:relative;background:#fff;color:#2b2a28;border:0;border-radius:12px;min-height:96px;padding:12px 14px}
 .side.gm .gcoach .coach-card::before{content:"";position:absolute;left:-8px;top:24px;border:8px solid transparent;border-left:0;border-right-color:#fff}
 .side.gm .gcoach .coach-card *{color:#2b2a28}
@@ -1262,7 +1262,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
         <h1>Get a little <span class="hl">better every day</span>.</h1>
         <div class="feedback" id="feedback"></div>
       </div>
-      <img class="h2-hero-art" src="chess-lab/pieces/soft/wn.png?v=20" alt="" aria-hidden="true">
+      <img class="h2-hero-art" src="chess-lab/pieces/soft/wn.png?v=21" alt="" aria-hidden="true">
       <div class="h2-hero-cta">
         <div class="streak"><div class="eyebrow">Streak</div><b id="streak">0</b> <span class="summary">days</span></div>
         <button class="primary" id="hStart">Start today's puzzles</button>
@@ -1285,7 +1285,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
       <div class="card h2-play">
         <div class="h2-play-hd"><div class="eyebrow">▶ Play online</div>
           <label for="hRated" class="h2-rated"><input type="checkbox" id="hRated"> Rated</label></div>
-        <div class="h2-play-art" aria-hidden="true"><img src="chess-lab/pieces/soft/wk.png?v=20" alt=""><img src="chess-lab/pieces/soft/bk.png?v=20" alt=""></div>
+        <div class="h2-play-art" aria-hidden="true"><img src="chess-lab/pieces/soft/wk.png?v=21" alt=""><img src="chess-lab/pieces/soft/bk.png?v=21" alt=""></div>
         <select id="hTc" aria-label="Time control"></select>
         <button class="primary" id="hPlay">Start game</button>
         <div class="summary h2-small" id="hOpp">Powered by Lichess</div>
