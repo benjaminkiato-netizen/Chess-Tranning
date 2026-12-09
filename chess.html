@@ -550,18 +550,20 @@ button.mv{white-space:nowrap;overflow:hidden}
 .side.gm:not(.lines) #engine{display:none}
 .side.gm #nav .nav-btns button{padding:12px 0;font-size:18px}
 /* player bars above / below the board in a game review (chess.com style) */
-.drill-grid.gm .lv-board-player{display:flex;border:0;background:none;padding:6px 0 6px 34px;border-radius:0}
-.drill-grid.gm .lv-name{gap:10px;overflow:visible}
+.drill-grid.gm .lv-board-player, .drill-grid.livemode .lv-board-player{display:flex;border:0;background:none;padding:6px 0 6px 34px;border-radius:0}
+.drill-grid.gm .lv-name, .drill-grid.livemode .lv-name{gap:10px;overflow:visible}
 .gb-av{width:38px;height:38px;border-radius:4px;background:color-mix(in srgb, var(--fg) 12%, var(--surface));padding:3px;box-sizing:border-box;flex:none}
 .gb-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
 .gb-nm{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;white-space:nowrap} .gb-nm a{color:inherit;text-decoration:none}
 .gb-rt{font-weight:400;color:var(--muted);font-size:13.5px}
 .gb-cap{display:flex;align-items:center;height:16px;gap:4px} .gb-cap img{width:17px;height:17px;margin-left:-8px} .gb-grp{display:inline-flex;padding-left:8px}
 .gb-up{font-size:12px;color:var(--muted);font-weight:600;margin-left:2px}
-.drill-grid.gm .lv-clock{min-width:124px;text-align:right;font:600 26px/1 var(--mono);padding:9px 12px;border-radius:5px;background:color-mix(in srgb, var(--fg) 30%, var(--surface));color:color-mix(in srgb, var(--fg) 70%, var(--surface));display:flex;justify-content:space-between;align-items:center;gap:8px;box-sizing:border-box}
-.drill-grid.gm .lv-clock:not(.run){justify-content:flex-end}
-.drill-grid.gm .lv-clock.run{background:#fff;color:#262421}
+.drill-grid.gm .lv-clock, .drill-grid.livemode .lv-clock{min-width:124px;text-align:right;font:600 26px/1 var(--mono);padding:9px 12px;border-radius:5px;background:color-mix(in srgb, var(--fg) 30%, var(--surface));color:color-mix(in srgb, var(--fg) 70%, var(--surface));display:flex;justify-content:space-between;align-items:center;gap:8px;box-sizing:border-box}
+.drill-grid.gm .lv-clock:not(.run), .drill-grid.livemode .lv-clock:not(.run){justify-content:flex-end}
+.drill-grid.gm .lv-clock.run, .drill-grid.livemode .lv-clock.run{background:#fff;color:#262421}
 .drill-grid.gm .lv-clock[hidden]{display:none}
+.drill-grid.livemode .lv-clock.low.run{background:#e02828;color:#fff}
+.drill-grid.livemode .lv-name .dot{width:8px;height:8px}
 .gb-ic{font-size:18px;opacity:.85}
 .side.gm #engine{order:1} .side.gm #gpReport{order:2} .side.gm #gcoach{order:2} .side.gm .gp-movebox{order:2} .side.gm #gpGraph{order:2} .side.gm #nav{order:3} .side.gm #gpTop{order:6} .side.gm #gpBottom{order:7}
 .side.gm #gpPlayers,.side.gm .gp-comment,.side.gm .drill-top{display:none}
@@ -4144,6 +4146,30 @@ function gameSync(){
    by the point total rather than the icons. */
 // chess.com-style player bars above and below the board during a game review: avatar, name (rating),
 // the pieces they've taken with their material edge, and their clock at this point in the game
+// pieces `side` has captured (the other colour's missing ones) plus their material lead, chess.com style
+function capturedHtml(fen, side){
+  const START = {p:8, n:2, b:2, r:2, q:1}, have = {w:{p:0,n:0,b:0,r:0,q:0}, b:{p:0,n:0,b:0,r:0,q:0}};
+  for(const ch of fen.split(" ")[0]) if(/[pnbrq]/i.test(ch)) have[ch === ch.toLowerCase() ? "b" : "w"][ch.toLowerCase()]++;
+  const pts = c => Object.keys(START).reduce((a, t) => a + have[c][t] * PVAL[t], 0), diff = pts("w") - pts("b");
+  const lost = side === "w" ? "b" : "w"; let html = "";
+  for(const t of ["p", "n", "b", "r", "q"]){ const n = Math.max(0, START[t] - have[lost][t]); if(n) html += `<span class="gb-grp">${`<img src="${PIECES[lost + t]}" alt="">`.repeat(n)}</span>`; }
+  const up = side === "w" ? diff : -diff;
+  return html + (up > 0 ? `<span class="gb-up">+${up}</span>` : "");
+}
+// live games: the same player bars as the review (avatar, name, rating, captured pieces); the clocks tick in tickClocks
+function renderLiveBars(){
+  if(!live || !live.full || mode !== "live") return;
+  const f = live.full, fen = (game && game.fen()) || "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const bar = (el, side) => {
+    const p = side === "w" ? f.white : f.black, mine = side === live.myColor;
+    const dot = mine ? "" : `<i class="dot ${live.gone?.gone ? "off" : "on"}" title="${live.gone?.gone ? "Opponent left the game" : "Opponent is in the game"}"></i>`;
+    el.querySelector(".lv-name").innerHTML = `<img class="gb-av" src="${PIECES[side + "p"]}" alt="">
+      <span class="gb-txt"><span class="gb-nm">${plink(p)} <span class="gb-rt num">(${p?.rating ?? "?"})</span>${dot}</span>
+      <span class="gb-cap">${capturedHtml(fen, side)}</span></span>`;
+    el.querySelector(".lv-adv").textContent = "";
+  };
+  bar($("lvMe"), live.myColor); bar($("lvOpp"), live.myColor === "w" ? "b" : "w");
+}
 function renderGameBars(fen){
   if(mode !== "game" || !curGame || !fen) return;
   const g = curGame, START = {p:8, n:2, b:2, r:2, q:1}, have = {w:{p:0,n:0,b:0,r:0,q:0}, b:{p:0,n:0,b:0,r:0,q:0}};
@@ -5915,6 +5941,7 @@ function liveHeader(){
   $("d-count").textContent = `${f.rated ? "Rated" : "Casual"} ${f.speed} · ${f.clock ? `${f.clock.initial/60000}+${f.clock.increment/1000}` : ""}`;
   $("lvOppName").innerHTML = `<i class="dot ${live.gone?.gone ? "off" : "on"}" title="${live.gone?.gone ? "Opponent left the game" : "Opponent is in the game"}"></i>${plink(opp)} <span class="muted num">${opp?.rating ?? ""}</span>`;
   $("lvMeName").innerHTML = `<i class="dot on" title="You're in the game"></i>${plink(me)} <span class="muted num">${me?.rating ?? ""}</span>`;
+  renderLiveBars();
 }
 function applyLive(st, force){
   if(!st) return;
@@ -5982,6 +6009,7 @@ function renderLiveMat(){
   const fmt = n => n > 0 ? "+" + n : "";        // each bar shows its own edge; the side that's behind shows nothing
   am.textContent = fmt(meAdv);
   ao.textContent = fmt(-meAdv);
+  renderLiveBars();
 }
 function renderLiveMoves(){
   const H = live.hist || [], cur = live.view == null ? H.length - 1 : live.view;
@@ -6111,7 +6139,7 @@ function tickClocks(){
   const toMove = n % 2 === 0 ? "w" : "b";        // whose clock Lichess is running
   if(!live.over && n >= 2){ const el = performance.now() - live.stamp; if(toMove === "w") w -= el; else b -= el; }
   const mine = live.myColor === "w" ? w : b, theirs = live.myColor === "w" ? b : w;
-  const set = (el, v, running) => { el.textContent = fmtLive(v); el.classList.toggle("low", v < 20000); el.classList.toggle("run", running); };
+  const set = (el, v, running) => { el.innerHTML = (running ? '<span class="gb-ic" aria-hidden="true">⏱</span>' : "") + fmtLive(v); el.classList.toggle("low", v < 20000); el.classList.toggle("run", running); };
   set($("lvMeClock"), mine, !live.over && toMove === live.myColor);
   set($("lvOppClock"), theirs, !live.over && toMove !== live.myColor);
 }
