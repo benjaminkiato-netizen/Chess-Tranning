@@ -308,6 +308,8 @@ function finishLine() {
   l.due = Date.now() + (l.ivl || 0) * DAY;
   P.done++; save(); renderSide();
   setStatus(P.clean ? 'Line complete, no mistakes ✓' : 'Line complete. It comes back sooner, since you missed a move.', P.clean ? 'good' : '');
+  // Auto off: wait for "Next line"
+  if (window.__drillAuto === false) { status((P.clean ? 'Line complete, no mistakes ✓' : 'Line complete.') + " Press Next line ▸ when you're ready.", P.clean ? 'good' : ''); return; }
   P.timer = setTimeout(() => { if (practice === P) nextLine(); }, P.clean ? 1100 : 1800);
 }
 function nextLine() {
@@ -425,3 +427,5 @@ document.getElementById('dr-list')?.addEventListener('click', (e) => {
   if (i < 0) { practice.queue.splice(practice.qi + 1, 0, id); i = practice.qi + 1; }
   practice.qi = i; startLine();
 });
+
+// The Auto checkbox and the live eval bar are in the built chess-lab/drills.js (appended blocks at the end).

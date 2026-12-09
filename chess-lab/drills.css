@@ -56,3 +56,9 @@
 .dm-txt { flex: 1; min-width: 0; }
 .dm-del, .dr-del { font-size: 12.5px; padding: 3px 10px; color: var(--red); }
 .dr-del { flex: 0 0 auto; }
+
+.dr-board-row { display: flex; gap: 8px; align-items: stretch; }
+.dr-board-row #drill-board { flex: 1; min-width: 0; }
+#dr-evaltext { position: absolute; left: 0; right: 0; text-align: center; font-size: 9px; letter-spacing: -.3px; font-weight: 700; color: #888; top: 4px; z-index: 1; }
+.dr-auto { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+.dr-auto input { accent-color: var(--accent); }
