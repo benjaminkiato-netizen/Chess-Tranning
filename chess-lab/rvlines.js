@@ -1,11 +1,11 @@
 // Review tab: live engine lines for whatever position is on the board, from Stockfish or Patricia.
-// - Pick the engine in the box. Stockfish shows 3 lines and deepens to 22; Patricia (single-threaded) shows 1 line, deepening step by step.
+// - Pick the engine in the box. Stockfish shows 3 lines and deepens to 22; Patricia (single-threaded) shows 1 line, deepening step by step to 22.
 // - Click a move in a line to play the line up to there on the board.
 // - Drag pieces on the review board to try your own moves; the lines follow. "Back to the game" (or ← →) returns to the game.
 (function () {
   const ENG = {
     stockfish: { name: "Stockfish", ico: "🐟", url: "../engine/stockfish-19-lite-single.js", lines: 3, depth: 22 },
-    patricia: { name: "Patricia", ico: "🐰", url: "engines/patricia-worker.js?v=2", lines: 1, depth: 14, steps: true }
+    patricia: { name: "Patricia", ico: "🐰", url: "engines/patricia-worker.js?v=2", lines: 1, depth: 22, steps: true }
   };
   const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
