@@ -9,7 +9,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="vendor/chessground.base.css">
   <link rel="stylesheet" href="pieces.css?v=18">
-  <link rel="stylesheet" href="app.css?v=lv13">
+  <link rel="stylesheet" href="app.css?v=lv14">
   <link rel="stylesheet" href="drills.css?v=5">
 <script src="../back.js?v=1"></script>
 </head>
@@ -304,6 +304,11 @@
           <span class="muted small" id="st-eng-depth"></span>
         </div>
         <div class="eng-lines" id="st-eng-lines"></div>
+        <div class="eng-head st-pat-head">
+          <label class="switch"><input type="checkbox" id="st-pat-on"> <b><span class="eng-ico">🐰</span>Patricia</b></label>
+          <span class="muted small" id="st-pat-depth"></span>
+        </div>
+        <div class="eng-lines" id="st-pat-lines"></div>
       </div>
       <div class="card st-treecard">
         <div class="navrow">
@@ -337,10 +342,11 @@
 
   <footer>Engines: <a href="https://github.com/Adam-Kulju/Patricia" target="_blank" rel="noopener">Patricia</a> by Adam Kulju (GPL-3.0) · <a href="https://github.com/CSSLab/maia-platform-frontend" target="_blank" rel="noopener">Maia 3</a> by the CSSLab, University of Toronto (GPL-3.0) · <a href="https://github.com/nescitus/rodent-iv" target="_blank" rel="noopener">Rodent IV</a> by Pawel Koziol (GPL-3.0). Everything runs in your browser.</footer>
   <script src="../brilliant.js?v=9"></script>
-  <script type="module" src="app.js?v=lv27"></script>
+  <script type="module" src="app.js?v=lv28"></script>
   <script src="bots.js?v=11" defer></script>
   <script src="serious.js?v=3" defer></script>
-  <script src="rvlines.js?v=6" defer></script>
+<script src="stpat.js?v=1" defer></script>
+<script src="rvlines.js?v=6" defer></script>
   <script src="sparlog.js?v=1" defer></script>
   <script type="module" src="drills.js?v=11"></script>
 </body>
