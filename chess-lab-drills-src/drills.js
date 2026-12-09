@@ -141,6 +141,7 @@ function renderManage() {
         <button class="dm-del-all" data-fam="${esc(g.family)}" data-color="${g.color}">Delete all</button></div>
       <ul class="dm-lines">${g.lines.map((l) => `<li><span class="dm-txt">${esc(lineText(l.sans))}</span>
         <span class="muted">${l.tries ? `${l.clean}/${l.tries} clean` : 'new'}</span>
+        <button class="dr-study" data-id="${l.id}" title="Open this line in Study">📖 See in Study</button>
         <button class="dm-del" data-id="${l.id}">Delete</button></li>`).join('')}</ul></div>`).join('')
     : '<div class="card dr-empty">No lines to manage.</div>';
   box.querySelectorAll('.dm-del').forEach((b) => b.addEventListener('click', () => {
@@ -348,6 +349,7 @@ function renderSide() {
   $('dr-list').innerHTML = lines.map((x, j) => `<li class="${x.id === l.id ? 'on' : ''}">
       <span class="dr-li-txt" title="${esc(lineText(x.sans))}">${esc(lineText(x.sans).slice(0, 70))}${lineText(x.sans).length > 70 ? '…' : ''}</span>
       <span class="muted">${x.tries ? `${x.clean}/${x.tries}` : 'new'}</span>
+      <button class="dr-study" data-id="${x.id}" title="Open this line in Study">📖 Study</button>
       <button class="dr-del" data-id="${x.id}" title="Delete this line from your drills">Delete</button></li>`).join('');
   $('dr-list').querySelectorAll('.dr-del').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -378,3 +380,15 @@ function init() {
   renderHome();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+
+// 📖 Study: open the drill line at its last move in Study (added to a "Drill lines" chapter if no chapter has it)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.dr-study'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const l = D.lines.find((x) => x.id === b.dataset.id); if (!l || !window.__studyOpenLine) return;
+  document.querySelector('.tab[data-tab="study"]')?.click();
+  setTimeout(() => {
+    let r; try { r = window.__studyOpenLine(canon(l.moves), l.color); } catch (err) { console.error(err); }
+    if (r === 'added') toast('This line was not in any study chapter yet, so it was added to the chapter <b>Drill lines</b>.');
+  }, 60);
+}, true);

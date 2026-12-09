@@ -30,6 +30,8 @@
 .dr-list li.on { border-color: var(--accent); background: rgba(108,92,231,.1); }
 .dr-li-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dr-del { color: var(--muted); }
+.dr-study { color: var(--accent-2); white-space: nowrap; }
+.dr-study:hover { color: var(--text, #fff); }
 .dr-del:hover { color: var(--red); }
 /* wrong move flash, and the move shown after 3 misses (or "Show move") */
 #drill-board cg-board square.dr-bad { background: rgba(255, 70, 60, .55); }
