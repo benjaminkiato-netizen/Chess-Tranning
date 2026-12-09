@@ -70,7 +70,7 @@
     boot();
     if (!ready) return;
     if (busy) {
-      if (ENG[eng].steps) { /* Patricia can't stop mid-search; the next step picks up the new position */ }
+      if (ENG[eng].steps) { lines = []; body.innerHTML = `<div class="rvl-wait">Thinking…</div>`; dEl.textContent = ""; /* Patricia can't stop mid-search; the next step picks up the new position */ }
       else w.postMessage("stop");
       return;
     }
@@ -121,7 +121,7 @@
           let n = +fen.split(" ")[5] || 1, wt = fen.split(" ")[1] === "w";
           L.pv.slice(0, 10).forEach((u, k) => {
             if (parts.length < k) return;
-            const mv = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); if (!mv) return;
+            const mv = safeMove(g, { from: u.slice(0, 2), to: u.slice(2, 4), ...(u[4] ? { promotion: u[4] } : {}) }); if (!mv) return;
             parts.push((wt ? n + ". " : k ? "" : n + "... ") + `<button type="button" data-l="${li}" data-k="${k}" class="${k ? "" : "first"}">${mv.san}</button>`);
             if (!wt) n++; wt = !wt;
           });
@@ -140,7 +140,10 @@
   /* ---------- trying your own moves on the review board ---------- */
   const legalDests = g => { const m = new Map(); for (const mv of g.moves({ verbose: true })) { if (!m.has(mv.from)) m.set(mv.from, []); m.get(mv.from).push(mv.to); } return m; };
   const turnColor = g => g.turn() === "w" ? "white" : "black";
+  let boardFen = null;                       // what is on the review board right now
+  const safeMove = (g, m) => { try { return g.move(m); } catch (e) { return null; } };
   function showBoard(g, last) {
+    boardFen = g.fen();
     const cg = window.__rvCg; if (!cg) return;
     cg.set({ fen: g.fen(), lastMove: last, turnColor: turnColor(g), check: g.inCheck() ? turnColor(g) : false,
       draggable: { enabled: true }, selectable: { enabled: true },
@@ -148,8 +151,11 @@
       drawable: { autoShapes: [] }, highlight: { lastMove: true, check: true, custom: new Map() } });
   }
   function userMove(o, d) {
-    const C = window.__Chess; if (!C || !fen) return;
-    const g = new C(fen), mv = g.move({ from: o, to: d, promotion: "q" }); if (!mv) return;
+    const C = window.__Chess, at = boardFen || fen; if (!C || !at) return;
+    const g = new C(at);
+    const promo = g.moves({ verbose: true }).some(m => m.from === o && m.to === d && m.promotion);
+    const mv = safeMove(g, promo ? { from: o, to: d, promotion: "q" } : { from: o, to: d });
+    if (!mv) { showBoard(new C(at)); return; }
     tried = true; $(".rvl-try").hidden = false;
     showBoard(g, [o, d]); try { window.__chessSound && window.__chessSound(mv); } catch (e) {}
     analyse(g.fen());
@@ -157,7 +163,7 @@
   function tryLine(f, uci) {
     const C = window.__Chess; if (!C) return;
     const g = new C(f); let last;
-    for (const u of uci) { const mv = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); if (!mv) break; last = [u.slice(0, 2), u.slice(2, 4)]; }
+    for (const u of uci) { const mv = safeMove(g, { from: u.slice(0, 2), to: u.slice(2, 4), ...(u[4] ? { promotion: u[4] } : {}) }); if (!mv) break; last = [u.slice(0, 2), u.slice(2, 4)]; }
     tried = true; $(".rvl-try").hidden = false; showBoard(g, last); analyse(g.fen());
   }
   $(".rvl-back").onclick = () => { tried = false; $(".rvl-try").hidden = true; const p = document.querySelector("#rv-moves .cur, #rv-moves .active"); window.__rvGo && window.__rvGo(window.__rvPly || 0); };
@@ -166,7 +172,7 @@
     if (!card.isConnected && !place()) return;
     paintHead();
     const d = e.detail || {}; window.__rvPly = d.ply;
-    tried = false; $(".rvl-try").hidden = true;
+    tried = false; $(".rvl-try").hidden = true; boardFen = d.fen || null;
     // the game redraws the board right after this event: make its pieces movable once it has
     setTimeout(() => { const C = window.__Chess; if (C && d.fen) { const g = new C(d.fen); const cg = window.__rvCg;
       cg && cg.set({ draggable: { enabled: true }, selectable: { enabled: true }, movable: { free: false, color: turnColor(g), dests: legalDests(g), showDests: true, events: { after: (o, t) => userMove(o, t) } } }); } }, 0);
