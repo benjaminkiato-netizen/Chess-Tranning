@@ -346,7 +346,7 @@ function renderSide() {
     const cls = k < P.k ? 'done' : k === P.k ? 'now' : 'todo';
     return `${num}<span class="dr-mv ${cls}${P.wrong[k] ? ' missed' : ''}">${k < P.k ? esc(s) : '…'}</span>`;
   }).join(' ');
-  $('dr-list').innerHTML = lines.map((x, j) => `<li class="${x.id === l.id ? 'on' : ''}">
+  $('dr-list').innerHTML = lines.map((x, j) => `<li class="${x.id === l.id ? 'on' : ''}" data-line="${x.id}" title="Drill this line">
       <span class="dr-li-txt" title="${esc(lineText(x.sans))}">${esc(lineText(x.sans).slice(0, 70))}${lineText(x.sans).length > 70 ? '…' : ''}</span>
       <span class="muted">${x.tries ? `${x.clean}/${x.tries}` : 'new'}</span>
       <button class="dr-study" data-id="${x.id}" title="Open this line in Study">📖 Study</button>
@@ -413,4 +413,15 @@ document.getElementById('st-from-drills')?.addEventListener('click', async () =>
   try { mergeCovered(); } catch {}
   save(); if (!practice) renderHome();
   toast(gone === n ? `Removed ${gone} line${gone === 1 ? '' : 's'} from Drills.` : `Cut ${n - gone} line${n - gone === 1 ? '' : 's'} at this move${gone ? `, removed ${gone}` : ''}.`);
+});
+
+// click a line in "Lines in this opening" to drill it (again) right now
+document.getElementById('dr-list')?.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  const li = e.target.closest('li[data-line]'); if (!li || !practice) return;
+  const id = li.dataset.line; if (!D.lines.some((l) => l.id === id)) return;
+  clearTimeout(practice.timer); clearTimeout(practice.flashT);
+  let i = practice.queue.indexOf(id);
+  if (i < 0) { practice.queue.splice(practice.qi + 1, 0, id); i = practice.qi + 1; }
+  practice.qi = i; startLine();
 });

@@ -27,6 +27,8 @@
 .dr-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .dr-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
 .dr-list li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; }
+.dr-list li[data-line] { cursor: pointer; }
+.dr-list li[data-line]:hover { background: rgba(255,255,255,.05); }
 .dr-list li.on { border-color: var(--accent); background: rgba(108,92,231,.1); }
 .dr-li-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dr-del { color: var(--muted); }
