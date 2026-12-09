@@ -392,3 +392,25 @@ document.addEventListener('click', (e) => {
     if (r === 'added') toast('This line was not in any study chapter yet, so it was added to the chapter <b>Drill lines</b>.');
   }, 60);
 }, true);
+
+// ✂ Remove from Drills (Study): cut every drill line that goes through the selected move at that move
+document.getElementById('st-from-drills')?.addEventListener('click', async () => {
+  const t = window.__studyLine?.();
+  if (!t || !t.moves.length) { toast('Click the move where the part you want to remove starts.'); return; }
+  const cut = canon(t.moves), k = cut.length - 1;
+  const hit = D.lines.filter((l) => { const m = canon(l.moves); return m.length > k && cut.every((u, i) => u === m[i]); });
+  if (!hit.length) { toast('No drill line goes through this move.'); return; }
+  const n = hit.length, s = n === 1 ? '' : 's';
+  if (!confirm(k < 2 ? `Remove ${n} line${s} from your Drills?`
+    : `Cut ${n} drill line${s} at this move? This move and everything after it are removed; the moves before it stay in Drills.`)) return;
+  await loadOpenings();
+  let gone = 0;
+  for (const l of hit) {
+    const m = canon(l.moves).slice(0, k);
+    if (m.length < 2) { D.lines = D.lines.filter((x) => x !== l); gone++; continue; }
+    Object.assign(l, { moves: m, sans: sanList(m), ...openingOf(m) });
+  }
+  try { mergeCovered(); } catch {}
+  save(); if (!practice) renderHome();
+  toast(gone === n ? `Removed ${gone} line${gone === 1 ? '' : 's'} from Drills.` : `Cut ${n - gone} line${n - gone === 1 ? '' : 's'} at this move${gone ? `, removed ${gone}` : ''}.`);
+});
