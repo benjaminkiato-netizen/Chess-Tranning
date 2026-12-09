@@ -10,7 +10,7 @@
   const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   let on = get("chesslab.rvLines", "on") !== "off", eng = ENG[get("chesslab.rvLinesEng", "stockfish")] ? get("chesslab.rvLinesEng", "stockfish") : "stockfish";
-  let w = null, wEng = null, ready = false, busy = false, fen = null, want = null, lines = [], stepDepth = 0, tried = false;
+  let w = null, wEng = null, ready = false, busy = false, fen = null, want = null, lines = [], stepDepth = 0, tried = false, shown = 0, hist = [], idx = 0;
 
   const card = document.createElement("div");
   card.className = "card compact rvl";
@@ -78,7 +78,7 @@
   }
   function go() {
     if (!want) return;
-    fen = want; want = null; lines = []; busy = true; stepDepth = 0;
+    fen = want; want = null; lines = []; busy = true; stepDepth = 0; shown = 0;
     body.innerHTML = `<div class="rvl-wait">Thinking…</div>`; dEl.textContent = "";
     w.postMessage("position fen " + fen);
     next();
@@ -101,6 +101,8 @@
     if (!d || !sc || !pv) return;
     const k = mp ? +mp[1] - 1 : 0, white = fen.split(" ")[1] === "w";
     let v = +sc[2]; if (!white) v = -v;                       // always from White's side
+    if (+d[1] < shown) return;                                // Patricia restarts from depth 1 each step: keep the deepest
+    shown = +d[1];
     lines[k] = { mate: sc[1] === "mate", v, pv: pv[1].trim().split(/\s+/) };
     if (k === 0) dEl.textContent = "depth " + d[1];
     paint();
@@ -155,24 +157,51 @@
     const g = new C(at);
     const promo = g.moves({ verbose: true }).some(m => m.from === o && m.to === d && m.promotion);
     const mv = safeMove(g, promo ? { from: o, to: d, promotion: "q" } : { from: o, to: d });
-    if (!mv) { showBoard(new C(at)); return; }
+    if (!mv) { showBoard(new C(at), hist[idx] && hist[idx].last); return; }
+    startHist(at); hist.length = idx + 1; hist.push({ fen: g.fen(), last: [o, d], san: mv.san }); idx++;
     tried = true; $(".rvl-try").hidden = false;
-    showBoard(g, [o, d]); try { window.__chessSound && window.__chessSound(mv); } catch (e) {}
+    showBoard(g, [o, d]); sound(mv.san);
     analyse(g.fen());
   }
   function tryLine(f, uci) {
     const C = window.__Chess; if (!C) return;
-    const g = new C(f); let last;
-    for (const u of uci) { const mv = safeMove(g, { from: u.slice(0, 2), to: u.slice(2, 4), ...(u[4] ? { promotion: u[4] } : {}) }); if (!mv) break; last = [u.slice(0, 2), u.slice(2, 4)]; }
+    const g = new C(f); let last, san;
+    startHist(f); hist.length = idx + 1;
+    for (const u of uci) { const mv = safeMove(g, { from: u.slice(0, 2), to: u.slice(2, 4), ...(u[4] ? { promotion: u[4] } : {}) }); if (!mv) break; last = [u.slice(0, 2), u.slice(2, 4)]; san = mv.san; hist.push({ fen: g.fen(), last, san }); idx++; }
+    if (san) sound(san);
     tried = true; $(".rvl-try").hidden = false; showBoard(g, last); analyse(g.fen());
   }
+  const sound = san => { try { window.__sfxSan && window.__sfxSan(san); } catch (e) {} };
+  // your own line keeps its own move history, so ◀ ▶ step through it
+  function startHist(f) { if (!tried || !hist.length) { hist = [{ fen: f, last: null }]; idx = 0; } }
+  function stepOwn(dir) {
+    const C = window.__Chess; if (!C) return;
+    if (dir === "prev" && idx === 0 || dir === "start") { backToGame(); return; }
+    const to = dir === "prev" ? idx - 1 : dir === "next" ? idx + 1 : hist.length - 1;
+    if (to < 0 || to >= hist.length || to === idx) return;
+    const fwd = to > idx; idx = to; const h = hist[idx];
+    showBoard(new C(h.fen), h.last || undefined); if (fwd && h.san) sound(h.san);
+    analyse(h.fen);
+  }
+  function backToGame() { tried = false; hist = []; idx = 0; $(".rvl-try").hidden = true; window.__rvGo && window.__rvGo(window.__rvPly || 0); }
+  const reviewOn = () => { const r = document.getElementById("review"); return r && r.classList.contains("active"); };
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-nav]"); if (!b || !tried || !reviewOn()) return;
+    const n = b.dataset.nav; if (n === "flip") return;
+    e.stopImmediatePropagation(); e.preventDefault(); stepOwn(n);
+  }, true);
+  window.addEventListener("keydown", e => {
+    if (!tried || !reviewOn() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+    const n = { ArrowLeft: "prev", ArrowRight: "next", Home: "start", End: "end" }[e.key]; if (!n) return;
+    e.stopImmediatePropagation(); e.preventDefault(); stepOwn(n);
+  }, true);
   $(".rvl-back").onclick = () => { tried = false; $(".rvl-try").hidden = true; const p = document.querySelector("#rv-moves .cur, #rv-moves .active"); window.__rvGo && window.__rvGo(window.__rvPly || 0); };
 
   window.addEventListener("rv-pos", e => {
     if (!card.isConnected && !place()) return;
     paintHead();
     const d = e.detail || {}; window.__rvPly = d.ply;
-    tried = false; $(".rvl-try").hidden = true; boardFen = d.fen || null;
+    tried = false; hist = []; idx = 0; $(".rvl-try").hidden = true; boardFen = d.fen || null;
     // the game redraws the board right after this event: make its pieces movable once it has
     setTimeout(() => { const C = window.__Chess; if (C && d.fen) { const g = new C(d.fen); const cg = window.__rvCg;
       cg && cg.set({ draggable: { enabled: true }, selectable: { enabled: true }, movable: { free: false, color: turnColor(g), dests: legalDests(g), showDests: true, events: { after: (o, t) => userMove(o, t) } } }); } }, 0);
