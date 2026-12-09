@@ -1051,7 +1051,6 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
           <label for="sp-blitz"><input type="checkbox" id="sp-blitz" value="blitz"> Blitz</label>
           <label for="sp-classical"><input type="checkbox" id="sp-classical" value="classical"> Classical</label>
           <label for="sp-ai" title="Show games against Lichess's computer (Stockfish levels), bots rated 2200+, and anyone on your skip list. Bots under 2200 always show as regular games."><input type="checkbox" id="sp-ai"> vs Stockfish</label>
-          <label for="sp-spar" title="Games you played in Chess Lab Spar, in Serious mode or with the live eval never on"><input type="checkbox" id="sp-spar"> Spar games</label>
           <label for="gSkip" class="g-skip" title="Opponents whose games are hidden like computer games and never drilled (comma-separated)">Skip: <input type="text" id="gSkip" placeholder="names, comma-separated" autocomplete="off" spellcheck="false"></label>
         </fieldset>
         <label for="gmMax">How many<select id="gmMax"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
@@ -3543,7 +3542,6 @@ async function gamesTab(){
   setSiteUi();
   for(const s of ["bullet","rapid","blitz","classical"]) $("sp-"+s).checked = S.gameSpeeds.includes(s);
   $("sp-ai").checked = !!S.gameShowAI;
-  $("sp-spar").checked = S.gameShowSpar !== false;
   if(document.activeElement !== $("gSkip")) $("gSkip").value = (S.sn?.skip || []).join(", ");
   $("gmMax").value = String(S.gameMax);
   if(!S.accounts.lichess.length && S.token){
@@ -3773,7 +3771,7 @@ function renderGames(){
   const vsComputer = g => computerOpp(g) || skippedOpp(g);
   const hiddenAI = S.gameShowAI ? 0 : gList.filter(vsComputer).length;
   // your Chess Lab Spar games join the list (untick "Spar games" to hide them)
-  const gAll = S.gameShowSpar === false ? gList : gList.concat(sparGames()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const gAll = gList;   // Spar games live in Chess Lab → Spar → My games
   { const gList = S.gameShowAI ? gAll : gAll.filter(g => !vsComputer(g));
   for(const g of gList){
     const o = outcome(g, myColor(g)); if(o==="win") w++; else if(o==="loss") l++; else d++;
@@ -4630,7 +4628,6 @@ $("gmForm").onsubmit = e => {
   loadGames();
 };
 $("sp-ai").onchange = () => { S.gameShowAI = $("sp-ai").checked; save(); renderGames(); };
-$("sp-spar").onchange = () => { S.gameShowSpar = $("sp-spar").checked; save(); renderGames(); };
 $("gSkip").onchange = e => { S.sn.skip = e.target.value.split(",").map(x => x.trim()).filter(Boolean); snPurge(); save(); renderGames(); };
 $("gmFilter").querySelectorAll("button").forEach(b => b.onclick = () => {
   gFilter = b.dataset.f;
@@ -5826,7 +5823,7 @@ $("hSites").onclick = e => {
   const b = e.target.closest("[data-site]"); if(!b) return;
   const v = b.dataset.site;
   if(v === "pgn"){ location.href = "chess-lab/#review"; return; }
-  if(v === "spar"){ S.gameShowSpar = true; save(); goTo("games"); return; }
+  if(v === "spar"){ try{ localStorage.setItem("chesslab.sparView", "games"); }catch(e){} location.href = "chess-lab/#spar"; return; }
   S.homeSite = v; save(); renderHomeCards(); $("hUser").focus();
 };
 $("hReview").onsubmit = e => {
