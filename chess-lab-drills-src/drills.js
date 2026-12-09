@@ -69,16 +69,16 @@ async function addLine(moves, color) {
   D.lines.push(line); save();
   return { status: 'added', line };
 }
-// one time: lines saved before this rule that a longer line of the same colour already continues get merged into it
+// a line that a longer line of the same colour continues is the same line: merge it in
+// (runs every time, since a cloud sync can bring an old short copy back)
 function mergeCovered() {
-  if (D.merged2) return;
   const out = [];
   for (const l of [...D.lines].sort((a, b) => b.moves.length - a.moves.length)) {
     const long = out.find((o) => o.color === l.color && covers(o.moves, l.moves));
     if (long) absorb(long, l); else out.push(l);
   }
   const n = D.lines.length - out.length;
-  D.lines = D.lines.filter((l) => out.includes(l)); D.merged2 = 1; save();
+  if (n) { D.lines = D.lines.filter((l) => out.includes(l)); save(); }
   return n;
 }
 function toast(msg) {
@@ -155,6 +155,7 @@ function renderManage() {
   }));
 }
 function renderHome() {
+  try { mergeCovered(); } catch {}
   practice = null;
   $('drill-home').hidden = false; $('drill-run').hidden = true;
   const G = groups();
@@ -206,6 +207,7 @@ function dests(c) { const m = new Map(); for (const mv of c.moves({ verbose: tru
 const sound = (san) => { try { window.__chessSound?.(san); } catch { /* no sound */ } };
 
 function startFamily(family, color) {
+  try { mergeCovered(); } catch {}
   const lines = D.lines.filter((l) => l.family === family && l.color === color);
   if (!lines.length) return renderHome();
   // due / shaky lines first, then the rest in random order
