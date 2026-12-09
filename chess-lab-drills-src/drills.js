@@ -309,7 +309,7 @@ function finishLine() {
   P.done++; save(); renderSide();
   setStatus(P.clean ? 'Line complete, no mistakes ✓' : 'Line complete. It comes back sooner, since you missed a move.', P.clean ? 'good' : '');
   // Auto off: wait for "Next line"
-  if (window.__drillAuto === false) { status((P.clean ? 'Line complete, no mistakes ✓' : 'Line complete.') + " Press Next line ▸ when you're ready.", P.clean ? 'good' : ''); return; }
+  if (window.__drillAuto === false) { setStatus((P.clean ? 'Line complete, no mistakes ✓' : 'Line complete.') + " Press Next line ▸ when you're ready.", P.clean ? 'good' : ''); return; }
   P.timer = setTimeout(() => { if (practice === P) nextLine(); }, P.clean ? 1100 : 1800);
 }
 function nextLine() {
