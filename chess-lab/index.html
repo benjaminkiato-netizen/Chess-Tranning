@@ -9,7 +9,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="vendor/chessground.base.css">
   <link rel="stylesheet" href="pieces.css?v=18">
-  <link rel="stylesheet" href="app.css?v=lv17">
+  <link rel="stylesheet" href="app.css?v=lv18">
   <link rel="stylesheet" href="drills.css?v=5">
 <script src="../back.js?v=1"></script>
 </head>
@@ -346,6 +346,17 @@
       <div class="card st-rv-move" id="st-rv-move"></div>
       <div class="card st-rv-keys" id="st-rv-keys"></div>
     </aside>
+    <aside class="side st-exp-col" id="st-exp-col">
+      <div class="card sx-card" id="sx-card">
+        <div class="sx-head">
+          <div class="seg sx-db" id="sx-db"><button data-v="masters">Masters</button><button data-v="lichess" class="on">Lichess</button></div>
+          <button class="link sx-hide" id="sx-hide" title="Hide the explorer (the board gets bigger)">Hide</button>
+        </div>
+        <div class="sx-open" id="sx-open"></div>
+        <div class="sx-body" id="sx-body"></div>
+      </div>
+    </aside>
+    <button class="sx-show" id="sx-show" hidden title="Show the opening explorer">📊 Explorer</button>
   </main>
 
   <footer>Engines: <a href="https://github.com/Adam-Kulju/Patricia" target="_blank" rel="noopener">Patricia</a> by Adam Kulju (GPL-3.0) · <a href="https://github.com/CSSLab/maia-platform-frontend" target="_blank" rel="noopener">Maia 3</a> by the CSSLab, University of Toronto (GPL-3.0) · <a href="https://github.com/nescitus/rodent-iv" target="_blank" rel="noopener">Rodent IV</a> by Pawel Koziol (GPL-3.0). Everything runs in your browser.</footer>
@@ -354,6 +365,7 @@
   <script src="bots.js?v=11" defer></script>
   <script src="serious.js?v=3" defer></script>
 <script src="sparfen.js?v=1" defer></script>
+<script src="studyexp.js?v=1" defer></script>
 <script src="stpat.js?v=2" defer></script>
 <script src="rvlines.js?v=7" defer></script>
   <script src="sparlog.js?v=1" defer></script>

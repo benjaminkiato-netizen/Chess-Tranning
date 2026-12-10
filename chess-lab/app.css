@@ -438,3 +438,33 @@ footer { color: var(--muted); font-size: 11px; position: fixed; right: 12px; bot
 #spar-fen.bad { border-color: var(--red); }
 .fen-turn { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .navrow #rv-copyfen { max-width: 92px; white-space: nowrap; font-size: 13px; }
+
+/* Study: opening explorer column (Masters / Lichess database) */
+#study.sx-on { --side3: 360px; --bsz: min(900px, calc(100vh - var(--hdr) - 36px), calc(100vw - var(--side) - var(--side3) - 32px - 40px - var(--ev, 0px))); }
+.st-exp-col { flex: 0 1 360px; width: 360px; }
+#study:not(.sx-on) .st-exp-col { display: none; }
+.sx-show { position: fixed; right: 10px; top: 64px; z-index: 20; font-size: 12.5px; padding: 6px 10px; }
+.sx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sx-hide { font-size: 12px; }
+.sx-open { font-size: 12.5px; font-weight: 600; color: var(--accent-2); margin: 2px 0 8px; min-height: 1em; }
+.sx-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sx-tbl th { text-align: left; font-weight: 500; color: var(--muted); padding: 3px 4px; font-size: 11.5px; }
+.sx-tbl td { padding: 4px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+.sx-tbl tr.mv { cursor: pointer; }
+.sx-tbl tr.mv:hover td { background: rgba(255,255,255,.05); }
+.sx-tbl td.san { font-weight: 700; }
+.sx-tbl td.n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.sx-tbl tr.sum td { border-top: 2px solid var(--line); font-weight: 700; }
+.sx-bar { display: flex; height: 17px; border-radius: 3px; overflow: hidden; font-size: 10.5px; line-height: 17px; min-width: 150px; }
+.sx-bar span { text-align: center; overflow: hidden; }
+.sx-bar .w { background: #e8e8e8; color: #222; }
+.sx-bar .d { background: #8a8a94; color: #111; }
+.sx-bar .b { background: #33333b; color: #ddd; }
+.sx-games { margin-top: 12px; font-size: 12px; }
+.sx-games h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.sx-games a { display: flex; gap: 6px; justify-content: space-between; padding: 4px 2px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.sx-games a:hover { background: rgba(255,255,255,.05); }
+.sx-games .r { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sx-msg { color: var(--muted); font-size: 12.5px; padding: 8px 2px; }
+@media (max-width: 1399px) { #study.sx-on { --bsz: min(900px, calc(100vh - var(--hdr) - 36px), calc(100vw - var(--side) - 32px - 20px - var(--ev, 0px))); } }
+@media (max-width: 1399px) and (min-width: 861px) { #study { flex-wrap: wrap; } #study .st-exp-col { flex-basis: 100%; width: 100%; max-width: 1100px; max-height: none; } }
