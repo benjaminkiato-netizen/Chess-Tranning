@@ -465,6 +465,7 @@ $("opsCard").onclick = e => {
 let exCg = null;
 function exRender(){
   if(!exCg) exCg = CG.Chessground($("exBoard"), {coordinates: true, viewOnly: true, drawable: {enabled: false, visible: true}, animation: {duration: 180}});
+  $("exBoard").__cg = exCg;
   const mine = view().filter(g => g.me === side);
   // the games that followed this path, and what came next
   const at = mine.filter(g => exPath.every((m, i) => g.moves[i] === m));
@@ -478,6 +479,7 @@ function exRender(){
   const shapes = rows.slice(0, 4).map((r, i) => { const c = new Chess(ch.fen()), mv = c.move(r.m, {sloppy: true}); return mv && {orig: mv.from, dest: mv.to, brush: theirTurn ? (i ? "paleGreen" : "green") : (i ? "paleBlue" : "blue"), modifiers: {lineWidth: Math.max(4, Math.round(16 * r.t.n / total))}}; }).filter(Boolean);
   exCg.set({fen: ch.fen(), orientation: side, lastMove: last ? [last.from, last.to] : undefined, turnColor: ch.turn() === "w" ? "white" : "black"});
   exCg.setAutoShapes(shapes);
+  $("exBoard").__fenExact = ch.fen();
   $("exCrumb").innerHTML = `<button data-k="0">Start</button>` + exPath.map((m, i) => `<button data-k="${i + 1}">${esc(fmtLine([m], i))}</button>`).join("");
   const t = tally(at);
   $("exSum").innerHTML = at.length ? `<b>${t.n}</b> games reached this position · ${theirTurn ? "their move" : "their opponents' move"} · they scored ${t.score.toFixed(1)}%` : "No games reached this position.";
@@ -703,5 +705,6 @@ showRecent();
   if(li || cc){ $("liUser").value = li; $("ccUser").value = cc; scout(); }
 }
 </script>
+<script src="copyfen.js?v=1" defer></script>
 </body>
 </html>

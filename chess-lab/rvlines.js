@@ -143,6 +143,7 @@
   const legalDests = g => { const m = new Map(); for (const mv of g.moves({ verbose: true })) { if (!m.has(mv.from)) m.set(mv.from, []); m.get(mv.from).push(mv.to); } return m; };
   const turnColor = g => g.turn() === "w" ? "white" : "black";
   let boardFen = null;                       // what is on the review board right now
+  window.__rvBoardFen = () => boardFen;
   const safeMove = (g, m) => { try { return g.move(m); } catch (e) { return null; } };
   function showBoard(g, last) {
     boardFen = g.fen();
