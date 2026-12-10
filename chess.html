@@ -2412,8 +2412,12 @@ function sfGo(fen){
   if(sfBusy){ sfQueued = fen; sf.postMessage("stop"); return; }   // finish the old search first
   sfBusy = true;
   sf.postMessage("position fen " + fen);
-  sf.postMessage("go infinite");          // keeps deepening until you move on, like Lichess/chess.com
+  // 🔍 lines shown (or the analysis board): keep deepening until you move on.
+  // Game review with 🔍 off: only the eval bar needs it, so stop at depth 18.
+  sfCapped = false; sf.postMessage("go infinite");
 }
+let sfCapped = false;
+const sfQuiet = () => typeof mode !== "undefined" && mode === "game" && !S.rvLines;
 function sfStop(){ sfFen = null; sfQueued = null; if(sf && sfBusy) sf.postMessage("stop"); }
 // infinite search: pause while the browser tab is in the background, pick up again when you come back
 let sfPaused = null;
@@ -2436,6 +2440,7 @@ function sfLine(line){
   const white = sfFen.split(" ")[1] === "w" ? 1 : -1;   // engine scores are from the side to move
   sfLines[mpv-1] = {type:sc[1], val:+sc[2]*white, pv, depth};
   if(mpv === 1) sfDepth = depth;
+  if(sfQuiet() && depth >= 18 && (mpv === SF_LINES || depth >= 19) && !sfCapped){ sfCapped = true; sf.postMessage("stop"); }
   renderEngineSoon();
 }
 let sfRaf = 0;
@@ -3421,7 +3426,13 @@ function setDrillMode(m){
 // ← only ever brings up the game summary (accuracy, move quality, game rating); it never leaves the game
 $("rvBack").onclick = () => setView(0);
 $("rvFav").onclick = () => { if(!curGame) return; S.gfav ||= {}; if(S.gfav[curGame.id]) delete S.gfav[curGame.id]; else S.gfav[curGame.id] = Date.now(); save(); gameSync(); };
-const rvLinesToggle = () => { S.rvLines = !S.rvLines; save(); document.querySelector("#drill .side").classList.toggle("lines", !!S.rvLines); $("rvLines").classList.toggle("on", !!S.rvLines); $("rvExplain").classList.toggle("on", !!S.rvLines); };
+// 🔍 off → let the search end (the eval bar keeps the last score); 🔍 on → search again without a limit
+function sfRetune(){
+  if(!sf || !sfFen) return;
+  if(sfQuiet()){ if(sfBusy && sfDepth >= 18 && !sfCapped){ sfCapped = true; sf.postMessage("stop"); } }
+  else if(!sfBusy){ const f = sfFen; sfFen = null; sfGo(f); }
+}
+const rvLinesToggle = () => { S.rvLines = !S.rvLines; save(); sfRetune(); document.querySelector("#drill .side").classList.toggle("lines", !!S.rvLines); $("rvLines").classList.toggle("on", !!S.rvLines); $("rvExplain").classList.toggle("on", !!S.rvLines); };
 $("rvLines").onclick = $("rvExplain").onclick = rvLinesToggle;
 $("rvNext").onclick = () => { if(viewIdx < positions.length - 1) setView(viewIdx + 1); };
 // Best: go back to the position before this move and play what Stockfish wanted instead
