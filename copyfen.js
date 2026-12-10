@@ -7,11 +7,10 @@
   const css = document.createElement("style");
   css.textContent = `
   .cfen-host { position: relative; }
-  .cfen-btn { position: absolute; top: 4px; right: 4px; z-index: 30; font: 600 11px system-ui, sans-serif;
-    padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: rgba(20,20,24,.82);
-    color: #fff; cursor: pointer; opacity: 0; transition: opacity .15s; pointer-events: auto; }
-  .cfen-host:hover > .cfen-btn, .cfen-btn:focus-visible, .cfen-btn.ok { opacity: .92; }
-  @media (hover: none) { .cfen-btn { opacity: .7; } }
+  .cfen-btn { position: absolute; top: 6px; right: 6px; z-index: 30; font: 700 13px system-ui, sans-serif;
+    padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,20,24,.85);
+    color: #fff; cursor: pointer; opacity: .55; transition: opacity .15s; pointer-events: auto; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .cfen-btn:hover, .cfen-host:hover > .cfen-btn, .cfen-btn:focus-visible, .cfen-btn.ok { opacity: 1; }
   .cfen-btn.ok { background: #2e7d32; border-color: #2e7d32; }`;
   document.head.appendChild(css);
 
@@ -56,14 +55,14 @@
     const host = el.parentElement || el;
     host.classList.add("cfen-host");
     const b = document.createElement("button");
-    b.type = "button"; b.className = "cfen-btn"; b.textContent = "📋 FEN"; b.title = "Copy this position as FEN";
+    b.type = "button"; b.className = "cfen-btn"; b.textContent = "📋 Copy FEN"; b.title = "Copy this position as FEN";
     ["pointerdown", "mousedown", "touchstart"].forEach(t => b.addEventListener(t, e => e.stopPropagation()));
     b.addEventListener("click", async e => {
       e.stopPropagation(); e.preventDefault();
       const f = fenOf(el); if (!f) return;
       const ok = await copy(f);
       b.textContent = ok ? "Copied ✓" : "Couldn't copy"; b.classList.toggle("ok", ok); b.title = f;
-      clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = "📋 FEN"; b.classList.remove("ok"); b.title = "Copy this position as FEN"; }, 1400);
+      clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = "📋 Copy FEN"; b.classList.remove("ok"); b.title = "Copy this position as FEN"; }, 1400);
     });
     host.appendChild(b);
   }
@@ -74,5 +73,12 @@
     }
   }
   setInterval(scan, 1000); scan();
+  // Chess Lab Review also has a 📋 FEN button next to the arrows
+  document.getElementById("rv-copyfen")?.addEventListener("click", async e => {
+    const btn = e.currentTarget, el = document.getElementById("review-board"), f = el && fenOf(el.__cg ? el : el.querySelector(".cg-wrap") || el);
+    if (!f) return;
+    const ok = await copy(f); const t = btn.textContent; btn.textContent = ok ? "Copied ✓" : "Couldn't copy";
+    setTimeout(() => { btn.textContent = t; }, 1400);
+  });
   window.__copyFen = el => fenOf(el);
 })();
