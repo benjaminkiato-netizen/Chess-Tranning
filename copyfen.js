@@ -1,5 +1,4 @@
-/* 📋 FEN on every board: hover a board and click the small button in its top-right corner
-   to copy the position. Boards mark themselves with el.__cg (the chessground api).
+/* FEN helpers for the 📋 FEN buttons (Chess Lab Review). Boards mark themselves with el.__cg (the chessground api).
    An exact FEN (castling, en passant, move numbers) is used when the page knows it and it
    matches the board; otherwise the FEN is built from the board itself. */
 (() => {
@@ -72,7 +71,7 @@
       if (t) decorate(t);
     }
   }
-  setInterval(scan, 1000); scan();
+  // the on-board "Copy FEN" button was removed at Dede's request; only the 📋 FEN buttons in the panels remain
   // Chess Lab Review also has a 📋 FEN button next to the arrows
   document.getElementById("rv-copyfen")?.addEventListener("click", async e => {
     const btn = e.currentTarget, el = document.getElementById("review-board"), f = el && fenOf(el.__cg ? el : el.querySelector(".cg-wrap") || el);
