@@ -2412,9 +2412,15 @@ function sfGo(fen){
   if(sfBusy){ sfQueued = fen; sf.postMessage("stop"); return; }   // finish the old search first
   sfBusy = true;
   sf.postMessage("position fen " + fen);
-  sf.postMessage("go depth " + SF_DEPTH);
+  sf.postMessage("go infinite");          // keeps deepening until you move on, like Lichess/chess.com
 }
 function sfStop(){ sfFen = null; sfQueued = null; if(sf && sfBusy) sf.postMessage("stop"); }
+// infinite search: pause while the browser tab is in the background, pick up again when you come back
+let sfPaused = null;
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden){ if(sf && sfBusy && sfFen){ sfPaused = sfFen; sfQueued = null; sf.postMessage("stop"); } }
+  else if(sfPaused){ const f = sfPaused; sfPaused = null; if(f === sfFen) setTimeout(() => sfGo(f), 50); }
+});
 function sfLine(line){
   if(line.startsWith("bestmove")){
     sfBusy = false;
@@ -2480,7 +2486,7 @@ function renderEngine(){
     setBar({type:"mate", val: g.turn()==="w" ? -0 : 0, over: g.turn()==="w" ? "b" : "w"}); return;
   }
   if(g && g.in_draw()){ L.innerHTML = '<p style="margin:0;font-weight:600">Draw.</p>'; $("engDepth").textContent = ""; setBar({type:"cp", val:0}); return; }
-  $("engDepth").textContent = sfDepth ? `depth ${sfDepth}/${SF_DEPTH}` : "thinking…";
+  $("engDepth").textContent = sfDepth ? `depth ${sfDepth}` : "thinking…";
   const lines = sfLines.filter(Boolean);
   const here = positions[viewIdx] && positions[viewIdx].fen === sfFen ? viewIdx : -1;
   L.innerHTML = lines.length ? lines.map((l,i) => `<div class="eng-line" role="button" tabindex="0" data-i="${i}">
