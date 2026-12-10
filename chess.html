@@ -63,6 +63,8 @@ button:disabled{opacity:.5;cursor:default}
 
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
+.row .done-act{display:inline-flex;gap:8px;align-items:center}
+.row.practice select{margin-left:8px;max-width:220px}
 .row:first-child{border-top:0}
 .row .name{font-weight:600;min-width:0}
 .row .sub{grid-column:1/-1;display:flex;align-items:center;gap:10px}
@@ -1539,12 +1541,25 @@ function renderHome(){
     const row = document.createElement("div");
     row.className = "row" + (done ? " done" : "");
     row.innerHTML = `<div class="name">Your daily puzzles with ${LABEL[th].toLowerCase()}${th === D.random ? ' <span class="tt rnd" title="Picked at random for today. A new one tomorrow.">Today\'s random</span>' : ""}${S.weekly && th === week().focus ? ' <span class="tt focus">This week\'s focus</span>' : ""}</div>
-      ${done ? '<span class="pill">Done</span>' : `<button class="${p.done?'':'primary'}" data-th="${th}">${p.done?'Continue':'Start'}</button>`}
+      ${done ? `<span class="done-act"><span class="pill">Done</span><button data-th="${th}" data-free="1" title="Keep practising this theme">Keep going</button></span>` : `<button class="${p.done?'':'primary'}" data-th="${th}">${p.done?'Continue':'Start'}</button>`}
       <div class="sub"><div class="bar"><i style="width:${Math.min(100,p.done/tg*100)}%"></i></div>
       <span class="num">${Math.min(p.done,tg)}/${tg}</span><span class="summary num" title="Solved without a mistake or hint">${p.clean} clean</span></div>`;
     list.appendChild(row);
   }
-  list.querySelectorAll("button[data-th]").forEach(b => b.onclick = () => startTheme(b.dataset.th));
+  // practise any theme, any time
+  S.practiceTheme ??= S.selected[0] || "fork";
+  const prow = document.createElement("div");
+  prow.className = "row practice";
+  const popts = Object.entries(THEMES).map(([g, items]) => `<optgroup label="${g}">` +
+    items.map(([k,l]) => `<option value="${k}" ${k===S.practiceTheme?"selected":""}>${l}</option>`).join("") + "</optgroup>").join("");
+  const pp = D.progress[S.practiceTheme];
+  prow.innerHTML = `<div class="name">Practise any theme <select id="practiceSel">${popts}</select></div>
+    <button class="primary" id="practiceGo">Play</button>
+    <div class="sub"><span class="summary">As many as you want. Doesn't change today's list${pp && !themesToday.includes(S.practiceTheme) && pp.done ? ` · ${pp.done} done today, ${pp.clean} clean` : ""}.</span></div>`;
+  list.appendChild(prow);
+  $("practiceSel").onchange = e => { S.practiceTheme = e.target.value; save(); renderHome(); };
+  $("practiceGo").onclick = () => startTheme(S.practiceTheme, true);
+  list.querySelectorAll("button[data-th]").forEach(b => b.onclick = () => startTheme(b.dataset.th, !!b.dataset.free));
   const all = themesToday.length && finished === themesToday.length;
   recordDay();
   const L = S.log[D.date] || {done: 0, target: 0}, xr = L.rated || 0, xu = L.rush || 0;
@@ -1986,7 +2001,14 @@ async function loadReplayPuzzle(){
     cur = {game:{pgn:p.game.pgn}, puzzle:p.puzzle}; setup(cur);
   }catch(e){ setStatus(e.message,"bad"); $("next").disabled=false; $("next").textContent="Try again"; }
 }
-function startTheme(th){ mode = "daily"; theme = th; show("drill"); loadNext(); }
+function countLabel(p, upcoming){
+  const tg = targetFor(theme), n = p.done + (upcoming ? 1 : 0);
+  if(!dailyThemes().includes(theme)) return `Practice · puzzle ${n}`;
+  return n > tg ? `Extra puzzle ${n - tg} (daily ${tg}/${tg} done)` : `Puzzle ${n} of ${tg}`;
+}
+// free = practice past the daily target (Keep going) or any theme you pick, not just today's
+let freePlay = false;
+function startTheme(th, free = false){ mode = "daily"; theme = th; freePlay = free; day().progress[th] ??= {done:0, clean:0}; save(); show("drill"); loadNext(); }
 
 /* ---------- failed puzzles ---------- */
 let mode = "daily", reviewList = [], reviewIdx = 0;
@@ -2026,10 +2048,10 @@ async function loadNext(){
     $("d-count").textContent = `Failed puzzle ${reviewIdx+1} of ${reviewList.length}`;
     cur = reviewList[reviewIdx]; setup(cur); return;
   }
-  const p = day().progress[theme];
-  if(p.done >= targetFor(theme)){ goTo(returnView); return; }
+  const p = day().progress[theme] ??= {done:0, clean:0};
+  if(p.done >= targetFor(theme) && !freePlay){ goTo(returnView); return; }
   $("d-theme").textContent = LABEL[theme];
-  $("d-count").textContent = `Puzzle ${p.done+1} of ${targetFor(theme)}`;
+  $("d-count").textContent = countLabel(p, true);
   setStatus("Loading puzzle…"); $("next").disabled = true; $("meta").innerHTML = "";
   try{
     cur = await fetchPuzzle(theme);
@@ -2717,9 +2739,11 @@ function complete(revealed){
   const left = targetFor(theme) - p.done;
   if(revealed) setStatus("That was the solution. Added to your failed puzzles to redo.", "");
   else setStatus(mistakes||helped ? "Solved, but not cleanly. Added to your failed puzzles to redo." : "Solved cleanly, first try.", mistakes||helped ? "" : "good");
-  $("d-count").textContent = `Puzzle ${p.done} of ${targetFor(theme)}`;
+  $("d-count").textContent = countLabel(p, false);
   $("next").disabled = false;
-  $("next").textContent = left > 0 ? "Next puzzle" : "Finish theme";
+  if(left <= 0) freePlay = true;   // set done: Next keeps going on the same theme
+  $("next").textContent = left > 0 ? "Next puzzle" : "Keep going ▸";
+  if(left === 0 && dailyThemes().includes(theme)) setStatus("Daily set done ✓ — keep going on the same theme, or go back whenever you like.", "good");
 }
 
 $("hint").onclick = () => { if(finished||!sol||intro) return; if(mode === "rated" && !ratedDone) ratedResult(false, "hint"); helped = true; hintSq = sol[step].slice(0,2); setStatus("Move the highlighted piece."); draw(); };
