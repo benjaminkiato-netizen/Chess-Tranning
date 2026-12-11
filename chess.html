@@ -64,6 +64,9 @@ button:disabled{opacity:.5;cursor:default}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
 .row .done-act{display:inline-flex;gap:8px;align-items:center}
+.gb-opp{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0 12px}
+.gb-opp summary{display:flex;justify-content:space-between;gap:12px;padding:10px 0;cursor:pointer;font-weight:600}
+.gb-opp .gm-row.gb{display:grid;grid-template-columns:90px 1fr 32px 80px 110px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;font-size:14px}
 .row.practice select{margin-left:8px;max-width:220px}
 .row:first-child{border-top:0}
 .row .name{font-weight:600;min-width:0}
@@ -1061,7 +1064,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
     </div>
     <div class="gm-bar">
       <div class="seg" id="gmFilter">
-        <button data-f="all" class="on">All</button><button data-f="win">Wins</button><button data-f="loss">Losses</button><button data-f="draw">Draws</button><button data-f="notes">With notes</button><button data-f="fav">♥ Favorites</button>
+        <button data-f="all" class="on">All</button><button data-f="win">Wins</button><button data-f="loss">Losses</button><button data-f="draw">Draws</button><button data-f="notes">With notes</button><button data-f="fav">♥ Favorites</button><button data-f="banned" title="Chess.com opponents whose accounts were closed for fair-play violations">🚫 Banned</button>
       </div>
       <span class="summary" id="gmCount"></span>
     </div>
@@ -3799,6 +3802,76 @@ async function loadLichessUser(user){
     if(!got.length) gEmptyWhy = await explainNoGames(user, raw);
     return got;
 }
+/* ---------- Chess.com opponents closed for fair play ----------
+   Each Chess.com opponent's profile is checked once (non-banned ones again after a week, since bans
+   come later). Games against banned accounts are kept in S.ccBan so the list keeps growing even
+   after those games drop out of the loaded list. */
+S.ccStat ??= {};   // username -> {s: status, t: when checked}
+S.ccBan ??= {};    // game id -> short summary of a game against a banned account
+let ccQ = [], ccBusy = false, ccTotal = 0, ccDone = 0;
+const CC_WEEK = 7 * 864e5;
+const ccIsBanned = st => /fair_play/.test(st || "");
+function ccOppOf(g){ const me = myColor(g), p = me === "w" ? g.players.black : g.players.white; return p?.user?.name || ""; }
+function ccKeep(g){
+  const me = myColor(g), opp = me === "w" ? g.players.black : g.players.white;
+  S.ccBan[g.id] = {id: g.id, opp: opp.user.name, oppRating: opp.rating, me, res: outcome(g, me), date: g.createdAt,
+    speed: g.speed, url: g.url, tc: g.clock ? (g.clock.initial >= 60 ? g.clock.initial / 60 + " min" : g.clock.initial + " sec") + (g.clock.increment ? " +" + g.clock.increment : "") : (g.speed || ""),
+    moves: Math.ceil((g.moves || "").split(" ").filter(Boolean).length / 2)};
+}
+function ccBanScan(all){
+  const cc = (all || []).filter(g => isCC(g));
+  for(const g of cc){ const u = ccOppOf(g).toLowerCase(); if(u && ccIsBanned(S.ccStat[u]?.s) && !S.ccBan[g.id]) ccKeep(g); }
+  const want = [...new Set(cc.map(g => ccOppOf(g).toLowerCase()).filter(Boolean))]
+    .filter(u => { const st = S.ccStat[u]; return !st || (!ccIsBanned(st.s) && Date.now() - st.t > CC_WEEK); })
+    .filter(u => !ccQ.includes(u));
+  if(!want.length) return;
+  ccQ.push(...want); ccTotal += want.length;
+  if(!ccBusy) ccNext();
+}
+async function ccNext(){
+  if(!ccQ.length){ ccBusy = false; ccTotal = ccDone = 0; save(); if(gFilter === "banned") renderGames(); return; }
+  ccBusy = true;
+  const u = ccQ.shift();
+  try{
+    const r = await fetch(`${CC}/player/${encodeURIComponent(u)}`);
+    if(r.status === 429){ ccQ.unshift(u); setTimeout(ccNext, 30000); return; }
+    if(r.ok){
+      const j = await r.json(); S.ccStat[u] = {s: j.status || "", t: Date.now()};
+      if(ccIsBanned(j.status)) for(const g of (gList || []).filter(g => isCC(g) && ccOppOf(g).toLowerCase() === u)) ccKeep(g);
+    } else if(r.status === 404 || r.status === 410) S.ccStat[u] = {s: "gone", t: Date.now()};
+  }catch(e){ /* offline: try again next time */ }
+  ccDone++;
+  if(ccDone % 10 === 0) save();
+  if(gFilter === "banned") renderBanned($("gmList"));
+  setTimeout(ccNext, 250);
+}
+function renderBanned(list){
+  const rows = Object.values(S.ccBan);
+  const by = {};
+  for(const r of rows){ const k = r.opp.toLowerCase(); (by[k] ||= {name: r.opp, games: []}).games.push(r); }
+  const opps = Object.values(by).sort((a, b) => Math.max(...b.games.map(x => x.date)) - Math.max(...a.games.map(x => x.date)));
+  const checking = ccBusy && ccTotal ? `<p class="summary">Checking your Chess.com opponents… ${ccDone}/${ccTotal}</p>` : "";
+  const nCheck = Object.keys(S.ccStat).length;
+  if(!opps.length){
+    list.innerHTML = checking + `<p class="summary">${nCheck ? `None of the ${nCheck} Chess.com opponents checked so far has been closed for fair play.` : "Load your Chess.com games and your opponents get checked here."} Games against accounts that get banned later show up here automatically.</p>`;
+    return;
+  }
+  let w = 0, d = 0, l = 0; rows.forEach(r => r.res === "win" ? w++ : r.res === "loss" ? l++ : d++);
+  list.innerHTML = checking + `<p class="summary"><b class="num">${opps.length}</b> opponent${opps.length === 1 ? "" : "s"} closed for fair-play violations · <b class="num">${rows.length}</b> game${rows.length === 1 ? "" : "s"} against them: <b class="num">${w}</b> won, <b class="num">${d}</b> drawn, <b class="num">${l}</b> lost</p>` +
+    opps.map(o => {
+      const gw = o.games.filter(x => x.res === "win").length, gl = o.games.filter(x => x.res === "loss").length, gd = o.games.length - gw - gl;
+      const games = o.games.sort((a, b) => b.date - a.date).map(x => `<div class="gm-row gb" data-id="${x.id}" data-url="${esc(x.url || "")}" role="button" tabindex="0">
+          <span>${esc(x.tc)}</span><span>You played ${x.me === "w" ? "White" : "Black"} vs <b>${esc(x.opp)}</b> <span class="num muted">(${x.oppRating ?? "?"})</span></span>
+          <i class="gh-badge ${x.res}">${x.res === "win" ? "+" : x.res === "loss" ? "−" : "="}</i>
+          <span class="num muted">${x.moves} moves</span><span class="muted">${new Date(x.date).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"})}</span></div>`).join("");
+      return `<details class="gb-opp"><summary><span class="gb-name">🚫 <a href="https://www.chess.com/member/${encodeURIComponent(o.name)}" target="_blank" rel="noopener">${esc(o.name)}</a></span>
+        <span class="muted">${o.games.length} game${o.games.length === 1 ? "" : "s"} · ${gw} W ${gd} D ${gl} L</span></summary>${games}</details>`;
+    }).join("");
+  list.querySelectorAll(".gb").forEach(r => r.onclick = () => {
+    const g = (gList || []).find(x => x.id === r.dataset.id);
+    if(g) openGame(g); else if(r.dataset.url) window.open(r.dataset.url, "_blank", "noopener");
+  });
+}
 function renderGames(){
   try { renderLog(); } catch(e){ console.warn(e); }
   const list = $("gmList");
@@ -3824,6 +3897,8 @@ function renderGames(){
       (accN ? ` · average accuracy <b class="num">${Math.round(accSum/accN)}%</b> over ${accN} analysed` : "")
     : (gEmptyWhy || "No games found for those time controls.");
   if(hiddenAI) $("gmSummary").innerHTML += ` <span class="muted">· ${hiddenAI} game${hiddenAI === 1 ? "" : "s"} vs Stockfish hidden</span>`;
+  ccBanScan(gAll);
+  if(gFilter === "banned"){ $("gmCount").textContent = ""; renderBanned(list); return; }
   const shown = gList.filter(g => gFilter === "all" ? true
     : gFilter === "notes" ? !!(S.gnotes[g.id]?.note || Object.keys(S.gnotes[g.id]?.moves||{}).length)
     : gFilter === "fav" ? !!S.gfav?.[g.id]
