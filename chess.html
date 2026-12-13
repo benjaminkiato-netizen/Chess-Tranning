@@ -4582,8 +4582,10 @@ async function sfRun(fens, job, onStep){
     else if(ch.in_draw()) res.push({eval:0, pv:[]});
     else {
       const p = waitFor(s => s.startsWith("bestmove"));
-      w.postMessage("position fen " + fen); w.postMessage("go depth " + LOCAL_DEPTH);
-      const lines = await p;
+      // depth 16, but never more than 4 s on one position (and a watchdog in case the engine goes quiet)
+      w.postMessage("position fen " + fen); w.postMessage("go depth " + LOCAL_DEPTH + " movetime 4000");
+      const dog = setTimeout(() => w.postMessage("stop"), 8000);
+      const lines = await p; clearTimeout(dog);
       const top = {};   // last reported line for each of the top 3 moves
       for(const l of lines) if(l.startsWith("info") && l.includes(" score ") && l.includes(" pv ")) top[+(l.match(/ multipv (\d+)/)||[,1])[1]] = l;
       const sgn = fen.split(" ")[1] === "w" ? 1 : -1;
@@ -5187,24 +5189,34 @@ async function snAnalyseBatch(force){
   const games = await snCheckNew(), pick = snNextPick(games);
   if(!pick.length){ snRenderCollect("No new games since your last batch yet."); return; }
   if(pick.length < SN_BATCH && !force){ snRenderCollect(); return; }
-  const job = snJob = {total: pick.length, i: 0, cancel: false, found: 0, game: null, pct: 0};
+  // several games at once: the engine uses one core per game, so use the spare cores (up to 4)
+  const lanes = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, pick.length));
+  const job = snJob = {total: pick.length, i: 0, done: 0, cancel: false, found: 0, game: null, pct: 0, run: new Map(), lanes, failed: false};
   snRenderCollect();
-  for(const g of pick){
-    if(job.cancel) break;
-    job.i++; job.game = g; job.pct = 0;
-    let A = gAnalysis(g);
-    if(!A){
-      const fens = [], moves = [null], c = g.initialFen ? new Chess(g.initialFen) : new Chess(); fens.push(c.fen());
-      for(const san of g.moves.split(" ").filter(Boolean)){ const m = c.move(san, {sloppy:true}); if(!m) break; fens.push(c.fen()); moves.push([m.from, m.to]); }
-      const sj = {done:0, total:fens.length, get cancel(){ return job.cancel; }, set cancel(v){ job.cancel = v; }};
-      const res = await sfRun(fens, sj, () => { job.pct = sj.done / fens.length; if(sj.done % 4 === 0) snRenderCollect(); });
-      if(!res){ if(sj.noEngine){ snJob = null; snRenderCollect("Couldn't start the engine in this browser."); return; } break; }
-      storeAnalysis(g.id, fens, moves, res);
-      A = gAnalysis(g);
+  let next = 0;
+  const lane = async () => {
+    while(!job.cancel && !job.failed && next < pick.length){
+      const g = pick[next++];
+      job.i = next; job.game = g;
+      let A = gAnalysis(g);
+      if(!A){
+        const fens = [], moves = [null], c = g.initialFen ? new Chess(g.initialFen) : new Chess(); fens.push(c.fen());
+        for(const san of g.moves.split(" ").filter(Boolean)){ const m = c.move(san, {sloppy:true}); if(!m) break; fens.push(c.fen()); moves.push([m.from, m.to]); }
+        const sj = {done:0, total:fens.length, get cancel(){ return job.cancel; }, set cancel(v){ job.cancel = v; }};
+        job.run.set(g.id, {g, sj});
+        const res = await sfRun(fens, sj, () => { if(sj.done % 4 === 0) snRenderCollect(); });
+        job.run.delete(g.id);
+        if(!res){ if(sj.noEngine) job.failed = true; break; }
+        storeAnalysis(g.id, fens, moves, res);
+        A = gAnalysis(g);
+      }
+      if(A){ if(!S.sn.done[g.id]) job.found += snCollectGame(g, A); snGameStats(g, A); S.sn.games[g.id].site = g.site === "chesslab" ? "chesslab" : isCC(g) ? "chesscom" : "lichess"; S.sn.games[g.id].speed = g.speed; }
+      job.done++;
+      save(); snRenderCollect(); snRenderSummary();
     }
-    if(A){ if(!S.sn.done[g.id]) job.found += snCollectGame(g, A); snGameStats(g, A); S.sn.games[g.id].site = g.site === "chesslab" ? "chesslab" : isCC(g) ? "chesscom" : "lichess"; S.sn.games[g.id].speed = g.speed; }
-    save(); snRenderCollect(); snRenderSummary();
-  }
+  };
+  await Promise.all(Array.from({length: lanes}, lane));
+  if(job.failed){ snJob = null; snRenderCollect("Couldn't start the engine in this browser."); return; }
   snJob = null;
   if(job.cancel){ save(); snRenderCollect("Stopped. Games analysed so far are kept; click again to finish the batch."); return; }
   const ids = pick.map(g => g.id).filter(id => S.sn.games[id]), dates = pick.map(g => g.createdAt || 0);
@@ -5214,7 +5226,7 @@ async function snAnalyseBatch(force){
   snRenderSummary(); snRenderSet(); snRenderLeaks(); snRenderProgress();
 }
 function snRenderCollect(msg){
-  if($("snTabBatches")) $("snTabBatches").textContent = snJob ? `Batches ⏳ ${snJob.i}/${snJob.total}` : "Batches";
+  if($("snTabBatches")) $("snTabBatches").textContent = snJob ? `Batches ⏳ ${snJob.done}/${snJob.total}` : "Batches";
   const it = Object.values(S.sn.items), j = snJob, B = S.sn.batches, next = B.length + 1, p = S.sn.pending;
   const have = p ? p.count : null;
   $("snCollect").innerHTML = `<div class="eyebrow">Batches of ${SN_BATCH} games · all your Lichess + Chess.com accounts + Chess Lab Spar games</div>
@@ -5223,8 +5235,9 @@ function snRenderCollect(msg){
       <div class="sn-stat"><b>${it.filter(x => x.kind !== "missed").length}</b><span>mistakes</span></div>
       <div class="sn-stat"><b>${it.filter(x => x.kind === "missed").length}</b><span>missed wins</span></div>
     </div>
-    ${j ? `<div class="sn-note">Batch ${next}: analysing game ${j.i} of ${j.total}${j.game ? ` (vs ${esc(playerName(myColor(j.game) === "w" ? j.game.players.black : j.game.players.white))})` : ""}…</div>
-      <div class="sn-prog"><i style="width:${Math.round(((j.i - 1) + j.pct) / j.total * 100)}%"></i></div>
+    ${j ? `<div class="sn-note">Batch ${next}: <b>${j.done}</b> of ${j.total} games done${j.lanes > 1 ? ` · ${j.lanes} at a time` : ""}</div>
+      ${[...j.run.values()].map(({g, sj}) => `<div class="sn-note">vs ${esc(playerName(myColor(g) === "w" ? g.players.black : g.players.white))}: move ${Math.ceil(sj.done / 2)} of ${Math.ceil(sj.total / 2)}</div>`).join("")}
+      <div class="sn-prog"><i style="width:${Math.round((j.done + [...j.run.values()].reduce((a, {sj}) => a + sj.done / sj.total, 0)) / j.total * 100)}%"></i></div>
       <div class="sn-row"><button id="snStop">Stop</button></div>`
     : B.length && have != null && have < SN_BATCH ? `
       <div class="sn-note"><b>Batch ${next}:</b> ${have} / ${SN_BATCH} new games since batch ${B.length}</div>
