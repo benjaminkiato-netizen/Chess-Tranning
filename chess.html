@@ -5406,6 +5406,7 @@ function snRenderSet(){
   if($("snRestart")) $("snRestart").onclick = () => { if(confirm("Start this list again from the first position?")){ snPz = null; snStartPile("todo", null, true); } };
 }
 // positions saved before "prev" existed: work out the opponent's last move from the game, when we have it
+let snPrevTried = false;
 function snBackfillPrev(games){
   const need = {}; for(const it of Object.values(S.sn.items)) if(it.prev === undefined) (need[it.gid] ||= []).push(it);
   let n = 0;
@@ -5422,6 +5423,11 @@ function snNext(){
   if(r.i >= r.order.length){ snFinish(); return; }
   const it = S.sn.items[r.order[r.i]]; if(!it || it.before <= SN_LOST || it.solved){ r.i++; snNext(); return; }
   if(it.prev === undefined) snBackfillPrev([...(gList || []), ...(typeof sparGames === "function" ? sparGames() : [])]);
+  // still unknown: reload your games in the background once (same as "Check for new games") to fill them all in
+  if(it.prev === undefined && !snPrevTried && !snJob){
+    snPrevTried = true;
+    snCheckNew().then(() => { if(snPz && snPz.it === it && it.prev && !snPz.lastMove){ snPz.lastMove = it.prev; snDraw(); } }).catch(() => {});
+  }
   snPz = {it, pos: r.i, game: new Chess(it.fen), solved: false, failed: false, t0: performance.now(), lastMove: it.prev || null};
   snRunCard(); snDraw(); snRenderSet(); snCg.setAutoShapes(snPlayedArrow(it));
   if(it.type === "mate"){
