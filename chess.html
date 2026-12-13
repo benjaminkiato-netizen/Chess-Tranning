@@ -5009,9 +5009,9 @@ function snType(fen, best, played, prev, me, phase, after, line){
 }
 // pull the drill positions out of one analysed game
 function snCollectGame(g, A, onlyNew, onlyK){
-  const me = myColor(g), sans = g.moves.split(" ").filter(Boolean), fens = [];
+  const me = myColor(g), sans = g.moves.split(" ").filter(Boolean), fens = [], mvs = [];
   const c = g.initialFen ? new Chess(g.initialFen) : new Chess(); fens.push(c.fen());
-  for(const san of sans){ if(!c.move(san, {sloppy:true})) break; fens.push(c.fen()); }
+  for(const san of sans){ const m = c.move(san, {sloppy:true}); if(!m) break; fens.push(c.fen()); mvs.push([m.from, m.to]); }
   const opp = me === "w" ? g.players.black : g.players.white;
   const bad = e => e?.judgment && (e.judgment.name === "Mistake" || e.judgment.name === "Blunder");
   let n = 0;
@@ -5028,7 +5028,8 @@ function snCollectGame(g, A, onlyNew, onlyK){
     S.sn.items[`${g.id}:${k}`] = {before, solved: old?.solved || null, bestT: old?.bestT ?? null, tries: old?.tries || 0, id:`${g.id}:${k}`, fen, best:e.best, line:e.variation || "", played:sans[k-1],
       kind: missed ? "missed" : e.judgment.name.toLowerCase(), type: snType(fen, e.best, sans[k-1], prev, me, phase, e, e.variation), phase,
       opening: g.opening?.name ? g.opening.name.split(":")[0] : "", gid:g.id, link: gameUrl(g, me, k),
-      label: moveLabelOf(fen, sans[k-1]), date: g.createdAt || Date.now(), vs: playerName(opp), bot: computerOpp(g)};
+      label: moveLabelOf(fen, sans[k-1]), date: g.createdAt || Date.now(), vs: playerName(opp), bot: computerOpp(g),
+      prev: k >= 2 ? mvs[k-2] : null};   // the opponent's move just before, shown on the board
     n++;
   }
   S.sn.done[g.id] = Date.now();
@@ -5179,6 +5180,7 @@ function snNextPick(games){
 async function snCheckNew(){
   snRenderCollect("Checking Lichess and Chess.com for new games…");
   const {games, errs} = await snLoadAll();
+  snBackfillPrev(games);
   S.sn.pending = {count: snNextPick(games).length, at: Date.now()}; save();
   snRenderCollect(errs.length ? "Some games didn't load: " + errs.join(" · ") : "");
   return games;
@@ -5403,11 +5405,24 @@ function snRenderSet(){
   };
   if($("snRestart")) $("snRestart").onclick = () => { if(confirm("Start this list again from the first position?")){ snPz = null; snStartPile("todo", null, true); } };
 }
+// positions saved before "prev" existed: work out the opponent's last move from the game, when we have it
+function snBackfillPrev(games){
+  const need = {}; for(const it of Object.values(S.sn.items)) if(it.prev === undefined) (need[it.gid] ||= []).push(it);
+  let n = 0;
+  for(const g of games || []){
+    const its = need[g.id]; if(!its || !g.moves) continue;
+    const c = g.initialFen ? new Chess(g.initialFen) : new Chess(), mvs = [];
+    for(const san of g.moves.split(" ").filter(Boolean)){ const m = c.move(san, {sloppy:true}); if(!m) break; mvs.push([m.from, m.to]); }
+    for(const it of its){ const k = +it.id.split(":").pop(); it.prev = k >= 2 && mvs[k-2] ? mvs[k-2] : null; n++; }
+  }
+  if(n) save();
+}
 function snNext(){
   const r = snRun(); if(!r) return;
   if(r.i >= r.order.length){ snFinish(); return; }
   const it = S.sn.items[r.order[r.i]]; if(!it || it.before <= SN_LOST || it.solved){ r.i++; snNext(); return; }
-  snPz = {it, pos: r.i, game: new Chess(it.fen), solved: false, failed: false, t0: performance.now(), lastMove: null};
+  if(it.prev === undefined) snBackfillPrev([...(gList || []), ...(typeof sparGames === "function" ? sparGames() : [])]);
+  snPz = {it, pos: r.i, game: new Chess(it.fen), solved: false, failed: false, t0: performance.now(), lastMove: it.prev || null};
   snRunCard(); snDraw(); snRenderSet(); snCg.setAutoShapes(snPlayedArrow(it));
   if(it.type === "mate"){
     snPz.expect = it.best; snPz.userMoves = 0;
@@ -5479,7 +5494,7 @@ async function snTry(from, to){
     z.view = 1; snView(z, 1); snShowWhy(z);
   } else {
     z.failed = true; r.i = z.pos + 1; const note = snPileResult(it, false, dt); save();
-    g.undo(); z.lastMove = null; z.view = 0;
+    g.undo(); z.lastMove = z.it.prev || null; z.view = 0;
     const bm = z.sans[0] || it.best;
     $("snPrompt").innerHTML = `<span class="bad">✗ Not this time.</span> Best was <b>${esc(bm)}</b>. In the game you played ${esc(it.played)}. ${note} ${snLineHtml(z)}`;
     snDraw(to); snRunCard();
@@ -5633,7 +5648,7 @@ async function snMateTry(z, m, uci, dt){
   // the engine's own move is trusted even if a short search hasn't re-found the (long) mate yet
   const stillMate = res && (expected || (res.mate !== null && res.mate < 0));   // the side to move (your opponent) is getting mated
   if(!stillMate){
-    g.undo(); z.lastMove = null;
+    g.undo(); z.lastMove = z.it.prev || null;
     let best = null; try { best = (await SFQ.eval(g.fen(), 1000)).best; } catch(e){}
     if(snPz !== z) return;
     finish(false); z.busy = false;
