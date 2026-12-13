@@ -24,6 +24,7 @@
     { id: 'taupe', name: 'Taupe', l: '#f2e2c9', d: '#7d6d61' },
     { id: 'amber', name: 'Amber', l: '#d29141', d: '#6a6f52' },
     { id: 'lemon', name: 'Lemon', l: '#feef51', d: '#6ca7ac' },
+    { id: 'linen', name: 'Linen', l: '#ebddb6', d: '#908f91', tex: 'linen' },   // cream and grey with a woven cloth texture
   ];
   const SETS = [
     { id: 'classic', name: 'Classic' },   // the site's original pieces
@@ -39,6 +40,7 @@
     const t = THEMES.find((x) => x.id === id) || THEMES[0];
     const s = document.documentElement.style;
     s.setProperty('--sq-l', t.l); s.setProperty('--sq-d', t.d);
+    document.documentElement.classList.toggle('bt-tex', !!t.tex);   // cloth texture over the squares
     document.querySelectorAll('.bt-swatch[data-id]').forEach((b) => b.classList.toggle('on', b.dataset.id === t.id));
   }
   function applyPieces(set) {
@@ -88,7 +90,7 @@
       document.head.appendChild(css);
       d = document.createElement('dialog'); d.id = 'bt-dialog';
       d.innerHTML = `<h2>Board</h2><div class="bt-grid">${THEMES.map((t) =>
-        `<button class="bt-swatch" data-id="${t.id}"><i style="${checker(t)}"></i>${t.name}</button>`).join('')}</div>
+        `<button class="bt-swatch" data-id="${t.id}"><i class="${t.tex ? "bt-tex-" + t.tex : ""}" style="${checker(t)}"></i>${t.name}</button>`).join('')}</div>
         <h2>Pieces</h2><div class="bt-grid">${SETS.map((s) =>
         `<button class="bt-swatch" data-set="${s.id}"><span class="bt-pcs"><span><img alt="" src="${pieceUrl('wn', s.id)}"></span><span><img alt="" src="${pieceUrl('bk', s.id)}"></span></span>${s.name}</button>`).join('')}</div>
         <h2>Finish</h2><div class="bt-grid">${[['worn', 'Worn'], ['clean', 'Clean']].map(([id, name]) =>
@@ -146,6 +148,17 @@
 <filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="2"/>
 <feColorMatrix values="0 0 0 0 .18 0 0 0 0 .14 0 0 0 0 .1 0 5 0 0 -3.3"/></filter>
 <rect width="600" height="600" filter="url(#m)"/><rect width="600" height="600" filter="url(#s)"/><rect width="600" height="600" filter="url(#g)"/></svg>`;
+  /* cloth texture (Linen board): a grey texture laid over the square colours with overlay blending,
+     one tile per 2×2 squares so it lines up with the checkerboard; the dust layer is left off for it */
+  const tex = document.createElement('style');
+  const texUrl = new URL('chess-lab/textures/linen.png?v=1', document.currentScript ? document.currentScript.src : location.href).href;
+  tex.textContent = `
+    html.bt-tex cg-board{background-image:url("${texUrl}"),conic-gradient(var(--sq-d) 0 25%,transparent 0 50%,var(--sq-d) 0 75%,transparent 0) !important;
+      background-size:25% 25%,25% 25% !important;background-blend-mode:overlay,normal !important;background-color:var(--sq-l) !important}
+    html.bt-tex .sq, html.bt-tex .mb i{background-image:url("${texUrl}");background-size:200% 200%;background-blend-mode:overlay}
+    html.bt-tex cg-board::before, html.bt-tex .op-board::before, html.bt-tex .board:not(.cgb)::after, html.bt-tex .mb::after{display:none}
+    .bt-swatch i.bt-tex-linen{background-image:url("${texUrl}"),conic-gradient(#908f91 0 25%,transparent 0 50%,#908f91 0 75%,transparent 0) !important;background-size:50% 50%,50% 50% !important;background-blend-mode:overlay,normal}`;
+  document.head.appendChild(tex);
   const wear = document.createElement('style');
   wear.textContent = `
     :root{--bt-dust:url("${new URL('chess-lab/textures/dust.jpg?v=1', document.currentScript ? document.currentScript.src : location.href).href}")}
