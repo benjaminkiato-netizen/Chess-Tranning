@@ -64,6 +64,9 @@ button:disabled{opacity:.5;cursor:default}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
 .row .done-act{display:inline-flex;gap:8px;align-items:center}
+#gmOpen{max-width:340px}
+.gm-bar #gmCount{margin-left:auto}
+#gmOpen.on{border-color:var(--accent);color:var(--text)}
 
 .row.practice select{margin-left:8px;max-width:220px}
 .row:first-child{border-top:0}
@@ -1064,6 +1067,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
       <div class="seg" id="gmFilter">
         <button data-f="all" class="on">All</button><button data-f="win">Wins</button><button data-f="loss">Losses</button><button data-f="draw">Draws</button><button data-f="notes">With notes</button><button data-f="fav">♥ Favorites</button><button data-f="banned" title="Chess.com opponents whose accounts were closed for fair-play violations">🚫 Banned</button>
       </div>
+      <select id="gmOpen" title="Show only games with this opening"><option value="">All openings</option></select>
       <span class="summary" id="gmCount"></span>
     </div>
     <div class="gm-list" id="gmList"></div>
@@ -3919,7 +3923,16 @@ function renderGames(){
   if(hiddenAI) $("gmSummary").innerHTML += ` <span class="muted">· ${hiddenAI} game${hiddenAI === 1 ? "" : "s"} vs Stockfish hidden</span>`;
   ccBanScan(gAll);
   if(gFilter === "banned"){ $("gmCount").textContent = ""; renderBanned(list); return; }
-  const shown = gList.filter(g => gFilter === "all" ? true
+  // opening filter: families (the part before ":"), most played first, with your score in each
+  const fam = g => (g.opening?.name || "").split(":")[0].trim() || "Unknown opening";
+  { const cnt = {};
+    for(const g of gList){ const f = fam(g), o = outcome(g, myColor(g)); const c = cnt[f] ||= {n:0, pts:0}; c.n++; c.pts += o === "win" ? 1 : o === "draw" ? .5 : 0; }
+    if(S.gOpen && !cnt[S.gOpen]) S.gOpen = "";
+    $("gmOpen").innerHTML = `<option value="">All openings (${gList.length})</option>` + Object.entries(cnt).sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]))
+      .map(([f, c]) => `<option value="${esc(f)}" ${f === S.gOpen ? "selected" : ""}>${esc(f)} · ${c.n} game${c.n === 1 ? "" : "s"} · ${Math.round(100 * c.pts / c.n)}%</option>`).join("");
+    $("gmOpen").classList.toggle("on", !!S.gOpen);
+  }
+  const shown = gList.filter(g => !S.gOpen || fam(g) === S.gOpen).filter(g => gFilter === "all" ? true
     : gFilter === "notes" ? !!(S.gnotes[g.id]?.note || Object.keys(S.gnotes[g.id]?.moves||{}).length)
     : gFilter === "fav" ? !!S.gfav?.[g.id]
     : outcome(g, myColor(g)) === gFilter);
@@ -4748,6 +4761,7 @@ $("gmFilter").querySelectorAll("button").forEach(b => b.onclick = () => {
   $("gmFilter").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
   renderGames();
 });
+$("gmOpen").onchange = e => { S.gOpen = e.target.value; save(); renderGames(); };
 
 if(typeof Chess === "undefined"){
   document.querySelector(".wrap").insertAdjacentHTML("afterbegin",'<p class="err">The chess library didn\'t load. Check your internet connection and reload.</p>');
