@@ -64,6 +64,22 @@ button:disabled{opacity:.5;cursor:default}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
 .row .done-act{display:inline-flex;gap:8px;align-items:center}
+.pfolder{position:relative;margin-top:22px;background:linear-gradient(180deg,#3b3424,#2c271b);border:1px solid #5a4d2e;border-radius:0 12px 12px 12px}
+.pfolder::before{content:"";position:absolute;left:-1px;top:-16px;width:150px;height:16px;background:#3b3424;border:1px solid #5a4d2e;border-bottom:0;border-radius:10px 10px 0 0}
+.pf-head{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;padding:16px 18px;text-align:left;color:#f1e7cf;cursor:pointer;font:inherit}
+.pf-head .summary{color:#cbbd98}
+.pf-head:hover{background:rgba(255,255,255,.03)}
+.pf-ic{font-size:34px;line-height:1}
+.pf-t{display:flex;flex-direction:column;gap:3px;flex:1}
+.pf-t b{font-size:17px}
+.pf-chev{color:var(--muted);transition:transform .2s;font-size:14px}
+.pfolder.open .pf-chev{transform:rotate(90deg)}
+.pf-files{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;padding:2px 14px 16px}
+.pf-file{display:flex;align-items:center;gap:10px;background:#f3ecd9;color:#2a2418;border-radius:6px;padding:9px 10px;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.pf-file .pf-doc{font-size:18px}
+.pf-file .pf-name{flex:1;font-weight:600;font-size:14px;min-width:0;line-height:1.25}
+.pf-file .pf-n{background:#c0392b;color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.pf-file button{padding:4px 10px;font-size:13px}
 #asToasts{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:440px}
 .as-toast{display:flex;align-items:center;gap:10px;background:var(--panel,#1d211f);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px;transition:opacity .4s,transform .4s}
 .as-toast.out{opacity:0;transform:translateY(8px)}
@@ -1324,8 +1340,15 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
     <div class="list" id="list"></div>
 
     <div id="failedWrap" class="col" hidden>
-      <div><div class="eyebrow">Redo</div><h2>Failed puzzles</h2></div>
-      <div class="list" id="failedList"></div>
+      <div class="eyebrow">Redo</div>
+      <div class="pfolder" id="pfolder">
+        <button class="pf-head" id="pfHead" aria-expanded="false">
+          <span class="pf-ic" id="pfIc">📁</span>
+          <span class="pf-t"><b>Failed puzzles</b><span class="summary" id="pfSum"></span></span>
+          <span class="pf-chev">▸</span>
+        </button>
+        <div class="pf-files" id="failedList" hidden></div>
+      </div>
     </div>
 
     <details id="setup">
@@ -2041,12 +2064,16 @@ function renderFailed(){
   const themes = Object.keys(S.failed).filter(k => S.failed[k].length);
   $("failedWrap").hidden = !themes.length;
   const list = $("failedList"); list.innerHTML = "";
-  for(const th of themes){
+  // a folder: closed it shows the total, open it lists one "file" per theme
+  const total = themes.reduce((a, th) => a + S.failed[th].length, 0), open = !!S.failedOpen;
+  $("pfSum").textContent = `${total} puzzle${total===1?"":"s"} in ${themes.length} theme${themes.length===1?"":"s"} · solve one cleanly to clear it`;
+  $("pfIc").textContent = open ? "📂" : "📁";
+  $("pfolder").classList.toggle("open", open); $("pfHead").setAttribute("aria-expanded", open); list.hidden = !open;
+  $("pfHead").onclick = () => { S.failedOpen = !S.failedOpen; save(); renderFailed(); };
+  for(const th of themes.sort((a, b) => S.failed[b].length - S.failed[a].length)){
     const n = S.failed[th].length;
-    const row = document.createElement("div"); row.className = "row";
-    row.innerHTML = `<div class="name">Failed ${LABEL[th]?.toLowerCase() ?? th} puzzles</div>
-      <button data-redo="${th}">Redo ${n}</button>
-      <div class="sub"><span class="summary">${n} puzzle${n===1?"":"s"} waiting. Solve one with no mistakes or hints to clear it.</span></div>`;
+    const row = document.createElement("div"); row.className = "pf-file";
+    row.innerHTML = `<span class="pf-doc">🧩</span><span class="pf-name">${esc(LABEL[th] ?? th)}</span><span class="pf-n num">${n}</span><button data-redo="${th}">Redo</button>`;
     list.appendChild(row);
   }
   list.querySelectorAll("button[data-redo]").forEach(b => b.onclick = () => startReview(b.dataset.redo));
