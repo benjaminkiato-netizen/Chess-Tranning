@@ -67,9 +67,10 @@
   // the square fills with the colour, a big icon covers the piece and a label pops above it, then it fades.
   const FLASH = {
     brilliant: { bg: "#19aaa4", icon: "!!", label: "Brilliant" },
-    great: { bg: "#2f7fd1", icon: "!", label: "Great" }
+    great: { bg: "#2f7fd1", icon: "!", label: "Great" },
+    blunder: { bg: "#cc3333", icon: "??", label: "Blunder" }
   };
-  const KIND = { brill: "brilliant", brilliant: "brilliant", only: "great", great: "great" };
+  const KIND = { brill: "brilliant", brilliant: "brilliant", only: "great", great: "great", blun: "blunder", blunder: "blunder" };
   let css = false, lastKey = new WeakMap();
   function addCss() {
     if (css) return; css = true;
