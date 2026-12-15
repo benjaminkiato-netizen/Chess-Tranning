@@ -64,6 +64,12 @@ button:disabled{opacity:.5;cursor:default}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
 .row .done-act{display:inline-flex;gap:8px;align-items:center}
+#asToasts{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:440px}
+.as-toast{display:flex;align-items:center;gap:10px;background:var(--panel,#1d211f);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px;transition:opacity .4s,transform .4s}
+.as-toast.out{opacity:0;transform:translateY(8px)}
+.as-toast > div{flex:1}
+.as-toast .as-open{white-space:nowrap;font-size:13px;padding:5px 9px}
+.as-toast .as-x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:0 2px}
 #gmOpen{max-width:340px}
 .gm-bar #gmCount{margin-left:auto}
 #gmOpen.on{border-color:var(--accent);color:var(--text)}
@@ -3670,6 +3676,91 @@ const CC = "https://api.chess.com/pub";
 const CC_STATUS = {checkmated:"mate", resigned:"resign", timeout:"outoftime", abandoned:"timeout", stalemate:"stalemate",
   agreed:"draw", repetition:"draw", insufficient:"draw", "50move":"draw", timevsinsufficient:"draw"};
 const CC_DRAW = {repetition:"repetition", insufficient:"insufficient material", "50move":"the 50-move rule", timevsinsufficient:"time vs insufficient material", agreed:"agreement", stalemate:"stalemate"};
+/* ---------- Opening study, built from your games ----------
+   One study ("My openings") with one chapter per opening (Four Knights Game, Italian Game, …).
+   For each new game: follow its moves through that chapter; at the first move the chapter doesn't
+   have yet (within the first 15 moves) add that ONE move and say so at the bottom of the screen.
+   A brand-new opening starts its chapter with the opening's book moves. */
+S.autoStudy ??= {on: true, seen: {}};
+const AS_KEY = "chesslab.studies", AS_NAME = "My openings", AS_MAXPLY = 30;
+const asId = () => Math.random().toString(36).slice(2, 10);
+async function autoStudy(games){
+  if(!S.autoStudy.on || !games?.length) return;
+  const todo = games.filter(g => !S.autoStudy.seen[g.id] && g.moves && !g.initialFen && !computerOpp(g) && !skippedOpp(g))
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  if(!todo.length) return;
+  const open = await openingsList();
+  let studies; try{ studies = JSON.parse(localStorage.getItem(AS_KEY) || "null"); }catch(e){ studies = null; }
+  if(!Array.isArray(studies)) studies = [];
+  let st = studies.find(x => x.auto === "openings") || studies.find(x => x.name === AS_NAME);
+  const START = new Chess().fen();
+  if(!st){ st = {id: asId(), name: AS_NAME, auto: "openings", chapters: [], chapterId: null, created: Date.now(), updated: Date.now()}; studies.push(st); }
+  const first = !Object.keys(S.autoStudy.seen).length;   // the very first run goes through your whole history quietly
+  const news = [];
+  for(const g of todo){
+    S.autoStudy.seen[g.id] = 1;
+    const fam = (g.opening?.name || "").split(":")[0].trim(); if(!fam) continue;
+    const me = myColor(g), opp = playerName(me === "w" ? g.players.black : g.players.white);
+    const when = new Date(g.createdAt || Date.now()).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"});
+    const note = `From your game vs ${opp} · ${when}`;
+    const c = new Chess(), plies = [];
+    for(const san of g.moves.split(" ").filter(Boolean).slice(0, AS_MAXPLY)){
+      const m = c.move(san, {sloppy: true}); if(!m) break;
+      plies.push({san: m.san, uci: m.from + m.to + (m.promotion || ""), fen: c.fen(), book: !!open[c.fen().split(" ").slice(0, 3).join(" ")]});
+    }
+    if(!plies.length) continue;
+    let ch = st.chapters.find(x => x.name === fam);
+    const mk = p => ({id: asId(), san: p.san, uci: p.uci, fen: p.fen, children: [], comment: "", shapes: []});
+    if(!ch){
+      // new opening: its book moves (up to the last one that has an opening name)
+      let book = 0; plies.forEach((p, k) => { if(p.book) book = k + 1; });
+      book = Math.max(book, 1);
+      ch = {id: asId(), name: fam, orientation: me === "w" ? "white" : "black", root: {id: asId(), fen: START, children: [], comment: "", shapes: []}, lastPath: []};
+      let n = ch.root; const path = [];
+      for(const p of plies.slice(0, book)){ const x = mk(p); n.children.push(x); n = x; path.push(x.id); }
+      n.comment = note; ch.lastPath = path;
+      st.chapters.push(ch);
+      news.push({fam, text: `New opening: <b>${esc(fam)}</b> — ${book} book moves`, ch, path});
+      continue;
+    }
+    // known opening: walk the chapter, add the first move it doesn't have
+    let n = ch.root; const path = [];
+    for(let k = 0; k < plies.length; k++){
+      const p = plies[k], hit = n.children.find(x => x.uci === p.uci);
+      if(hit){ n = hit; path.push(hit.id); continue; }
+      const x = mk(p); x.comment = note; n.children.push(x); path.push(x.id); ch.lastPath = path;
+      const num = Math.floor(k / 2) + 1, mv = k % 2 === 0 ? `${num}. ${p.san}` : `${num}… ${p.san}`;
+      news.push({fam, text: `New variation in <b>${esc(fam)}</b>: ${esc(mv)} <span class="muted">(vs ${esc(opp)})</span>`, ch, path});
+      break;
+    }
+  }
+  if(!st.chapters.length){ studies = studies.filter(x => x !== st); }
+  else { st.chapterId ||= st.chapters[0].id; st.updated = Date.now(); }
+  save();
+  if(!news.length) return;
+  try{ localStorage.setItem(AS_KEY, JSON.stringify(studies)); }catch(e){ console.warn("study not saved", e); return; }
+  if(first && news.length > 3){
+    const nOpen = news.filter(x => /^New opening/.test(x.text)).length;
+    asToast(`Your opening study is ready: <b>${nOpen}</b> opening${nOpen === 1 ? "" : "s"} and <b>${news.length - nOpen}</b> variation${news.length - nOpen === 1 ? "" : "s"} from your games, in Chess Lab → Study → “${AS_NAME}”.`, st, news[0].ch, news[0].path);
+  } else news.slice(-5).forEach(x => asToast(x.text, st, x.ch, x.path));
+}
+function asToast(html, st, ch, path){
+  let box = $("asToasts");
+  if(!box){ box = document.createElement("div"); box.id = "asToasts"; document.body.appendChild(box); }
+  const t = document.createElement("div"); t.className = "as-toast";
+  t.innerHTML = `<span class="as-ico">📖</span><div>${html}</div><button class="as-open">Open in Study</button><button class="as-x" title="Dismiss">×</button>`;
+  t.querySelector(".as-x").onclick = () => t.remove();
+  t.querySelector(".as-open").onclick = () => {
+    try{
+      const studies = JSON.parse(localStorage.getItem(AS_KEY) || "[]"), s2 = studies.find(x => x.id === st.id), c2 = s2 && s2.chapters.find(x => x.id === ch.id);
+      if(s2 && c2){ s2.chapterId = c2.id; c2.lastPath = path; localStorage.setItem(AS_KEY, JSON.stringify(studies)); }
+      localStorage.setItem("chesslab.studyId", JSON.stringify(st.id));
+    }catch(e){}
+    location.href = "chess-lab/#study";
+  };
+  box.appendChild(t);
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, 15000);
+}
 let OPENINGS = null;
 async function openingsList(){
   if(OPENINGS) return OPENINGS;
@@ -3773,6 +3864,7 @@ async function loadGames(){
     return;
   }
   gList = all.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  autoStudy(gList).catch(e => console.warn("opening study", e));
   gEmptyWhy = gList.length ? "" : (why || `No ${S.gameSpeeds.join(" / ")} games found for ${users.length > 1 ? "these accounts" : esc(users[0])}.`);
   gLoadErrors = errors;
   renderGames();
@@ -5195,6 +5287,7 @@ async function snCheckNew(){
   snRenderCollect("Checking Lichess and Chess.com for new games…");
   const {games, errs} = await snLoadAll();
   snBackfillPrev(games);
+  autoStudy(games).catch(e => console.warn("opening study", e));
   S.sn.pending = {count: snNextPick(games).length, at: Date.now()}; save();
   snRenderCollect(errs.length ? "Some games didn't load: " + errs.join(" · ") : "");
   return games;
