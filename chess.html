@@ -3701,8 +3701,6 @@ async function autoStudy(games){
     S.autoStudy.seen[g.id] = 1;
     const fam = (g.opening?.name || "").split(":")[0].trim(); if(!fam) continue;
     const me = myColor(g), opp = playerName(me === "w" ? g.players.black : g.players.white);
-    const when = new Date(g.createdAt || Date.now()).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"});
-    const note = `From your game vs ${opp} · ${when}`;
     const c = new Chess(), plies = [];
     for(const san of g.moves.split(" ").filter(Boolean).slice(0, AS_MAXPLY)){
       const m = c.move(san, {sloppy: true}); if(!m) break;
@@ -3718,7 +3716,7 @@ async function autoStudy(games){
       ch = {id: asId(), name: fam, orientation: me === "w" ? "white" : "black", root: {id: asId(), fen: START, children: [], comment: "", shapes: []}, lastPath: []};
       let n = ch.root; const path = [];
       for(const p of plies.slice(0, book)){ const x = mk(p); n.children.push(x); n = x; path.push(x.id); }
-      n.comment = note; ch.lastPath = path;
+      ch.lastPath = path;
       st.chapters.push(ch);
       news.push({fam, text: `New opening: <b>${esc(fam)}</b> — ${book} book moves`, ch, path});
       continue;
@@ -3728,7 +3726,7 @@ async function autoStudy(games){
     for(let k = 0; k < plies.length; k++){
       const p = plies[k], hit = n.children.find(x => x.uci === p.uci);
       if(hit){ n = hit; path.push(hit.id); continue; }
-      const x = mk(p); x.comment = note; n.children.push(x); path.push(x.id); ch.lastPath = path;
+      const x = mk(p); n.children.push(x); path.push(x.id); ch.lastPath = path;
       const num = Math.floor(k / 2) + 1, mv = k % 2 === 0 ? `${num}. ${p.san}` : `${num}… ${p.san}`;
       news.push({fam, text: `New variation in <b>${esc(fam)}</b>: ${esc(mv)} <span class="muted">(vs ${esc(opp)})</span>`, ch, path});
       break;
@@ -3761,6 +3759,12 @@ function asToast(html, st, ch, path){
   box.appendChild(t);
   setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, 15000);
 }
+// clean out the "From your game vs …" comments the first version put on every added move
+try{ const raw = localStorage.getItem(AS_KEY);
+  if(raw && raw.includes("From your game vs")){
+    const st = JSON.parse(raw), strip = n => { if(/^From your game vs .+ · .+$/.test(n.comment || "")) n.comment = ""; (n.children || []).forEach(strip); };
+    st.forEach(x => x.chapters.forEach(c => strip(c.root))); localStorage.setItem(AS_KEY, JSON.stringify(st));
+  } }catch(e){}
 let OPENINGS = null;
 async function openingsList(){
   if(OPENINGS) return OPENINGS;
