@@ -2674,11 +2674,33 @@ const SND_BASE = "sounds/";
 (window.requestIdleCallback || (f => setTimeout(f, 800)))(() => { try{ if(!AC){ AC = new (window.AudioContext || window.webkitAudioContext)(); AC.onstatechange = () => { try{ soundLabel(); }catch(e){} }; } loadSamples(AC); }catch(e){} });
 // recorded wooden piece sounds (two takes for moves, picked at random; a double knock for captures)
 const SAMPLES = {}; let samplesLoading = null;
+// your own sounds, always: they're kept in the browser's cache storage (so a slow or blocked network
+// can't replace them), a failed load is retried, and the made-up "knock" is never used instead
+const SND_NAMES = ["cc-move", "cc-capture", "cc-check", "cc-promote", "cc-castle"], SND_CACHE = "chess-sounds-v2";
+let sndRetryAt = 0;
+async function sndBytes(n){
+  const url = new URL(SND_BASE + n + ".mp3?v=2", location.href).href;
+  let c = null; try{ c = await caches.open(SND_CACHE); const hit = await c.match(url); if(hit) return await hit.arrayBuffer(); }catch(e){}
+  for(let i = 0; i < 3; i++){
+    try{ const r = await fetch(url, {cache: i ? "reload" : "default"}); if(r.ok){ if(c) try{ await c.put(url, r.clone()); }catch(e){} return await r.arrayBuffer(); } }catch(e){}
+    await new Promise(r => setTimeout(r, 600 * (i + 1)));
+  }
+  throw new Error("sound " + n + " didn't load");
+}
 function loadSamples(ac){
-  samplesLoading ||= Promise.all(["cc-move", "cc-capture", "cc-check", "cc-promote", "cc-castle"].map(n =>
-    fetch(SND_BASE + n + ".mp3?v=2").then(r => r.arrayBuffer())
-      .then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)))
+  if(samplesLoading && SND_NAMES.every(n => SAMPLES[n])) return samplesLoading;
+  if(samplesLoading && Date.now() < sndRetryAt) return samplesLoading;
+  sndRetryAt = Date.now() + 3000;
+  samplesLoading = Promise.all(SND_NAMES.filter(n => !SAMPLES[n]).map(n =>
+    sndBytes(n).then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)))
       .then(buf => { SAMPLES[n] = buf; }).catch(() => {})));
+  return samplesLoading;
+}
+// play one of your sounds; if it isn't ready yet, load it and play it the moment it arrives (if that's quick)
+function playS(ac, name){
+  if(sample(ac, ac.currentTime, name)) return;
+  const asked = performance.now();
+  loadSamples(ac).then(() => { if(performance.now() - asked < 700) sample(ac, ac.currentTime, name); });
 }
 function sample(ac, t, name, vol = 1){
   const b = SAMPLES[name]; if(!b) return false;
@@ -2720,11 +2742,11 @@ function sound(kind){
   if(!S.sound) return;
   try{
     const ac = ctx(), t = ac.currentTime;
-    if(kind==="move"){ if(!sample(ac, t, pickMove())) knock(ac, t, 1400, .06, 1.2); }
-    else if(kind==="castle"){ if(!sample(ac, t, "cc-castle")) knock(ac, t, 1400, .06, 1.2); }
-    else if(kind==="promote"){ if(!sample(ac, t, "cc-promote")) knock(ac, t, 1400, .06, 1.2); }
-    else if(kind==="capture"){ if(!sample(ac, t, "cc-capture")){ knock(ac, t, 1000, .08, 1.6); knock(ac, t+.045, 1700, .05, .9); } }
-    else if(kind==="check"){ if(!sample(ac, t, "cc-check")){ knock(ac, t, 1400, .06, 1.2); tone(ac, t+.03, 880, .18, .12, "triangle"); } }
+    if(kind==="move") playS(ac, pickMove());
+    else if(kind==="castle") playS(ac, "cc-castle");
+    else if(kind==="promote") playS(ac, "cc-promote");
+    else if(kind==="capture") playS(ac, "cc-capture");
+    else if(kind==="check") playS(ac, "cc-check");
     // wrong move: a soft, quiet falling two-note "nope" (was a loud square-wave buzz)
     else if(kind==="error"){ tone(ac, t, 392, .13, .06); tone(ac, t+.1, 311, .2, .05); }
     else if(kind==="solved") [523, 659, 784].forEach((f,i) => tone(ac, t+i*.09, f, .3, .18, "triangle"));
