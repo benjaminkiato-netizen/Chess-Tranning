@@ -1,72 +1,94 @@
-/* Page style for every page of the site: "Default" or "Terminal" (black screen, monospace text,
-   green prompt, like a Linux terminal). Saved in this browser; pick it from 🎨 on the chess pages
-   or from the small >_ button on the other pages. Load this in <head>, before the page draws. */
+/* Page style for every page of the site: "Default" or "Boron" (an aquatic look inspired by the
+   Boron in X4: Foundations — deep ocean blues, glassy teal panels, bioluminescent aqua and violet
+   glows, soft rounded shapes, drifting light). Saved in this browser; pick it from 🎨 on the chess
+   pages or from the small ◐ button on the other pages. Load this in <head>, before the page draws. */
 (() => {
   const KEY = "site.pageTheme";
   const STYLES = [
     { id: "default", name: "Default" },
-    { id: "terminal", name: "Terminal" }
+    { id: "boron", name: "Boron" }
   ];
-  const get = () => { try { return localStorage.getItem(KEY) || "default"; } catch (e) { return "default"; } };
-  const FONT = `"JetBrains Mono","Fira Code","Cascadia Mono","Ubuntu Mono","DejaVu Sans Mono",Consolas,Menlo,ui-monospace,monospace`;
+  const get = () => { try { const v = localStorage.getItem(KEY); return STYLES.some(s => s.id === v) ? v : "default"; } catch (e) { return "default"; } };
 
   const css = document.createElement("style");
-  css.id = "pt-terminal-css";
+  css.id = "pt-boron-css";
   css.textContent = `
-html.pt-term, html.pt-term:root, html.pt-term:root[data-theme] {
-  --t-bg:#0a0c0a; --t-panel:#0f130f; --t-panel2:#141a14; --t-line:#1f331f; --t-fg:#d4dcd4; --t-muted:#7d947d;
-  --t-acc:#50fa7b; --t-red:#ff5f5f; --t-yel:#f1fa8c; --t-org:#ffb86c; --t-cyan:#8be9fd;
-  --bg:var(--t-bg) !important; --panel:var(--t-panel) !important; --panel2:var(--t-panel2) !important; --panel-2:var(--t-panel2) !important;
-  --surface:var(--t-panel) !important; --surface2:var(--t-panel2) !important; --line:var(--t-line) !important;
-  --fg:var(--t-fg) !important; --text:var(--t-fg) !important; --muted:var(--t-muted) !important;
-  --accent:var(--t-acc) !important; --accent-2:#8affa6 !important; --accent-fg:#06140a !important;
-  --good:var(--t-acc) !important; --bad:var(--t-red) !important; --warn:var(--t-yel) !important;
-  --green:var(--t-acc) !important; --green-bg:rgba(80,250,123,.12) !important; --red:var(--t-red) !important; --red-bg:rgba(255,95,95,.12) !important;
-  --yellow:var(--t-yel) !important; --orange:var(--t-org) !important; --gold:var(--t-yel) !important; --blue:var(--t-cyan) !important;
-  --trade:var(--t-acc) !important; --trade-red:var(--t-red) !important; --lib:#bd93f9 !important; --thai:var(--t-org) !important;
-  --done:var(--t-acc) !important; --doing:var(--t-yel) !important; --drop:var(--t-red) !important; --todo:var(--t-muted) !important; --buffer:var(--t-acc) !important;
-  --display:${FONT} !important; --body:${FONT} !important; --mono:${FONT} !important;
+html.pt-boron, html.pt-boron:root, html.pt-boron:root[data-theme] {
+  --b-deep:#021019; --b-bg:#041a26; --b-panel:rgba(9,52,70,.55); --b-panel2:rgba(14,72,94,.55); --b-line:rgba(86,214,226,.22);
+  --b-fg:#e2f7fb; --b-muted:#86b6c4; --b-aqua:#3fe3cf; --b-aqua2:#8ff3e6; --b-violet:#b892ff; --b-pink:#ff8fcf; --b-red:#ff7a8a; --b-gold:#ffd88a;
+  --bg:var(--b-bg) !important; --panel:var(--b-panel) !important; --panel2:var(--b-panel2) !important; --panel-2:var(--b-panel2) !important;
+  --surface:var(--b-panel) !important; --surface2:var(--b-panel2) !important; --line:var(--b-line) !important;
+  --fg:var(--b-fg) !important; --text:var(--b-fg) !important; --muted:var(--b-muted) !important;
+  --accent:var(--b-aqua) !important; --accent-2:var(--b-violet) !important; --accent-fg:#022029 !important;
+  --good:var(--b-aqua) !important; --bad:var(--b-red) !important; --warn:var(--b-gold) !important;
+  --green:var(--b-aqua) !important; --green-bg:rgba(63,227,207,.13) !important; --red:var(--b-red) !important; --red-bg:rgba(255,122,138,.13) !important;
+  --yellow:var(--b-gold) !important; --orange:#ffb38a !important; --gold:var(--b-gold) !important; --blue:#6fc8ff !important;
+  --trade:var(--b-aqua) !important; --trade-red:var(--b-red) !important; --lib:var(--b-violet) !important; --thai:var(--b-pink) !important;
+  --done:var(--b-aqua) !important; --doing:var(--b-gold) !important; --drop:var(--b-red) !important; --todo:var(--b-muted) !important; --buffer:var(--b-aqua) !important;
   color-scheme:dark !important;
 }
-html.pt-term body { background:var(--t-bg) !important; color:var(--t-fg) !important; font-family:${FONT} !important; }
-html.pt-term :is(body, button, input, select, textarea, h1, h2, h3, h4, h5, h6, p, span, div, a, label, td, th, summary, b, strong, small, li) { font-family:${FONT}; }
-html.pt-term :is(h1, h2, h3) { letter-spacing:0 !important; font-weight:700; }
-/* the prompt and the blinking cursor on page titles */
-html.pt-term h1::before { content:"~$ "; color:var(--t-acc); font-weight:700; }
-html.pt-term h1::after { content:"▌"; color:var(--t-acc); margin-left:4px; animation:pt-blink 1.05s steps(1) infinite; font-weight:400; }
-@keyframes pt-blink { 50% { opacity:0; } }
-/* square-ish corners and thin green-grey borders, like terminal windows */
-html.pt-term :is(button, input, select, textarea, dialog, details, .card, .panel, .row, .list, .seg) { border-radius:3px !important; }
-html.pt-term :is(input, select, textarea) { background:#050705 !important; color:var(--t-fg) !important; border-color:var(--t-line) !important; caret-color:var(--t-acc); }
-html.pt-term :is(input, select, textarea):focus { outline:1px solid var(--t-acc) !important; outline-offset:0; }
-html.pt-term button:focus-visible, html.pt-term a:focus-visible { outline:1px dashed var(--t-acc) !important; outline-offset:2px; }
-html.pt-term a { color:var(--t-cyan); }
-html.pt-term ::selection { background:var(--t-acc); color:#06140a; }
-html.pt-term * { scrollbar-color:#2a4a2a var(--t-bg); scrollbar-width:thin; }
-html.pt-term ::-webkit-scrollbar { width:9px; height:9px; background:var(--t-bg); }
-html.pt-term ::-webkit-scrollbar-thumb { background:#2a4a2a; border-radius:0; }
-/* faint scanlines over the whole page (clicks go through) */
-html.pt-term body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:2147483000;
-  background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); mix-blend-mode:multiply; opacity:.35; }
-html.pt-term h1 { text-shadow:0 0 8px rgba(80,250,123,.25); }
-/* the >_ switch on pages without the 🎨 picker */
-.pt-switch { position:fixed; left:12px; bottom:12px; z-index:2147483001; font:700 12px ${FONT}; padding:5px 9px; border-radius:4px;
+/* the deep sea: dark blue fading down, light shafts from above, slowly drifting caustics */
+html.pt-boron body {
+  color:var(--b-fg) !important;
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(63,227,207,.16), transparent 60%),
+    radial-gradient(60% 40% at 85% 15%, rgba(184,146,255,.10), transparent 70%),
+    linear-gradient(180deg, #06283a 0%, #041a26 45%, #021019 100%) fixed !important;
+  background-color:var(--b-deep) !important;
+}
+html.pt-boron body::before { content:""; position:fixed; inset:-20%; pointer-events:none; z-index:-1;
+  background:
+    radial-gradient(closest-side, rgba(143,243,230,.07), transparent) 0 0/220px 180px,
+    radial-gradient(closest-side, rgba(143,243,230,.05), transparent) 110px 90px/260px 210px;
+  animation:pt-drift 38s linear infinite; mix-blend-mode:screen; }
+@keyframes pt-drift { to { transform:translate(220px, 180px); } }
+/* rising bubbles in the corner of the screen */
+html.pt-boron body::after { content:""; position:fixed; right:4vw; bottom:-40px; width:120px; height:100vh; pointer-events:none; z-index:-1;
+  background:
+    radial-gradient(circle, rgba(143,243,230,.35) 0 2px, transparent 3px) 10px 0/40px 140px,
+    radial-gradient(circle, rgba(184,146,255,.30) 0 3px, transparent 4px) 30px 60px/60px 200px,
+    radial-gradient(circle, rgba(143,243,230,.25) 0 1.5px, transparent 2.5px) 70px 20px/50px 110px;
+  animation:pt-rise 22s linear infinite; opacity:.7; }
+@keyframes pt-rise { to { background-position:10px -1400px, 30px -1940px, 70px -1080px; } }
+@media (prefers-reduced-motion:reduce) { html.pt-boron body::before, html.pt-boron body::after { animation:none; } }
+/* glassy, rounded panels with a soft aqua rim */
+html.pt-boron :is(.card, .panel, .gm-list, .list, details, dialog, .tile, .hub-card) {
+  backdrop-filter:blur(10px) saturate(1.2); -webkit-backdrop-filter:blur(10px) saturate(1.2);
+  border-color:var(--b-line) !important; box-shadow:0 0 0 1px rgba(63,227,207,.06) inset, 0 10px 30px rgba(0,10,20,.35); }
+html.pt-boron :is(.card, .panel, dialog) { border-radius:18px !important; }
+html.pt-boron :is(button, select, input, textarea) { border-radius:12px !important; }
+html.pt-boron :is(input, select, textarea) { background:rgba(2,24,34,.7) !important; color:var(--b-fg) !important; border-color:var(--b-line) !important; caret-color:var(--b-aqua); }
+html.pt-boron :is(input, select, textarea):focus { outline:none !important; box-shadow:0 0 0 2px rgba(63,227,207,.45), 0 0 14px rgba(63,227,207,.25) !important; }
+html.pt-boron button.primary, html.pt-boron .primary { background:linear-gradient(135deg, #3fe3cf, #6fc8ff) !important; color:#022029 !important; border-color:transparent !important;
+  box-shadow:0 0 16px rgba(63,227,207,.35); }
+html.pt-boron button:hover { box-shadow:0 0 12px rgba(63,227,207,.22); }
+/* bioluminescent titles */
+html.pt-boron :is(h1, h2) { text-shadow:0 0 18px rgba(63,227,207,.28); }
+html.pt-boron h1 { color:#c9fbf3 !important; }
+html.pt-boron a { color:var(--b-aqua2); }
+html.pt-boron ::selection { background:rgba(184,146,255,.55); color:#fff; }
+html.pt-boron * { scrollbar-color:rgba(63,227,207,.35) transparent; scrollbar-width:thin; }
+html.pt-boron ::-webkit-scrollbar { width:10px; height:10px; background:transparent; }
+html.pt-boron ::-webkit-scrollbar-thumb { background:rgba(63,227,207,.3); border-radius:10px; }
+/* the ◐ switch on pages without the 🎨 picker */
+.pt-switch { position:fixed; left:12px; bottom:12px; z-index:2147483001; font:700 13px system-ui,sans-serif; padding:5px 9px; border-radius:8px;
   border:1px solid #2b313a; background:#16191e; color:#9aa3af; cursor:pointer; opacity:.65; }
 .pt-switch:hover { opacity:1; }
-html.pt-term .pt-switch { background:#050705; color:var(--t-acc); border-color:var(--t-line); }
-.pt-menu { position:fixed; left:12px; bottom:44px; z-index:2147483001; background:#16191e; border:1px solid #2b313a; border-radius:6px; padding:6px; display:flex; flex-direction:column; gap:4px; font:13px ${FONT}; }
-.pt-menu button { text-align:left; background:none; border:0; color:#e6e9ee; padding:6px 10px; border-radius:4px; cursor:pointer; font:inherit; }
+html.pt-boron .pt-switch { background:rgba(4,26,38,.8); color:var(--b-aqua); border-color:var(--b-line); }
+.pt-menu { position:fixed; left:12px; bottom:46px; z-index:2147483001; background:#16191e; border:1px solid #2b313a; border-radius:10px; padding:6px; display:flex; flex-direction:column; gap:4px; font:13px system-ui,sans-serif; }
+.pt-menu button { text-align:left; background:none; border:0; color:#e6e9ee; padding:6px 10px; border-radius:6px; cursor:pointer; font:inherit; }
 .pt-menu button.on, .pt-menu button:hover { background:#22272e; }
-html.pt-term .pt-menu { background:#050705; border-color:var(--t-line); }
-html.pt-term .pt-menu button { color:var(--t-fg); }
-/* the 🎨 picker itself, in terminal style */
-html.pt-term #bt-dialog { background:#050705 !important; border-color:var(--t-line) !important; font-family:${FONT} !important; border-radius:4px !important; }
-html.pt-term #bt-dialog h2 { color:var(--t-acc) !important; }
-html.pt-term #bt-dialog h2::before { content:"# "; }`;
+html.pt-boron .pt-menu { background:rgba(4,26,38,.92); border-color:var(--b-line); backdrop-filter:blur(8px); }
+html.pt-boron .pt-menu button { color:var(--b-fg); }
+html.pt-boron .pt-menu button.on, html.pt-boron .pt-menu button:hover { background:rgba(63,227,207,.14); }
+/* the 🎨 picker in Boron style */
+html.pt-boron #bt-dialog { background:rgba(4,26,38,.94) !important; border-color:var(--b-line) !important; border-radius:18px !important; backdrop-filter:blur(10px); }
+html.pt-boron #bt-dialog h2 { color:var(--b-aqua) !important; }`;
   document.head.appendChild(css);
 
   function apply(id) {
-    document.documentElement.classList.toggle("pt-term", id === "terminal");
+    document.documentElement.classList.remove("pt-term");
+    document.documentElement.classList.toggle("pt-boron", id === "boron");
     document.querySelectorAll("[data-pagestyle]").forEach(b => b.classList.toggle("on", b.dataset.pagestyle === id));
   }
   function set(id) { try { localStorage.setItem(KEY, id); } catch (e) {} apply(id); }
@@ -74,16 +96,16 @@ html.pt-term #bt-dialog h2::before { content:"# "; }`;
   window.addEventListener("storage", e => { if (e.key === KEY) apply(get()); });
   window.PageTheme = { get, set, list: STYLES };
 
-  // pages without the 🎨 picker get a small >_ switch in the bottom-left corner
+  // pages without the 🎨 picker get a small ◐ switch in the bottom-left corner
   document.addEventListener("DOMContentLoaded", () => {
     if (window.BoardTheme) return;
     const sw = document.createElement("button");
-    sw.className = "pt-switch"; sw.type = "button"; sw.textContent = ">_"; sw.title = "Page style";
+    sw.className = "pt-switch"; sw.type = "button"; sw.textContent = "◐"; sw.title = "Page style";
     let menu = null;
     sw.onclick = () => {
       if (menu) { menu.remove(); menu = null; return; }
       menu = document.createElement("div"); menu.className = "pt-menu";
-      menu.innerHTML = STYLES.map(s => `<button data-pagestyle="${s.id}" class="${s.id === get() ? "on" : ""}">${s.id === "terminal" ? ">_ " : "◻ "}${s.name}</button>`).join("");
+      menu.innerHTML = STYLES.map(s => `<button data-pagestyle="${s.id}" class="${s.id === get() ? "on" : ""}">${s.id === "boron" ? "🌊 " : "◻ "}${s.name}</button>`).join("");
       menu.onclick = e => { const b = e.target.closest("[data-pagestyle]"); if (b) { set(b.dataset.pagestyle); menu.remove(); menu = null; } };
       document.body.appendChild(menu);
     };
