@@ -86,10 +86,14 @@
 .bt-pcs span:nth-child(2){background:var(--sq-d,#355a31)}
 .bt-pcs img{width:100%;height:100%;object-fit:contain}
 .bt-row{display:flex;justify-content:flex-end;margin-top:16px}
+.bt-pg{display:flex !important;align-items:center;justify-content:center;font:700 15px ui-monospace,Consolas,monospace;aspect-ratio:2/1 !important}
+.bt-pg-default{background:#1c1f24;color:#e6e9ee}
+.bt-pg-terminal{background:#050705;color:#50fa7b;border:1px solid #1f331f}
 .bt-row button{background:#22272e;color:#e6e9ee;border:1px solid #2b313a;border-radius:8px;padding:8px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}`;
       document.head.appendChild(css);
       d = document.createElement('dialog'); d.id = 'bt-dialog';
-      d.innerHTML = `<h2>Board</h2><div class="bt-grid">${THEMES.map((t) =>
+      d.innerHTML = `${window.PageTheme ? `<h2>Page</h2><div class="bt-grid">${window.PageTheme.list.map((p) =>
+        `<button class="bt-swatch${p.id === window.PageTheme.get() ? ' on' : ''}" data-pagestyle="${p.id}"><i class="bt-pg bt-pg-${p.id}">${p.id === 'terminal' ? '~$ ▌' : 'Aa'}</i>${p.name}</button>`).join('')}</div>` : ''}<h2>Board</h2><div class="bt-grid">${THEMES.map((t) =>
         `<button class="bt-swatch" data-id="${t.id}"><i class="${t.tex ? "bt-tex-" + t.tex : ""}" style="${checker(t)}"></i>${t.name}</button>`).join('')}</div>
         <h2>Pieces</h2><div class="bt-grid">${SETS.map((s) =>
         `<button class="bt-swatch" data-set="${s.id}"><span class="bt-pcs"><span><img alt="" src="${pieceUrl('wn', s.id)}"></span><span><img alt="" src="${pieceUrl('bk', s.id)}"></span></span>${s.name}</button>`).join('')}</div>
@@ -105,6 +109,7 @@
         }
         if (b && b.dataset.set) { save(PKEY, b.dataset.set); applyPieces(b.dataset.set); }
         if (b && b.dataset.wear) { save(WKEY, b.dataset.wear); applyWear(b.dataset.wear); }
+        if (b && b.dataset.pagestyle && window.PageTheme) window.PageTheme.set(b.dataset.pagestyle);
         if (e.target.id === 'bt-done' || e.target === d) d.close();
       });
       document.body.appendChild(d);
