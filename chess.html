@@ -65,6 +65,10 @@ button:disabled{opacity:.5;cursor:default}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
 .row .done-act{display:inline-flex;gap:8px;align-items:center}
+/* home hero: the knight, or a seahorse in the Boron page style */
+.h2-art-seahorse{display:none}
+html.pt-boron .h2-art-knight{display:none}
+html.pt-boron .h2-art-seahorse{display:block;filter:drop-shadow(0 0 14px rgba(63,227,207,.35))}
 .pfolder{position:relative;margin-top:22px;background:linear-gradient(180deg,#3b3424,#2c271b);border:1px solid #5a4d2e;border-radius:0 12px 12px 12px}
 .pfolder::before{content:"";position:absolute;left:-1px;top:-16px;width:150px;height:16px;background:#3b3424;border:1px solid #5a4d2e;border-bottom:0;border-radius:10px 10px 0 0}
 .pf-head{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;padding:16px 18px;text-align:left;color:#f1e7cf;cursor:pointer;font:inherit}
@@ -1296,7 +1300,8 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
         <h1>Get a little <span class="hl">better every day</span>.</h1>
         <div class="feedback" id="feedback"></div>
       </div>
-      <img class="h2-hero-art" src="chess-lab/pieces/soft/wn.png?v=25" alt="" aria-hidden="true">
+      <img class="h2-hero-art h2-art-knight" src="chess-lab/pieces/soft/wn.png?v=25" alt="" aria-hidden="true">
+      <img class="h2-hero-art h2-art-seahorse" src="chess-lab/art/seahorse.svg?v=1" alt="" aria-hidden="true">
       <div class="h2-hero-cta">
         <div class="streak"><div class="eyebrow">Streak</div><b id="streak">0</b> <span class="summary">days</span></div>
         <button class="primary" id="hStart">Start today's puzzles</button>
