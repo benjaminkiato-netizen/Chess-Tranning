@@ -15,7 +15,7 @@
 .g-skip input{font:inherit;width:170px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg)}
 </style>
 <script src="chess-lab/vendor/chessground.iife.js"></script>
-<script src="brilliant.js?v=10"></script>
+<script src="brilliant.js?v=11"></script>
 <style>
 /* Layout: one narrow column. Home = theme checklist for today; Drill = board + controls. */
 :root{
@@ -2173,11 +2173,11 @@ function draw(badSq){
     const kind = moveKind(viewIdx), to = positions[viewIdx].lm?.[1];
     if(kind && to){
       // brilliant / great: big chess.com-style flash first, then the small corner badge
-      if(kind === "brill" || kind === "only" || kind === "blun"){ fk = kind; fto = to; }
+      if(["brill", "only", "blun", "best", "good", "ok"].includes(kind)){ fk = kind; fto = to; }
       if(fk) window.Brilliant?.flash?.(mainCg, to, kind, (curGame?.id || "") + ":" + viewIdx);
       const f = to.charCodeAt(0) - 97, r = +to[1] - 1;
       const x = color === "w" ? f : 7 - f, y = color === "w" ? 7 - r : r;
-      // brilliant / great / blunder get the word tag instead of the corner badge
+      // brilliant / great / best / good / ok / blunder get the word tag instead of the corner badge
       layer.innerHTML = fk ? "" : `<div class="bsq" style="left:${x*12.5}%;top:${y*12.5}%">${badgeHtml(kind, "mbadge")}</div>`;
     }
   }
