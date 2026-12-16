@@ -86,11 +86,25 @@ html.pt-boron .h2-art-seahorse{display:block;filter:drop-shadow(0 0 14px rgba(63
 .pf-file .pf-n{background:#c0392b;color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
 .pf-file button{padding:4px 10px;font-size:13px}
 #asToasts{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:440px}
-.as-toast{display:flex;align-items:center;gap:10px;background:var(--panel,#1d211f);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px;transition:opacity .4s,transform .4s}
+.as-toast{display:flex;align-items:center;gap:10px;background:var(--surface,#1d211f);color:var(--fg);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px;transition:opacity .4s,transform .4s}
 .as-toast.out{opacity:0;transform:translateY(8px)}
 .as-toast > div{flex:1}
 .as-toast .as-open{white-space:nowrap;font-size:13px;padding:5px 9px}
 .as-toast .as-x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:0 2px}
+.as-toast.to-folder{opacity:0;transform:translate(40px,60px) scale(.3)}
+#asToasts{bottom:78px !important}
+#asFolder{position:fixed;right:16px;bottom:16px;z-index:201}
+#asFolder[hidden]{display:none}
+.as-fbtn{position:relative;width:52px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface,#1d211f);color:var(--fg);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;padding:0}
+.as-fic{font-size:26px;line-height:48px}
+.as-badge{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#e5484d;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--bg,#111)}
+.as-fpanel{position:absolute;right:0;bottom:58px;width:min(420px,calc(100vw - 32px));max-height:min(60vh,520px);overflow:auto;background:var(--surface,#1d211f);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:6px}
+.as-fhead{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.as-fhead .as-clear{margin-left:auto;font-size:12px}
+.as-item{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border-top:1px solid var(--line);cursor:pointer;font-size:14px}
+.as-item:hover{background:rgba(255,255,255,.05)}
+.as-item .as-itxt{flex:1}
+.as-item .as-x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
 #gmOpen{max-width:340px}
 .gm-bar #gmCount{margin-left:auto}
 #gmOpen.on{border-color:var(--accent);color:var(--text)}
@@ -3798,25 +3812,69 @@ async function autoStudy(games){
   try{ localStorage.setItem(AS_KEY, JSON.stringify(studies)); }catch(e){ console.warn("study not saved", e); return; }
   if(first && news.length > 3){
     const nOpen = news.filter(x => /^New opening/.test(x.text)).length;
-    asToast(`Your opening study is ready: <b>${nOpen}</b> opening${nOpen === 1 ? "" : "s"} and <b>${news.length - nOpen}</b> variation${news.length - nOpen === 1 ? "" : "s"} from your games, in Chess Lab → Study → “${AS_NAME}”.`, st, news[0].ch, news[0].path);
-  } else news.slice(-5).forEach(x => asToast(x.text, st, x.ch, x.path));
+    asToast(asAdd(`Your opening study is ready: <b>${nOpen}</b> opening${nOpen === 1 ? "" : "s"} and <b>${news.length - nOpen}</b> variation${news.length - nOpen === 1 ? "" : "s"} from your games, in Chess Lab → Study → “${AS_NAME}”.`, st, news[0].ch, news[0].path));
+  } else {
+    // every new variation goes in the inbox; only the last few pop up (the rest wait in the folder)
+    const items = news.map(x => asAdd(x.text, st, x.ch, x.path));
+    items.slice(-5).forEach(asToast);
+  }
+  asFolder();
 }
-function asToast(html, st, ch, path){
+/* New-variation inbox: a pop-up stays until you open it or press ×; if you leave it, it slides into a
+   small folder in the corner whose badge counts the ones you haven't looked at yet (like unread messages). */
+S.asInbox ??= [];
+function asAdd(html, st, ch, path){
+  const it = {id: asId(), html, st: st.id, ch: ch.id, path, at: Date.now()};
+  S.asInbox.push(it); if(S.asInbox.length > 300) S.asInbox.splice(0, S.asInbox.length - 300);
+  save(); return it;
+}
+function asDone(id){ S.asInbox = S.asInbox.filter(x => x.id !== id); save(); asFolder(); document.querySelectorAll(`[data-as="${id}"]`).forEach(e => e.remove()); }
+function asOpen(it){
+  try{
+    const studies = JSON.parse(localStorage.getItem(AS_KEY) || "[]"), s2 = studies.find(x => x.id === it.st), c2 = s2 && s2.chapters.find(x => x.id === it.ch);
+    if(s2 && c2){ s2.chapterId = c2.id; c2.lastPath = it.path; localStorage.setItem(AS_KEY, JSON.stringify(studies)); }
+    localStorage.setItem("chesslab.studyId", JSON.stringify(it.st));
+  }catch(e){}
+  asDone(it.id);
+  location.href = "chess-lab/#study";
+}
+function asFolder(){
+  let f = $("asFolder");
+  const n = S.asInbox.length;
+  if(!f){
+    f = document.createElement("div"); f.id = "asFolder";
+    f.innerHTML = `<button class="as-fbtn" title="New variations you haven't looked at"><span class="as-fic">📁</span><span class="as-badge"></span></button><div class="as-fpanel" hidden></div>`;
+    document.body.appendChild(f);
+    f.querySelector(".as-fbtn").onclick = () => { const p = f.querySelector(".as-fpanel"); p.hidden = !p.hidden; if(!p.hidden) asPanel(); };
+  }
+  f.hidden = !n;
+  f.querySelector(".as-badge").textContent = n > 99 ? "99+" : n;
+  f.querySelector(".as-fic").textContent = n ? "📂" : "📁";
+  if(!n) f.querySelector(".as-fpanel").hidden = true;
+  else if(!f.querySelector(".as-fpanel").hidden) asPanel();
+}
+function asPanel(){
+  const p = $("asFolder").querySelector(".as-fpanel");
+  p.innerHTML = `<div class="as-fhead"><b>New variations</b><span class="summary">${S.asInbox.length} to look at</span><button class="link as-clear">Clear all</button></div>` +
+    S.asInbox.slice().reverse().map(it => `<div class="as-item" data-id="${it.id}"><div class="as-itxt">${it.html}<div class="summary">${new Date(it.at).toLocaleDateString(undefined, {month: "short", day: "numeric"})}</div></div><button class="as-x" title="Remove">×</button></div>`).join("");
+  p.querySelector(".as-clear").onclick = () => { if(confirm(`Clear all ${S.asInbox.length} without looking at them?`)){ S.asInbox = []; save(); asFolder(); document.querySelectorAll(".as-toast").forEach(e => e.remove()); } };
+  p.querySelectorAll(".as-item").forEach(r => {
+    const it = S.asInbox.find(x => x.id === r.dataset.id);
+    r.querySelector(".as-x").onclick = e => { e.stopPropagation(); asDone(it.id); };
+    r.onclick = () => asOpen(it);
+  });
+}
+setTimeout(asFolder, 0);
+function asToast(it){
   let box = $("asToasts");
   if(!box){ box = document.createElement("div"); box.id = "asToasts"; document.body.appendChild(box); }
-  const t = document.createElement("div"); t.className = "as-toast";
-  t.innerHTML = `<span class="as-ico">📖</span><div>${html}</div><button class="as-open">Open in Study</button><button class="as-x" title="Dismiss">×</button>`;
-  t.querySelector(".as-x").onclick = () => t.remove();
-  t.querySelector(".as-open").onclick = () => {
-    try{
-      const studies = JSON.parse(localStorage.getItem(AS_KEY) || "[]"), s2 = studies.find(x => x.id === st.id), c2 = s2 && s2.chapters.find(x => x.id === ch.id);
-      if(s2 && c2){ s2.chapterId = c2.id; c2.lastPath = path; localStorage.setItem(AS_KEY, JSON.stringify(studies)); }
-      localStorage.setItem("chesslab.studyId", JSON.stringify(st.id));
-    }catch(e){}
-    location.href = "chess-lab/#study";
-  };
+  const t = document.createElement("div"); t.className = "as-toast"; t.dataset.as = it.id;
+  t.innerHTML = `<span class="as-ico">📖</span><div>${it.html}</div><button class="as-open">Open in Study</button><button class="as-x" title="Remove">×</button>`;
+  t.querySelector(".as-x").onclick = () => asDone(it.id);
+  t.querySelector(".as-open").onclick = () => asOpen(it);
   box.appendChild(t);
-  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, 15000);
+  // not opened after 15 s: slide into the folder (it stays there, unread)
+  setTimeout(() => { if(!t.isConnected) return; t.classList.add("to-folder"); setTimeout(() => t.remove(), 500); }, 15000);
 }
 // clean out the "From your game vs …" comments the first version put on every added move
 try{ const raw = localStorage.getItem(AS_KEY);
