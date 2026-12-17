@@ -65,6 +65,27 @@ button:disabled{opacity:.5;cursor:default}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
 .row .done-act{display:inline-flex;gap:8px;align-items:center}
+/* puzzle themes page */
+.goal{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
+.goal-top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.goal-top b{font-size:28px}
+.goal-set{margin-left:auto;font-size:13px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.goal-set input{width:64px}
+#overall .goal-bar{display:block !important;min-height:10px;flex:none;height:10px;border-radius:99px;background:color-mix(in srgb,var(--fg) 12%,transparent);overflow:hidden}
+.goal-bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+#list{border:0 !important;background:none !important}
+.pt-h{font-size:22px;font-weight:400;margin:22px 0 10px;color:var(--fg)}
+.pt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 18px}
+.pt-card{display:flex;align-items:center;gap:16px;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:12px 10px;cursor:pointer;color:inherit;font:inherit;width:100%}
+.pt-card:hover{background:rgba(255,255,255,.04);border-color:var(--line)}
+.pt-card.big{border:1px solid var(--line);background:color-mix(in srgb,var(--accent) 10%,transparent);padding:20px 24px}
+.pt-ic{width:52px;flex:none;text-align:center;font-size:34px;line-height:1;color:var(--muted);font-weight:700}
+.pt-card.big .pt-ic{font-size:44px}
+.pt-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pt-name{font-size:19px;color:#e9b949}
+.pt-card.big .pt-name{font-size:24px}
+.pt-n{font-size:13px;color:#6fa8dc;margin-left:4px}
+.pt-desc{font-size:13px;color:#d9b866;opacity:.85}
 /* home hero: the knight, or a seahorse in the Boron page style */
 .h2-art-seahorse{display:none}
 html.pt-boron .h2-art-knight{display:none}
@@ -1364,7 +1385,7 @@ button.tile.replay:disabled{background:var(--bg);color:var(--muted);box-shadow:i
 
     <div class="h2-row h2-bottom">
       <div class="card h2-puz">
-        <div class="head"><div><div class="eyebrow">Daily puzzles</div><h2>Today's puzzles</h2></div></div>
+        <div class="head"><div><div class="eyebrow">Daily goal · any theme</div><h2>Puzzle themes</h2></div></div>
     <p class="summary" id="overall"></p>
     <div class="focusbar" id="focusbar" hidden></div>
     <div class="list" id="list"></div>
@@ -1541,6 +1562,7 @@ const THEMES = {
   "Phases & goals":[["opening","Opening"],["middlegame","Middlegame"],["kingsideAttack","Kingside attack"],["queensideAttack","Queenside attack"],["exposedKing","Exposed king"],["crushing","Crushing"],["advantage","Advantage"],["equality","Equality"]]
 };
 const LABEL = Object.fromEntries(Object.values(THEMES).flat());
+LABEL.mix = "Healthy mix";
 
 /* ---------- storage ---------- */
 const KEY = "dailyPuzzleDrill.v1";
@@ -1600,47 +1622,44 @@ function renderHome(){
   renderHomeCards?.();
   $("today").textContent = new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
   $("streak").textContent = streak();
-  const list = $("list"); list.innerHTML = "";
-  let finished = 0;
-  const themesToday = dailyThemes(D);
-  for(const th of themesToday){
-    const p = D.progress[th], tg = targetFor(th), done = p.done >= tg; if(done) finished++;
-    const row = document.createElement("div");
-    row.className = "row" + (done ? " done" : "");
-    row.innerHTML = `<div class="name">Your daily puzzles with ${LABEL[th].toLowerCase()}${th === D.random ? ' <span class="tt rnd" title="Picked at random for today. A new one tomorrow.">Today\'s random</span>' : ""}${S.weekly && th === week().focus ? ' <span class="tt focus">This week\'s focus</span>' : ""}</div>
-      ${done ? `<span class="done-act"><span class="pill">Done</span><button data-th="${th}" data-free="1" title="Keep practising this theme">Keep going</button></span>` : `<button class="${p.done?'':'primary'}" data-th="${th}">${p.done?'Continue':'Start'}</button>`}
-      <div class="sub"><div class="bar"><i style="width:${Math.min(100,p.done/tg*100)}%"></i></div>
-      <span class="num">${Math.min(p.done,tg)}/${tg}</span><span class="summary num" title="Solved without a mistake or hint">${p.clean} clean</span></div>`;
-    list.appendChild(row);
-  }
-  // practise any theme, any time
-  S.practiceTheme ??= S.selected[0] || "fork";
-  const prow = document.createElement("div");
-  prow.className = "row practice";
-  const popts = Object.entries(THEMES).map(([g, items]) => `<optgroup label="${g}">` +
-    items.map(([k,l]) => `<option value="${k}" ${k===S.practiceTheme?"selected":""}>${l}</option>`).join("") + "</optgroup>").join("");
-  const pp = D.progress[S.practiceTheme];
-  prow.innerHTML = `<div class="name">Practise any theme <select id="practiceSel">${popts}</select></div>
-    <button class="primary" id="practiceGo">Play</button>
-    <div class="sub"><span class="summary">As many as you want. Doesn't change today's list${pp && !themesToday.includes(S.practiceTheme) && pp.done ? ` · ${pp.done} done today, ${pp.clean} clean` : ""}.</span></div>`;
-  list.appendChild(prow);
-  $("practiceSel").onchange = e => { S.practiceTheme = e.target.value; save(); renderHome(); };
-  $("practiceGo").onclick = () => startTheme(S.practiceTheme, true);
-  list.querySelectorAll("button[data-th]").forEach(b => b.onclick = () => startTheme(b.dataset.th, !!b.dataset.free));
-  const all = themesToday.length && finished === themesToday.length;
+  const list = $("list");
+  // puzzle themes page (like Lichess's): pick anything; every puzzle counts toward today's goal
   recordDay();
-  const L = S.log[D.date] || {done: 0, target: 0}, xr = L.rated || 0, xu = L.rush || 0;
-  const parts = [`${L.themes ?? L.done} themes`, xr && `${xr} rated`, xu && `${xu} Rush`].filter(Boolean);
-  $("overall").innerHTML = (all ? "Every theme is done for today. Come back tomorrow." : `${finished} of ${themesToday.length} themes done today.`)
-    + ` <b class="num">Puzzles today: ${L.done}/${L.target}</b>${xr || xu ? ` <span class="muted">(${parts.join(" + ")})</span>` : ""}`;
-  if(all && !S.history[D.date]){ S.history[D.date] = true; save(); $("streak").textContent = streak(); }
+  const L = S.log[D.date] || {done: 0, target: S.dailyGoal}, goal = S.dailyGoal ??= 60;
+  const pct = Math.min(100, L.done / goal * 100);
+  const extra = [L.rated && `${L.rated} rated`, L.rush && `${L.rush} Rush`, L.redo && `${L.redo} redo`].filter(Boolean);
+  $("overall").innerHTML = `<div class="goal"><div class="goal-top"><b class="num">${L.done}<span class="muted"> / ${goal}</span></b>
+      <span>${L.done >= goal ? (L.done > goal ? `Goal done, ${L.done - goal} extra. That's how ratings go up.` : "Goal done for today.") : `${goal - L.done} to go today · any theme counts`}</span>
+      <label class="goal-set" title="Your daily goal">Goal <input type="number" id="goalIn" min="5" max="500" step="5" value="${goal}"></label></div>
+      <div class="bar goal-bar"><i style="width:${pct}%"></i></div>${extra.length ? `<div class="summary">${extra.join(" · ")} included</div>` : ""}</div>`;
+  $("goalIn").onchange = e => { S.dailyGoal = Math.max(5, Math.min(500, +e.target.value || 60)); save(); renderHome(); };
+  if(L.done >= goal && !S.history[D.date]){ S.history[D.date] = true; save(); }
+  $("streak").textContent = streak();
+  const ICON = {mix:"🎯", opening:"📖", middlegame:"🪧", endgame:"⚙️", rookEndgame:"♜", bishopEndgame:"♝", pawnEndgame:"♟", knightEndgame:"♞", queenEndgame:"♛", queenRookEndgame:"♛♜",
+    mateIn1:"#1", mateIn2:"#2", mateIn3:"#3", mateIn4:"#4", fork:"🍴", pin:"📌", skewer:"🍢", discoveredAttack:"🔦", doubleCheck:"✌️", deflection:"↪️", attraction:"🧲", sacrifice:"🎁", hangingPiece:"🪝", trappedPiece:"🪤", xRayAttack:"🩻", interference:"🚧", intermezzo:"⏸️", clearance:"🧹", capturingDefender:"🎯", quietMove:"🤫", defensiveMove:"🛡️", zugzwang:"⏳",
+    backRankMate:"#", smotheredMate:"#", killBoxMate:"#", anastasiaMate:"#", arabianMate:"#", bodenMate:"#", hookMate:"#", dovetailMate:"#", doubleBishopMate:"#", vukovicMate:"#", promotion:"♕", advancedPawn:"⇡", kingsideAttack:"⚔", queensideAttack:"⚔", exposedKing:"♚", crushing:"💥", advantage:"📈", equality:"⚖"};
+  const GROUPS = [
+    ["Phases", ["opening", "middlegame", "endgame", "rookEndgame", "bishopEndgame", "pawnEndgame", "knightEndgame", "queenEndgame", "queenRookEndgame"]],
+    ["Motifs", THEMES["Tactics"].map(x => x[0])],
+    ["Mates", THEMES["Mates"].map(x => x[0])],
+    ["Goals & more", ["promotion", "advancedPawn", "kingsideAttack", "queensideAttack", "exposedKing", "crushing", "advantage", "equality"]]
+  ];
+  const stat = k => { const p = D.progress[k]; return p && p.done ? `${p.done} today${p.clean ? ` · ${p.clean} clean` : ""}` : ""; };
+  const card = (k, big) => `<button class="pt-card${big ? " big" : ""}" data-th="${k}">
+      <span class="pt-ic">${ICON[k] || "♞"}</span>
+      <span class="pt-txt"><span class="pt-name">${esc(LABEL[k] || k)} <span class="pt-n">${stat(k)}</span></span>
+      <span class="pt-desc">${esc(k === "mix" ? "A bit of everything. You don't know what's coming, so be ready for anything, just like in real games." : (DESC[k] || ""))}</span></span></button>`;
+  const mine = S.selected.filter(k => LABEL[k]);
+  list.innerHTML = `<h3 class="pt-h">Recommended</h3>${card("mix", true)}`
+    + (mine.length ? `<h3 class="pt-h">Your themes</h3><div class="pt-grid">${mine.map(k => card(k)).join("")}</div>` : "")
+    + GROUPS.map(([g, ks]) => `<h3 class="pt-h">${g}</h3><div class="pt-grid">${ks.filter(k => LABEL[k]).map(k => card(k)).join("")}</div>`).join("");
+  list.querySelectorAll(".pt-card").forEach(b => b.onclick = () => startTheme(b.dataset.th, true));
   renderFocusBar();
   recordDay(); renderCalendar(); renderFailed();
 }
 function renderFocusBar(){
   const fb = $("focusbar");
-  fb.hidden = !S.weekly;
-  if(!S.weekly) return;
+  fb.hidden = true; return;   // the daily goal replaced the weekly focus
   const W = week(), start = new Date(W.start+"T12:00"), end = new Date(start); end.setDate(start.getDate()+6);
   const fmt = d => d.toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"});
   const opts = Object.entries(THEMES).map(([g, items]) => `<optgroup label="${g}">` +
@@ -1658,14 +1677,13 @@ const fmt = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+
 
 function recordDay(){
   const D = day();
+  // every puzzle you finish today counts toward the goal, whatever the theme or mode
   let done = 0;
-  const list = dailyThemes(D);
-  let target = 0;
-  for(const th of list){ done += Math.min(D.progress[th]?.done||0, targetFor(th)); target += targetFor(th); }
-  const x = D.extra || {}, extra = (x.rated || 0) + (x.rush || 0);
-  S.log[D.date] = {done: done + extra, target, themes: done, rated: x.rated || 0, rush: x.rush || 0};
-  // reaching the day's total with Rush / Rated puzzles counts as a finished day too
-  if(target && done + extra >= target && !S.history[D.date]) S.history[D.date] = true;
+  for(const th in D.progress) done += D.progress[th]?.done || 0;
+  const target = S.dailyGoal ??= 60;
+  const x = D.extra || {}, extra = (x.rated || 0) + (x.rush || 0) + (x.redo || 0);
+  S.log[D.date] = {done: done + extra, target, themes: done, rated: x.rated || 0, rush: x.rush || 0, redo: x.redo || 0};
+  if(done + extra >= target && !S.history[D.date]) S.history[D.date] = true;
   save();
 }
 // Rated and Rush puzzles count toward today's puzzles (they can push you past the target, e.g. 80/60)
@@ -1714,7 +1732,7 @@ function renderCalendar(){
 $("hmRange").onchange = e => { S.hmWeeks = +e.target.value; save(); renderCalendar(); };
 function renderFeedback(){
   const t = todayStr(), y = new Date(); y.setDate(y.getDate()-1); const ys = fmt(y);
-  const yg = grade(ys), ye = S.log[ys], te = S.log[t] || {done:0,target:dailyThemes().reduce((a,th) => a + targetFor(th), 0)};
+  const yg = grade(ys), ye = S.log[ys], te = S.log[t] || {done:0,target:S.dailyGoal || 60};
   const left = Math.max(0, te.target - te.done);
   let head, tone;
   if(te.target && te.done >= te.target){
@@ -2069,9 +2087,10 @@ async function loadReplayPuzzle(){
   }catch(e){ setStatus(e.message,"bad"); $("next").disabled=false; $("next").textContent="Try again"; }
 }
 function countLabel(p, upcoming){
-  const tg = targetFor(theme), n = p.done + (upcoming ? 1 : 0);
-  if(!dailyThemes().includes(theme)) return `Practice · puzzle ${n}`;
-  return n > tg ? `Extra puzzle ${n - tg} (daily ${tg}/${tg} done)` : `Puzzle ${n} of ${tg}`;
+  // puzzle number in this theme today, and where you are on the daily goal (every puzzle counts)
+  recordDay();
+  const L = S.log[todayStr()] || {done: 0}, goal = S.dailyGoal || 60, n = p.done + (upcoming ? 1 : 0);
+  return `Puzzle ${n} today · goal ${L.done}/${goal}${L.done >= goal ? " ✓" : ""}`;
 }
 // free = practice past the daily target (Keep going) or any theme you pick, not just today's
 let freePlay = false;
@@ -2816,7 +2835,7 @@ function complete(revealed){
     if(clean && i >= 0) arr.splice(i,1);
     else if(!clean && i >= 0) arr.push(arr.splice(i,1)[0]); // back of the line
     if(!arr.length) delete S.failed[theme];
-    save(); reviewIdx++;
+    save(); reviewIdx++; countExtra("redo");
     setStatus(clean ? "Fixed. It's off your failed list." :
       revealed ? "That was the solution. It stays on your failed list." :
       "Solved, but not cleanly. It stays on your failed list.", clean ? "good" : "bad");
@@ -2836,7 +2855,7 @@ function complete(revealed){
   $("next").disabled = false;
   if(left <= 0) freePlay = true;   // set done: Next keeps going on the same theme
   $("next").textContent = left > 0 ? "Next puzzle" : "Keep going ▸";
-  if(left === 0 && dailyThemes().includes(theme)) setStatus("Daily set done ✓ — keep going on the same theme, or go back whenever you like.", "good");
+  { const L = S.log[todayStr()] || {done: 0}; if(L.done === (S.dailyGoal || 60)) setStatus(`Daily goal done: ${L.done} puzzles today ✓ Keep going if you like.`, "good"); }
 }
 
 $("hint").onclick = () => { if(finished||!sol||intro) return; if(mode === "rated" && !ratedDone) ratedResult(false, "hint"); helped = true; hintSq = sol[step].slice(0,2); setStatus("Move the highlighted piece."); draw(); };
