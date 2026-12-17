@@ -714,6 +714,22 @@ $("dlgSave").onclick = () => {
 };
 $("fTitle").onkeydown = e => { if(e.key==="Enter"){ e.preventDefault(); $("dlgSave").click(); } };
 
+// a link like library.html#add=tv|Abbott Elementary|2021 adds that title to your list (to watch), once
+{ const m = /^#add=(.+)$/.exec(location.hash);
+  if(m){
+    const [type, title, by = ""] = decodeURIComponent(m[1]).split("|").map(x => x.trim());
+    history.replaceState(null, "", location.pathname + location.search);
+    if(TYPES[type] && title){
+      const have = S.items.find(i => i.type === type && i.title.toLowerCase() === title.toLowerCase());
+      if(have) toast(`${title} is already on your list`);
+      else {
+        const it = { id: uid(), type, title, by, note: "", status: "todo", rating: 0, added: Date.now() };
+        S.items.push(it); view.type = type; save();
+        toast(`Added ${title} to ${TYPES[type].label}`, () => { S.items = S.items.filter(x => x !== it); save(); });
+      }
+    }
+  }
+}
 // another tab or a sync pull changed the data
 window.addEventListener("storage", e => { if(e.key===KEY){ S = load(); render(); } });
 // tidy genres saved before the clean-up ("Horror anime and manga" -> "Horror")
