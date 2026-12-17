@@ -99,11 +99,20 @@ html.pt-boron .h2-art-seahorse{display:block;filter:drop-shadow(0 0 14px rgba(63
 .as-fic{font-size:26px;line-height:48px}
 .as-badge{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#e5484d;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--bg,#111)}
 .as-fpanel{position:absolute;right:0;bottom:58px;width:min(420px,calc(100vw - 32px));max-height:min(60vh,520px);overflow:auto;background:var(--surface,#1d211f);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:6px}
-.as-fhead{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.as-fhead{display:flex;align-items:center;gap:6px 10px;padding:8px 10px;flex-wrap:wrap}
+.as-fhead b,.as-fhead .summary,.as-fhead button{white-space:nowrap}
 .as-fhead .as-clear{margin-left:auto;font-size:12px}
 .as-item{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border-top:1px solid var(--line);cursor:pointer;font-size:14px}
 .as-item:hover{background:rgba(255,255,255,.05)}
 .as-item .as-itxt{flex:1}
+.as-item:not(.read){background:rgba(229,72,77,.07);border-left:3px solid #e5484d}
+.as-item:not(.read) .as-itxt{font-weight:600}
+.as-item.read{opacity:.6;border-left:3px solid transparent}
+.as-item.read .as-itxt b{font-weight:600}
+.as-dot{width:8px;height:8px;border-radius:50%;background:#e5484d;margin-top:7px;flex:none}
+.as-badge[hidden]{display:none}
+.as-fhead .as-clearread{margin-left:auto;font-size:12px}
+.as-fhead .as-clearread + .as-clear{margin-left:0}
 .as-item .as-x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
 #gmOpen{max-width:340px}
 .gm-bar #gmCount{margin-left:auto}
@@ -3835,29 +3844,34 @@ function asOpen(it){
     if(s2 && c2){ s2.chapterId = c2.id; c2.lastPath = it.path; localStorage.setItem(AS_KEY, JSON.stringify(studies)); }
     localStorage.setItem("chesslab.studyId", JSON.stringify(it.st));
   }catch(e){}
-  asDone(it.id);
+  // looked at: stays in the folder (shown as read) until you remove it yourself
+  const x = S.asInbox.find(y => y.id === it.id); if(x){ x.read = Date.now(); save(); }
+  document.querySelectorAll(`.as-toast[data-as="${it.id}"]`).forEach(e => e.remove());
   location.href = "chess-lab/#study";
 }
 function asFolder(){
   let f = $("asFolder");
-  const n = S.asInbox.length;
+  const n = S.asInbox.filter(x => !x.read).length, total = S.asInbox.length;
   if(!f){
     f = document.createElement("div"); f.id = "asFolder";
     f.innerHTML = `<button class="as-fbtn" title="New variations you haven't looked at"><span class="as-fic">📁</span><span class="as-badge"></span></button><div class="as-fpanel" hidden></div>`;
     document.body.appendChild(f);
     f.querySelector(".as-fbtn").onclick = () => { const p = f.querySelector(".as-fpanel"); p.hidden = !p.hidden; if(!p.hidden) asPanel(); };
   }
-  f.hidden = !n;
+  f.hidden = !total;
   f.querySelector(".as-badge").textContent = n > 99 ? "99+" : n;
+  f.querySelector(".as-badge").hidden = !n;
   f.querySelector(".as-fic").textContent = n ? "📂" : "📁";
-  if(!n) f.querySelector(".as-fpanel").hidden = true;
+  if(!total) f.querySelector(".as-fpanel").hidden = true;
   else if(!f.querySelector(".as-fpanel").hidden) asPanel();
 }
 function asPanel(){
   const p = $("asFolder").querySelector(".as-fpanel");
-  p.innerHTML = `<div class="as-fhead"><b>New variations</b><span class="summary">${S.asInbox.length} to look at</span><button class="link as-clear">Clear all</button></div>` +
-    S.asInbox.slice().reverse().map(it => `<div class="as-item" data-id="${it.id}"><div class="as-itxt">${it.html}<div class="summary">${new Date(it.at).toLocaleDateString(undefined, {month: "short", day: "numeric"})}</div></div><button class="as-x" title="Remove">×</button></div>`).join("");
-  p.querySelector(".as-clear").onclick = () => { if(confirm(`Clear all ${S.asInbox.length} without looking at them?`)){ S.asInbox = []; save(); asFolder(); document.querySelectorAll(".as-toast").forEach(e => e.remove()); } };
+  const unread = S.asInbox.filter(x => !x.read).length, read = S.asInbox.length - unread;
+  p.innerHTML = `<div class="as-fhead"><b>New variations</b><span class="summary">${unread} new${read ? ` · ${read} looked at` : ""}</span>${read ? '<button class="link as-clearread">Clear looked at</button>' : ""}<button class="link as-clear">Clear all</button></div>` +
+    S.asInbox.slice().reverse().map(it => `<div class="as-item${it.read ? " read" : ""}" data-id="${it.id}">${it.read ? "" : '<span class="as-dot" title="Not looked at yet"></span>'}<div class="as-itxt">${it.html}<div class="summary">${new Date(it.at).toLocaleDateString(undefined, {month: "short", day: "numeric"})}</div></div><button class="as-x" title="Remove">×</button></div>`).join("");
+  p.querySelector(".as-clearread")?.addEventListener("click", () => { S.asInbox = S.asInbox.filter(x => !x.read); save(); asFolder(); });
+  p.querySelector(".as-clear").onclick = () => { if(confirm(`Remove all ${S.asInbox.length} from the folder?`)){ S.asInbox = []; save(); asFolder(); document.querySelectorAll(".as-toast").forEach(e => e.remove()); } };
   p.querySelectorAll(".as-item").forEach(r => {
     const it = S.asInbox.find(x => x.id === r.dataset.id);
     r.querySelector(".as-x").onclick = e => { e.stopPropagation(); asDone(it.id); };
