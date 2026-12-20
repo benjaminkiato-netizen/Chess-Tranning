@@ -200,6 +200,9 @@ button.small, .primary.small { width: auto; padding: 6px 14px; margin: 0; }
 .chapter .x { border: 0; background: none; padding: 0 4px; font-size: 13px; color: inherit; opacity: .6; }
 .chapter .x:hover { opacity: 1; }
 .chapter.add { padding: 4px 12px; color: var(--accent-2); }
+/* chapters you play as Black: yellow */
+.chapter.blk { color: #e9b949; border-color: rgba(233,185,73,.55); background: rgba(233,185,73,.10); }
+.chapter.blk.on { background: #e9b949; border-color: #e9b949; color: #1a1a1a; }
 .st-form { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .st-form input { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .st-form textarea { margin-top: 0; }
