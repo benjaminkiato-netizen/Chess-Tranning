@@ -469,5 +469,11 @@ footer { color: var(--muted); font-size: 11px; position: fixed; right: 12px; bot
 .sx-games a:hover { background: rgba(255,255,255,.05); }
 .sx-games .r { color: var(--muted); font-variant-numeric: tabular-nums; }
 .sx-msg { color: var(--muted); font-size: 12.5px; padding: 8px 2px; }
+.sx-rt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; }
+.sx-rt[hidden] { display: none; }
+.sx-rt-l { font-size: 11.5px; color: var(--muted); margin-right: 2px; }
+.sx-rt button { font-size: 11.5px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); cursor: pointer; font-variant-numeric: tabular-nums; }
+.sx-rt button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sx-rt button.sx-rt-all { margin-left: auto; }
 @media (max-width: 1399px) { #study.sx-on { --bsz: min(900px, calc(100vh - var(--hdr) - 36px), calc(100vw - var(--side) - 32px - 20px - var(--ev, 0px))); } }
 @media (max-width: 1399px) and (min-width: 861px) { #study { flex-wrap: wrap; } #study .st-exp-col { flex-basis: 100%; width: 100%; max-width: 1100px; max-height: none; } }

@@ -8,12 +8,32 @@
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   let on = get(K_ON, "1") === "1", db = get(K_DB, "lichess");
+  // Lichess database rating groups (same buckets as lichess.org's explorer; "400" = everything under 1000)
+  const K_RT = "chesslab.sxRatings", RT = [["0", "400"], ["1000", "1000"], ["1200", "1200"], ["1400", "1400"], ["1600", "1600"], ["1800", "1800"], ["2000", "2000"], ["2200", "2200"], ["2500", "2500"]];
+  let ratings = get(K_RT, "1600,1800,2000,2200,2500").split(",").filter(v => RT.some(r => r[0] === v));
+  if (!ratings.length) ratings = ["1600", "1800", "2000", "2200", "2500"];
+  const rtBox = document.createElement("div"); rtBox.className = "sx-rt"; rtBox.title = "Rating range of the Lichess games (click to turn a group on or off)";
+  seg.closest(".sx-head") ? seg.closest(".sx-head").after(rtBox) : body.before(rtBox);
+  function paintRt() {
+    rtBox.hidden = db !== "lichess";
+    rtBox.innerHTML = `<span class="sx-rt-l">Rating</span>` + RT.map(([v, l]) => `<button data-r="${v}" class="${ratings.includes(v) ? "on" : ""}">${l}</button>`).join("")
+      + `<button data-r="all" class="sx-rt-all" title="Turn every group on">All</button>`;
+  }
+  rtBox.addEventListener("click", e => {
+    const b = e.target.closest("button[data-r]"); if (!b) return;
+    const v = b.dataset.r;
+    if (v === "all") ratings = RT.map(r => r[0]);
+    else if (e.shiftKey || e.ctrlKey || e.metaKey) ratings = [v];             // ctrl/shift-click: only this group
+    else if (ratings.includes(v)) { if (ratings.length > 1) ratings = ratings.filter(x => x !== v); }
+    else ratings = RT.map(r => r[0]).filter(x => x === v || ratings.includes(x));
+    put(K_RT, ratings.join(",")); paintRt(); last = null; tick();
+  });
   const token = () => { try { return JSON.parse(localStorage.getItem("dailyPuzzleDrill.v1") || "{}").token || ""; } catch (e) { return ""; } };
   const relay = () => { try { return (localStorage.getItem("chesslab.explorerRelay") || "").replace(/\/+$/, ""); } catch (e) { return ""; } };
 
   function show() {
     study.classList.toggle("sx-on", on); $("sx-show").hidden = on;
-    seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === db));
+    seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === db)); paintRt();
     window.dispatchEvent(new Event("resize"));            // let the board resize
     if (on) { last = null; tick(); }
   }
@@ -29,13 +49,13 @@
     return `<div class="sx-bar"><span class="w" style="width:${pw}%">${lab(pw)}</span><span class="d" style="width:${pd}%">${lab(pd)}</span><span class="b" style="width:${pb}%">${lab(pb)}</span></div>`;
   }
   async function load(fen) {
-    const key = db + "|" + fen;
+    const key = db + "|" + (db === "lichess" ? ratings.join(",") + "|" : "") + fen;
     if (cache.has(key)) return cache.get(key);
     const r = relay(), t = token();
     if (db === "lichess" && !r && !t) return { err: "notoken" };
     if (db === "masters" && !t && !r) return { err: "notoken" };
     const q = new URLSearchParams(db === "masters" ? { fen, moves: "15", topGames: "8" }
-      : { variant: "standard", fen, speeds: "blitz,rapid,classical", ratings: "1600,1800,2000,2200,2500", moves: "15", topGames: "6", recentGames: "0" });
+      : { variant: "standard", fen, speeds: "blitz,rapid,classical", ratings: ratings.join(","), moves: "15", topGames: "6", recentGames: "0" });
     const url = r ? `${r}/${db}?${q}` : `https://explorer.lichess.org/${db}?${q}`;
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
     try {
@@ -79,7 +99,7 @@
     const mine = fen;
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      if (!cache.has(db + "|" + mine)) body.style.opacity = ".55";
+      body.style.opacity = ".55";
       const j = await load(mine);
       if (mine !== last) return;
       body.style.opacity = ""; paint(j);
