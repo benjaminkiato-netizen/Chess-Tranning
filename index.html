@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
-/* Layout: centered greeting, three equal doors (Trading | Chess | Library) that stack on phones. Dark to match the apps. */
+/* Layout: centered greeting, four equal doors (Trading | Chess | Library | Countdown) that stack on phones. Dark to match the apps. */
 :root{
   --bg:#0b0d10; --panel:#13171c; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
-  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa;
+  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);
 .hello{display:flex;flex-direction:column;gap:6px}
 .eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
 h1{font-family:var(--display);font-size:clamp(30px,5vw,48px);line-height:1.08;margin:0;text-wrap:balance;font-weight:700}
-.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
 @media (max-width:1000px){.doors{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.doors{grid-template-columns:minmax(0,1fr)}}
 a.door{display:flex;flex-direction:column;gap:18px;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);
@@ -35,6 +35,7 @@ a.door{display:flex;flex-direction:column;gap:18px;text-decoration:none;color:in
 a.door.trade:hover,a.door.trade:focus-visible{border-color:var(--trade)}
 a.door.chess:hover,a.door.chess:focus-visible{border-color:var(--chess)}
 a.door.lib:hover,a.door.lib:focus-visible{border-color:var(--lib)}
+a.door.cd:hover,a.door.cd:focus-visible{border-color:var(--cd)}
 a.door:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
 .art{height:150px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .trade .art{background:#0e1115;border:1px solid var(--line)}
@@ -54,6 +55,10 @@ h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
 .trade .go{color:var(--trade)} .chess .go{color:var(--chess)} .lib .go{color:var(--lib)}
 .lib .art{background:#120f1c;border:1px solid var(--line)}
 .lib .art svg{width:100%;height:100%}
+.cd .go{color:var(--cd)}
+.cd .art{background:#08131b;border:1px solid var(--line);flex-direction:column;gap:2px;text-align:center;padding:0 12px}
+.cd .art .n{font-family:var(--mono);font-size:56px;line-height:1;color:var(--cd);font-variant-numeric:tabular-nums}
+.cd .art .l{font-size:13px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <script src="back.js?v=1"></script>
 </head>
@@ -93,6 +98,13 @@ h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
       <div><h2>Library</h2><p>Books, movies and anime to get through.</p></div>
       <div class="stat" id="libStat"></div>
       <span class="go">Open library →</span>
+    </a>
+
+    <a class="door cd" href="countdown.html">
+      <div class="art" aria-hidden="true" id="cdArt"><span class="n">⏳</span><span class="l">No countdown yet</span></div>
+      <div><h2>Countdown</h2><p>Set a goal and race the clock: 10 days, 90 days or any date.</p></div>
+      <div class="stat" id="cdStat"></div>
+      <span class="go">Open countdown →</span>
     </a>
   </div>
 </div>
@@ -158,6 +170,20 @@ document.getElementById("greet").textContent = (h<12?"Good morning, Dede.":h<18?
     ? `<span>Done <b>${n("done")}/${items.filter(i=>i.status!=="dropped").length}</b></span>` + (n("doing") ? `<span>In progress <b>${n("doing")}</b></span>` : "")
       + (() => { const r = items.filter(i => i.rating); return r.length ? `<span>Avg <b>★ ${(r.reduce((a,i)=>a+i.rating,0)/r.length).toFixed(1)}</b></span>` : ""; })()
     : `<span>Your recommendations are waiting</span>`;
+})();
+
+// Countdown card: the goal with the nearest deadline, in days left
+(function(){
+  let G = []; try{ G = JSON.parse(localStorage.getItem("countdown.goals") || "[]"); }catch(e){}
+  if(!Array.isArray(G)) G = [];
+  const run = G.filter(g => !g.done).sort((a, b) => a.end - b.end), now = Date.now(), esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const art = document.getElementById("cdArt"), st = document.getElementById("cdStat");
+  if(run.length){
+    const g = run[0], left = g.end - now, d = Math.ceil(Math.abs(left) / 864e5);
+    art.innerHTML = `<span class="n">${left > 0 ? d : "0"}</span><span class="l">${left > 0 ? `day${d === 1 ? "" : "s"} left · ` : "time's up · "}${esc(g.name)}</span>`;
+  }
+  const fin = G.filter(g => g.done).length;
+  st.innerHTML = G.length ? `<span>Running <b>${run.length}</b></span><span>Finished <b>${fin}</b></span>` : `<span>No goals yet</span>`;
 })();
 
 </script>
