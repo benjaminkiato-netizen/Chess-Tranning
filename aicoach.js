@@ -156,7 +156,8 @@
     const P = Math.max(0, typeof gPly === "number" && gPly >= 0 ? gPly : (typeof viewIdx === "number" ? viewIdx : 0));
     const fenNow = (typeof positions !== "undefined" && positions[viewIdx]) ? positions[viewIdx].fen : mainline[P]?.fen;
     const A = typeof gAnalysis === "function" ? gAnalysis(curGame) : null;
-    const mk = `${curGame.id}|${P}|${fenNow}|${A?.evals?.length || 0}|${A?.cls ? A.cls.length : 0}`;
+    const live = typeof sfFen !== "undefined" && sfFen === fenNow && typeof sfDepth === "number" ? Math.floor(sfDepth / 4) : 0;
+    const mk = `${curGame.id}|${P}|${fenNow}|${A?.evals?.length || 0}|${A?.cls ? A.cls.length : 0}|${live}`;
     if (memo.has(mk)) return memo.get(mk);
     const f = buildFacts();
     if (memo.size > 300) memo.clear();
@@ -213,12 +214,22 @@
       if (gSan[P] && gSan[P] !== reply && !isTop) one(`What was actually played next, ${gSan[P]}`, fa, gSan[P]);
       if (CF.length) L.push(`CHESS FACTS (checked by the rules of chess; these are true):\n${CF.join("\n")}`);
     }
+    // the live engine panel, when it has searched this position deeper than the game analysis did
+    try {
+      const deep = typeof LOCAL_DEPTH === "number" ? LOCAL_DEPTH : 16;
+      if (fenNow && typeof sfFen !== "undefined" && sfFen === fenNow && sfDepth > deep && sfLines.filter(Boolean).length) {
+        const l = sfLines.filter(Boolean)[0], stm = fenNow.split(" ")[1];
+        const ev = l.type === "mate" ? (l.val === 0 ? "checkmate" : `mate in ${Math.abs(l.val)} for ${l.val > 0 ? "White" : "Black"}`) : `${l.val > 0 ? "+" : ""}${(l.val / 100).toFixed(2)}`;
+        const line = sanLine(fenNow, l.pv || [], 8);
+        L.push(`LIVE STOCKFISH (deeper search, depth ${sfDepth}) for the current position: evaluation ${ev}${line.length ? `; best line: ${num(line, fenNow)}` : ""}. When you talk about the current position, use THIS evaluation (it replaces the shallower numbers above).`);
+      }
+    } catch (e) {}
     if (fenNow) { L.push(`Pieces on the board now: ${pieces(fenNow)}`); L.push(`FEN: ${fenNow}. ${fenNow.split(" ")[1] === "w" ? "White" : "Black"} to move.`); }
     return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P, kind, isTop, early: P <= 12 };
   }
   const SYSTEM = `You are a friendly, clear chess coach talking directly to a club player rated about 1500. Call them "you" and the other player "your opponent"; never say "the student" or "the user". Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
 Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead.
-Build your explanation from the CHESS FACTS. Don't claim anything about a move that isn't in them: don't call a move "developing", "attacking", "a threat" or "a pin" unless the facts say so, don't say a file is opened, closed or half-open and don't talk about pawn structure unless the facts say so, and never describe moves from "Moves so far" as if they are still to come. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
+Build your explanation from the CHESS FACTS. Don't claim anything about a move that isn't in them: don't call a move "developing", "attacking", "a threat" or "a pin" unless the facts say so, don't say a file is opened, closed or half-open and don't talk about pawn structure unless the facts say so, and never describe moves from "Moves so far" as if they are still to come. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Never say the game is over or already won unless it is checkmate; a forced mate or a big advantage still has to be played out ("White is winning" / "White has a forced mate"). Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
 
   /* ---------- AI explanation inside the coach bubble ---------- */
   const bubble = new Map();   // position key -> {text, err}
