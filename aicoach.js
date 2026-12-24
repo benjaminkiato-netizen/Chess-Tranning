@@ -285,7 +285,8 @@
       }
     } catch (e) {}
     if (fenNow) { L.push(`Pieces on the board now: ${pieces(fenNow)}`); L.push(`FEN: ${fenNow}. ${fenNow.split(" ")[1] === "w" ? "White" : "Black"} to move.`); }
-    return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P, kind, isTop, early: P <= 12 };
+    const byYou = P > 0 ? ((P % 2 === 1 ? "w" : "b") === color) : true;
+    return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P, kind, isTop, early: P <= 12, byYou };
   }
   const SYSTEM = `You are a friendly, clear chess coach talking directly to a club player rated about 1500. Call them "you" and the other player "your opponent"; never say "the student" or "the user". Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
 Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead.
@@ -638,7 +639,8 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     let q;
     if (f.P < 1) q = "Give a short overview of this opening position and the main plans for each side.";
     else if (f.isTop || ["good", "ok"].includes(f.kind)) q = `In 2 or 3 sentences, explain what the move being discussed does and why it is ${f.isTop ? "the best move" : "a good move"} here${f.early ? " (it's the opening, so keep it to the main idea)" : ""}. Don't compare it with other moves and don't talk about later moves.`;
-    else q = "Explain the move being discussed: what was the idea, what does it allow (use the opponent's best reply), and why is Stockfish's better move stronger? End with a one-sentence lesson.";
+    else if (!f.byYou) q = "Your opponent's move was a mistake. In 2 or 3 sentences, explain what it lets YOU do: use your best reply and the line after it from the facts (for example a piece that can now be won, and how). End with one short sentence on what to look for when an opponent plays a move like this.";
+    else q = "Explain the move being discussed: what was the idea, what does it allow (use the opponent's best reply and the line after it), and why is the better move stronger? End with a one-sentence lesson.";
     ask(q, false, true);
   }
   $("aiExplain").onclick = () => { const f = facts(); if (f) bubble.delete(f.key); explain(); };

@@ -32,6 +32,8 @@
         const A = attackers(fen, sq, opp(c)); if (!A.length) continue;
         const D = defenders(fen, sq), cheapest = Math.min(...A.map(a => VAL[a.piece]));
         if (!D.length || cheapest < VAL[pc.type]) out.push(`${SIDE[c]}'s ${NAME[pc.type]} on ${sq} is attacked by the ${A.map(a => NAME[a.piece] + " on " + a.from).join(" and the ")}${D.length ? " (defended, but the attacker is worth less)" : " and not defended"}`);
+        // more attackers than defenders: it can be won by piling up and trading off the defenders
+        else if (A.length > D.length) out.push(`${SIDE[c]}'s ${NAME[pc.type]} on ${sq} is attacked ${A.length} times (by the ${A.map(a => NAME[a.piece] + " on " + a.from).join(" and the ")}) and defended only ${D.length === 1 ? "once" : D.length + " times"} (by the ${D.map(a => NAME[a.piece] + " on " + a.from).join(" and the ")}), so it can be won`);
       }
       return out;
     }
