@@ -153,25 +153,31 @@
     let moves = ""; for (let i = 0; i < sans.length; i += 2) moves += `${i / 2 + 1}. ${sans[i]}${sans[i + 1] ? " " + sans[i + 1] : ""} `;
     const evs = x => !x ? "?" : x.mate !== undefined ? `mate in ${Math.abs(x.mate)} for ${x.mate > 0 ? "White" : "Black"}` : `${x.eval > 0 ? "+" : ""}${(x.eval / 100).toFixed(2)} (White's view, in pawns)`;
     const before = P > 1 ? A?.evals?.[P - 2] : null;
+    // a line of SAN moves starting at ply `from` (0 = White's first move), numbered and with each side named
+    const numbered = (list, from) => list.map((m, i) => { const k = from + i, n = Math.floor(k / 2) + 1, w = k % 2 === 0;
+      return `${w ? n + "." : (i === 0 ? n + "..." : "")} ${m} (${w ? "White" : "Black"})`.trim(); }).join(" ");
+    // where every piece stands, from a FEN (small models misread FENs)
+    const pieces = fen => { const N = { k: "King", q: "Queen", r: "Rook", b: "Bishop", n: "Knight", p: "pawn" }, out = { w: [], b: [] };
+      fen.split(" ")[0].split("/").forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; }
+        const sq = "abcdefgh"[f] + (8 - r), c = ch === ch.toUpperCase() ? "w" : "b"; out[c].push(`${N[ch.toLowerCase()]} ${sq}`); f++; } });
+      const ORD = ["King", "Queen", "Rook", "Bishop", "Knight", "pawn"], sort = a => a.sort((x, y) => ORD.indexOf(x.split(" ")[0]) - ORD.indexOf(y.split(" ")[0]) || x.localeCompare(y));
+      return `White: ${sort(out.w).join(", ")}. Black: ${sort(out.b).join(", ")}.`; };
     const L = [];
-    L.push(`Game: ${pn(curGame.players.white)} (White) vs ${pn(curGame.players.black)} (Black). The student played ${youAre}.`);
+    L.push(`Game: ${pn(curGame.players.white)} plays White, ${pn(curGame.players.black)} plays Black. "You" (the person you are talking to) played ${youAre}; the other player is "your opponent".`);
     if (curGame.opening?.name) L.push(`Opening: ${curGame.opening.eco || ""} ${curGame.opening.name}`.trim());
-    L.push(`Moves so far: ${moves.trim() || "(none, starting position)"}`);
+    L.push(`Moves so far: ${numbered(sans, 0) || "(none, starting position)"}`);
     if (P > 0) {
-      const mover = P % 2 === 1 ? "White" : "Black";
-      L.push(`Move being discussed: ${Math.ceil(P / 2)}${P % 2 ? "." : "..."} ${gSan[P - 1]} played by ${mover}${mover === youAre ? " (the student)" : " (the opponent)"}.`);
-      L.push(`Evaluation before the move: ${evs(before)}. After the move: ${evs(e)}.`);
-      if (e?.judgment) L.push(`Stockfish's verdict: ${e.judgment.name}. ${e.judgment.comment || ""}`);
-      if (e?.variation) L.push(`Stockfish's best line instead (from the position before the move): ${e.variation.split(" ").slice(0, 8).join(" ")}`);
+      const mover = P % 2 === 1 ? "White" : "Black", byYou = mover === youAre;
+      L.push(`MOVE BEING DISCUSSED: ${Math.ceil(P / 2)}${P % 2 ? "." : "..."} ${gSan[P - 1]}, played by ${mover} (${byYou ? "you" : "your opponent"}).`);
+      L.push(`Evaluation before this move: ${evs(before)}. After it: ${evs(e)}. (Positive numbers favour White, negative favour Black.)`);
+      if (e?.judgment) L.push(`Stockfish's verdict on ${gSan[P - 1]}: ${e.judgment.name}. ${e.judgment.comment || ""}`);
+      if (e?.variation) L.push(`Stockfish's best line INSTEAD of ${gSan[P - 1]} (what ${byYou ? "you" : "your opponent"} should have played; its first move is ${mover}'s): ${numbered(e.variation.split(" ").slice(0, 8), P - 1)}`);
     }
-    if (fenNow) L.push(`Current position (FEN): ${fenNow}. ${fenNow.split(" ")[1] === "w" ? "White" : "Black"} to move.`);
-    if (typeof sfLines !== "undefined" && typeof sfFen !== "undefined" && sfFen === fenNow && sfLines.filter(Boolean).length) {
-      L.push("Stockfish's top lines from the current position (UCI moves): " + sfLines.filter(Boolean).slice(0, 3).map(l => `[${l.type === "mate" ? "mate " + l.val : (l.val / 100).toFixed(2)}] ${(l.pv || []).slice(0, 6).join(" ")}`).join(" | "));
-    }
+    if (fenNow) { L.push(`Pieces on the board now: ${pieces(fenNow)}`); L.push(`FEN: ${fenNow}. ${fenNow.split(" ")[1] === "w" ? "White" : "Black"} to move.`); }
     return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P };
   }
-  const SYSTEM = `You are a friendly, clear chess coach for a club player rated about 1500. Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
-Only use the facts you are given about this game and Stockfish's lines. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
+  const SYSTEM = `You are a friendly, clear chess coach talking directly to a club player rated about 1500. Call them "you" and the other player "your opponent"; never say "the student" or "the user". Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
+Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
 
   /* ---------- AI explanation inside the coach bubble ---------- */
   const bubble = new Map();   // position key -> {text, err}
@@ -269,7 +275,7 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
 
   function explain() {
     const f = facts(); if (!f) return;
-    ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What should the student learn from it?" : "Give a short overview of this opening position and the main plans for each side.", false, true);
+    ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What's the lesson?" : "Give a short overview of this opening position and the main plans for each side.", false, true);
   }
   $("aiExplain").onclick = () => { const f = facts(); if (f) bubble.delete(f.key); explain(); };
   $("aiVoice").onclick = () => {
