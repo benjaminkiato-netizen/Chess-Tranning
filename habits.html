@@ -120,9 +120,8 @@ button{font:inherit;cursor:pointer}
 
   <div class="card">
     <div class="hd">
-      <div><div class="eyebrow">Activity</div><h2 id="gridTitle">All habits</h2></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="which" aria-label="Which habit"></select>
-      <select id="range" aria-label="How far back"><option value="13">3 months</option><option value="26">6 months</option><option value="52">1 year</option></select></div>
+      <div><div class="eyebrow">Activity</div><h2>All habits</h2></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="range" aria-label="How far back"><option value="13">3 months</option><option value="26">6 months</option><option value="52">1 year</option></select></div>
     </div>
     <div class="hm-wrap"><div class="hm" id="allGrid"></div></div>
     <div class="legend"><i class="g-none"></i>nothing <i class="g-low"></i>a little <i class="g-mid"></i>under half <i class="g-short"></i>half or more <i class="g-full"></i>all done</div>
@@ -208,23 +207,8 @@ function grid(weeks, cellFn){
   }
   return cells;
 }
-let which = "all";
 function renderAll(){
   const H = active();
-  if(which !== "all" && !H.some(h => h.id === which)) which = "all";
-  $("which").innerHTML = `<option value="all">All habits</option>` + H.map(h => `<option value="${h.id}">${esc((h.emoji ? h.emoji + " " : "") + h.name)}</option>`).join("");
-  $("which").value = which;
-  const one = H.find(h => h.id === which);
-  $("gridTitle").textContent = one ? (one.emoji ? one.emoji + " " : "") + one.name : "All habits";
-  $("allGrid").classList.toggle("click", !!one && !one.auto);
-  if(one){
-    $("allGrid").innerHTML = grid(D.weeks, ds => !started(one, ds) ? ["g-pre", "before this habit" + (one.auto ? "" : " (click to tick)")]
-      : did(one, ds) ? ["g-full", "done ✓"] : ["g-none", one.auto ? "goal not reached" : "not done (click to tick)"]);
-    const s = streaks(one);
-    $("allStats").textContent = `Streak 🔥 ${s.cur} · best ${s.best} · ${s.month} this month · ${s.total} in all.` + (one.auto ? " Ticks itself from the puzzle page." : " Click a square to tick that day.");
-    $("range").value = String(D.weeks);
-    return;
-  }
   $("allGrid").innerHTML = grid(D.weeks, ds => {
     const on = H.filter(h => started(h, ds)); if(!on.length) return ["g-pre", "before your habits"];
     const n = on.filter(h => did(h, ds)).length, r = n / on.length;
@@ -277,8 +261,8 @@ function renderHabits(){
   $("habitCard").hidden = !H.length;
   $("habitList").innerHTML = H.map((h, i) => {
     const s = streaks(h);
-    return `<div class="hrow habit${h.id === which ? " sel" : ""}" data-h="${h.id}">
-      <button class="title" data-act="show" title="Show this habit's grid"><span class="emo">${esc(h.emoji || "•")}</span><b>${esc(h.name)}</b>${h.auto ? `<span class="tag">auto</span>` : ""}</button>
+    return `<div class="hrow habit" data-h="${h.id}">
+      <div class="title"><span class="emo">${esc(h.emoji || "•")}</span><b>${esc(h.name)}</b>${h.auto ? `<span class="tag">auto</span>` : ""}</div>
       <div class="stats"><span>🔥 <b>${s.cur}</b></span><span>Best <b>${s.best}</b></span><span>Month <b>${s.month}</b></span><span>All <b>${s.total}</b></span></div>
       <div class="acts">
         ${i ? `<button class="ghost" data-act="up" title="Move up">↑</button>` : ""}
@@ -308,16 +292,12 @@ $("nextDay").onclick = () => { if(viewDay < todayStr()){ viewDay = addDays(viewD
 $("range").onchange = e => { D.weeks = +e.target.value; save(); renderAll(); renderHabits(); };
 $("allGrid").addEventListener("click", e => {
   const c = e.target.closest(".c[data-d]"); if(!c) return;
-  const one = active().find(h => h.id === which);
-  if(one){ toggle(one, c.dataset.d); return; }
   viewDay = c.dataset.d; renderToday(); window.scrollTo({top: 0, behavior: "smooth"});
 });
-$("which").onchange = e => { which = e.target.value; renderAll(); renderHabits(); };
 $("habitList").addEventListener("click", e => {
   const card = e.target.closest(".habit"); if(!card) return;
   const h = D.habits.find(x => x.id === card.dataset.h); if(!h) return;
   const b = e.target.closest("[data-act]"); if(!b) return;
-  if(b.dataset.act === "show"){ which = which === h.id ? "all" : h.id; renderAll(); renderHabits(); document.querySelector("#allGrid").scrollIntoView({behavior: "smooth", block: "center"}); return; }
   if(b.dataset.act === "rename"){ const n = prompt("Habit name", h.name); if(n && n.trim()){ h.name = n.trim(); save(); renderEverything(); } }
   if(b.dataset.act === "del" && confirm(`Delete "${h.name}" and its history?`)){
     D.habits = D.habits.filter(x => x !== h);
