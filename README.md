@@ -16,3 +16,4 @@ Trading journal, chess training and a books/movies/anime library, hosted on GitH
 - `chess-lab/engines/maia/`: Maia 3 model, ONNX Runtime and worker from the Maia platform (CSSLab/maia-platform-frontend, GPL-3.0)
 - `board-theme.js`: board colors and piece set (🎨 on the chess page and in Chess Lab), saved and synced
 - `sync.js`: optional sync between browsers via two private GitHub gists, encrypted in the browser (AES-GCM) with your sync password. Turn on from ☁ Sync on the home page.
+- `piper/`: Piper natural text-to-speech running in the browser for the AI coach's voice (see piper/README.md); the voice downloads once from Hugging Face and is then stored in the browser

@@ -91,13 +91,19 @@
   if (cfg.voiceOn === undefined) cfg.voiceOn = false;
   if (!cfg.rate) cfg.rate = 1.05;
   const voices = () => (TTS ? TTS.getVoices() : []).filter(v => /^en/i.test(v.lang));
+  // Piper: natural AI voices that run inside the browser (downloaded once, then offline). Default: hfc_female.
+  const PIPER = [["en_US-hfc_female-medium", "Piper · hfc_female (natural)"], ["en_US-amy-medium", "Piper · amy"], ["en_US-lessac-high", "Piper · lessac (high quality)"],
+    ["en_US-ryan-high", "Piper · ryan (male, high quality)"], ["en_US-hfc_male-medium", "Piper · hfc_male (male)"], ["en_GB-jenny_dioco-medium", "Piper · jenny (British)"]];
+  if (!cfg.voice || !cfg.piperDefault) { cfg.voice = "piper:en_US-hfc_female-medium"; cfg.piperDefault = 1; try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }   // hfc_female becomes the voice once; your later picks stay
+  const isPiper = () => /^piper:/.test(cfg.voice || "");
   function pickVoice() {
     const V = voices(); if (!V.length) return null;
     return V.find(v => v.name === cfg.voice) || V.find(v => /natural|online/i.test(v.name) && /en-US/i.test(v.lang)) || V.find(v => /en-US/i.test(v.lang)) || V[0];
   }
   function fillVoices() {
     const sel = $("aiVoiceSel"), V = voices(), cur = pickVoice();
-    sel.innerHTML = V.map(v => `<option${cur && v.name === cur.name ? " selected" : ""}>${esc(v.name)}</option>`).join("") || "<option>No voices found</option>";
+    sel.innerHTML = `<optgroup label="Natural AI voices (download once, then offline)">${PIPER.map(([id, n]) => `<option value="piper:${id}"${cfg.voice === "piper:" + id ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>`
+      + `<optgroup label="This browser's voices">${V.map(v => `<option value="${esc(v.name)}"${!isPiper() && cur && v.name === cur.name ? " selected" : ""}>${esc(v.name)}</option>`).join("")}</optgroup>`;
   }
   if (TTS) TTS.onvoiceschanged = fillVoices;
   // chess notation read naturally: "Nf3" -> "knight f3", "exd5" -> "e takes d5", "O-O" -> "castles"
@@ -107,13 +113,60 @@
     .replace(/\b([KQRBN])([a-h]?[1-8]?)(x?)([a-h][1-8])(=[QRBN])?([+#]?)/g, (m, p, d, x, sq, pr, ck) => `${PIECE[p]}${d ? " " + d : ""}${x ? " takes" : ""} ${sq}${ck === "+" ? ", check" : ck === "#" ? ", checkmate" : ""}`)
     .replace(/\b([a-h])x([a-h][1-8])(=([QRBN]))?([+#]?)/g, (m, f, sq, pr, p, ck) => `${f} takes ${sq}${p ? " promoting to " + PIECE[p] : ""}${ck === "+" ? ", check" : ""}`)
     .replace(/(\d+)\.\.\./g, "move $1 for black,").replace(/\+(\d)/g, "plus $1").replace(/(\s)-(\d)/g, "$1minus $2");
-  function speak(t) {
-    if (!TTS || !cfg.voiceOn || !t) return;
+  // ---- Piper playback: one sentence at a time, the next one prepared while the current one plays ----
+  let piperMod = null, piperSess = null, piperVoice = null, playTok = 0, audioEl = null;
+  async function piperSession(onProgress) {
+    const id = cfg.voice.slice(6);
+    if (piperSess && piperVoice === id) return piperSess;
+    if (piperSess && piperVoice !== id) throw new Error("reload");     // the library keeps one voice per page
+    piperMod = piperMod || await import(new URL("piper/piper-tts-web.js", location.href).href);
+    piperVoice = id;
+    piperSess = new piperMod.TtsSession({ voiceId: id, progress: p => { if (p && p.total && p.url && !/inference/.test(p.url)) onProgress && onProgress(Math.round(100 * p.loaded / p.total)); } });
+    try { await piperSess.waitReady; }
+    catch (e) { piperSess = null; piperVoice = null; try { piperMod.TtsSession._instance = null; } catch (x) {} throw e; }   // try again from scratch next time
+    return piperSess;
+  }
+  function voiceStatus(t) { const el = $("aiSetMsg"); if (el && t) el.textContent = t; $("aiVoice").title = t || (cfg.voiceOn ? "Voice on: click to mute" : "Read explanations aloud"); }
+  async function piperSpeak(text) {
+    const tok = ++playTok;
+    const parts = text.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
+    let sess;
+    try { sess = await piperSession(pc => { if (tok === playTok) voiceStatus(`Downloading the ${cfg.voice.slice(6)} voice… ${pc}% (only the first time)`); }); }
+    catch (e) {
+      if (e.message === "reload") { voiceStatus("Reload the page to switch to the new voice."); return; }
+      voiceStatus("The natural voice couldn't load (" + (e.message || e) + "), so the browser voice is used."); browserSpeak(text); return;
+    }
+    if (tok !== playTok) return;
+    voiceStatus("");
+    let next = sess.predict(parts[0]);
+    for (let i = 0; i < parts.length; i++) {
+      let blob; try { blob = await next; } catch (e) { return; }
+      if (tok !== playTok) return;
+      if (i + 1 < parts.length) next = sess.predict(parts[i + 1]);      // prepare the next sentence while this one plays
+      const url = URL.createObjectURL(blob);
+      await new Promise(res => {
+        audioEl = new Audio(url); audioEl.playbackRate = cfg.rate || 1; audioEl.preservesPitch = true;
+        audioEl.onended = audioEl.onerror = () => { URL.revokeObjectURL(url); res(); };
+        audioEl.play().catch(() => res());
+      });
+      if (tok !== playTok) return;
+    }
+  }
+  function browserSpeak(t) {
+    if (!TTS) return;
     TTS.cancel();
+    const u = new SpeechSynthesisUtterance(t); const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = cfg.rate; TTS.speak(u);
+  }
+  function speak(t) {
+    if (!cfg.voiceOn || !t) return;
+    hush();
+    if (isPiper()) { piperSpeak(speakable(t)); return; }
+    if (!TTS) return;
     const u = new SpeechSynthesisUtterance(speakable(t)); const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = cfg.rate; TTS.speak(u);
   }
-  const hush = () => { if (TTS) TTS.cancel(); };
+  function hush() { playTok++; if (audioEl) { try { audioEl.pause(); } catch (e) {} audioEl = null; } if (TTS) TTS.cancel(); }
   function paintVoice() { $("aiVoice").textContent = cfg.voiceOn ? "🔊" : "🔇"; $("aiVoice").title = cfg.voiceOn ? "Voice on: click to mute" : "Read explanations aloud"; }
 
   /* ---------- talking to Ollama ---------- */
@@ -561,7 +614,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     cfg.voiceOn = !cfg.voiceOn; saveCfg(); paintVoice();
     if (cfg.voiceOn) { const f = facts(), b = f && bubble.get(f.key); if (b && !b.err && b.text !== "…") speak(b.text); } else hush();
   };
-  $("aiVoiceSel").onchange = e => { cfg.voice = e.target.value; saveCfg(); };
+  $("aiVoiceSel").onchange = e => { cfg.voice = e.target.value; saveCfg(); hush(); if (isPiper() && piperSess && piperVoice !== cfg.voice.slice(6)) voiceStatus("Reload the page to switch to the new voice."); };
   $("aiRate").oninput = e => { cfg.rate = +e.target.value; saveCfg(); };
   $("aiVoiceTest").onclick = () => { const on = cfg.voiceOn; cfg.voiceOn = true; speak("White plays knight f3, attacking the pawn on e5 and getting ready to castle."); cfg.voiceOn = on; };
   // a question that mentions a move ("what if I take the pawn with my rook?") gets that move checked by Stockfish first.
