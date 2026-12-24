@@ -81,7 +81,8 @@
         const f = mv.to[0], rank = +mv.to[1], mine = pawnsOn(f, side);
         if (mine.length >= 2) out.push(`${who} now has doubled pawns on the ${f}-file`);
         // own rook/queen behind the pawn on the same file is now blocked by it
-        const behind = heavyOn(f, side).filter(x => side === "w" ? +x.sq[1] < rank : +x.sq[1] > rank);
+        const clear = x => { const r0 = +x.sq[1], lo = Math.min(r0, rank), hi = Math.max(r0, rank); for (let r = lo + 1; r < hi; r++) if (g.get(f + r)) return false; return true; };
+        const behind = heavyOn(f, side).filter(x => (side === "w" ? +x.sq[1] < rank : +x.sq[1] > rank) && clear(x));
         if (behind.length) out.push(`the pawn on ${mv.to} stands in front of ${who}'s ${behind.map(x => NAME[x.p.type] + " on " + x.sq).join(" and ")}, blocking it on the ${f}-file (this closes the ${f}-file for that piece, it does not open it)`);
         if (mv.from[0] === f && !mv.captured) { /* a straight pawn push changes no files */ }
       }
