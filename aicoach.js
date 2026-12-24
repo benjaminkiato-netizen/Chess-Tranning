@@ -15,21 +15,43 @@
 
   const css = document.createElement("style");
   css.textContent = `
-#aiCoach{display:none;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface);order:2}
-.side.gm #aiCoach{display:flex}
+/* one Coach panel (Chessiro style): header, the explanation, suggested questions, answers, the question box */
+.side.gm #gcoach{flex-direction:column !important;align-items:stretch !important;gap:12px !important;background:color-mix(in srgb,var(--fg) 5%,var(--surface));border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.side.gm #gcoach::before{display:none !important;content:none !important}
+#aiCoach{display:none}
+.side.gm #aiCoach{display:contents}
+.side.gm #gcoach .ai-h{order:-1}
+.side.gm #gcoach .coach-card{order:0;background:none !important;border:0 !important;padding:0 !important;min-height:0 !important;box-shadow:none !important}
+.side.gm #gcoach .coach-card::before{display:none !important}
+.side.gm #gcoach .coach-card, .side.gm #gcoach .coach-card *{color:var(--fg) !important}
+.side.gm #gcoach .coach-card a{color:var(--accent) !important}
+.side.gm #gcoach.ai-on .coach-top{display:none}
+.side.gm #gcoach .coach-text p, .side.gm #gcoach .coach-ai{font-size:15px !important;line-height:1.6;margin:0}
+.side.gm #gcoach .coach-ai b{font-weight:700}
+.side.gm #gcoach .coach-note{color:var(--muted) !important;font-style:italic}
+.side.gm #gcoach .ai-chips{order:1}
+.side.gm #gcoach .ai-out{order:2}
+.side.gm #gcoach .ai-row{order:3}
+.side.gm #gcoach .ai-set{order:4}
+#aiCoach .ai-chips{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#aiCoach .ai-chips:empty{display:none}
+#aiCoach .ai-chips button{background:color-mix(in srgb,var(--fg) 7%,transparent);border:1px solid var(--line);color:var(--fg);border-radius:9px;padding:6px 12px;font-size:13.5px;cursor:pointer;text-align:left}
+#aiCoach .ai-chips button:hover{border-color:var(--muted)}
+#aiCoach .ai-title{font-size:16px}
 #aiCoach .ai-h{display:flex;align-items:center;gap:8px;font-weight:700}
 #aiCoach .ai-h .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 #aiCoach .ai-h .dot.ok{background:#7fbf4d} #aiCoach .ai-h .dot.bad{background:#e0705e}
 #aiCoach .ai-h{white-space:nowrap}
+#aiCoach .ai-h button#aiExplain{margin-left:4px}
 #aiCoach .ai-h small{font-weight:400;color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:60%}
 #aiCoach .ai-h button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 4px}
 #aiCoach .ai-out{font-size:14px;line-height:1.55;max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
 #aiCoach .ai-out:empty{display:none}
 #aiCoach .ai-msg.you{align-self:flex-end;background:color-mix(in srgb,var(--fg) 9%,transparent);border-radius:10px;padding:6px 10px;max-width:90%}
-#aiCoach .ai-msg.bot{white-space:pre-wrap}
+#aiCoach .ai-msg.bot{white-space:pre-wrap;font-size:14.5px}
 #aiCoach .ai-msg.err{color:#e0705e;white-space:pre-wrap;font-size:13px}
 #aiCoach .ai-row{display:flex;gap:6px}
-#aiCoach .ai-row input{flex:1;min-width:0}
+#aiCoach .ai-row input{flex:1;min-width:0;padding:10px 12px}
 #aiCoach .ai-row button,#aiCoach .ai-go{white-space:nowrap}
 #aiCoach .ai-go{font-weight:700}
 #aiCoach .ai-set{display:flex;flex-direction:column;gap:8px;font-size:13px;border-top:1px solid var(--line);padding-top:10px}
@@ -37,15 +59,14 @@
 #aiCoach .ai-set label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
 #aiCoach .ai-set p{margin:0;color:var(--muted);font-size:12.5px}
 #aiCoach .ai-set code{font-size:12px}
-#gpCoach .coach-ai{margin-top:6px;white-space:pre-wrap;font-size:14px;line-height:1.5}
-#gpCoach .coach-ai b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b6965 !important;margin-bottom:2px}
-#gpCoach .coach-ai.err{color:#b4442f !important}`;
+#gpCoach .coach-ai{white-space:pre-wrap}
+#gpCoach .coach-ai.err, #gpCoach .coach-ai.err *{color:#e0705e !important}`;
   document.head.appendChild(css);
 
   const card = document.createElement("div"); card.id = "aiCoach";
   card.innerHTML = `
-    <div class="ai-h"><span class="dot" id="aiDot"></span>🤖 AI coach <small id="aiModel"></small><button id="aiGear" title="Settings">⚙</button></div>
-    <button class="ai-go" id="aiExplain" title="The coach bubble explains every move by itself; this writes a new explanation">↻ Explain again</button>
+    <div class="ai-h"><span class="dot" id="aiDot"></span><span class="ai-title">Coach</span><small id="aiModel"></small><button id="aiExplain" title="Write a new explanation for this move">↻</button><button id="aiGear" title="Settings">⚙</button></div>
+    <div class="ai-chips" id="aiChips"></div>
     <div class="ai-out" id="aiOut"></div>
     <form class="ai-row" id="aiForm" autocomplete="off"><input id="aiIn" placeholder="Ask about this position…"><button id="aiSend" title="Send">➤</button></form>
     <div class="ai-set" id="aiSet" hidden>
@@ -58,11 +79,9 @@
   const $ = id => card.querySelector("#" + id);
 
   // keep the card right under the review buttons, wherever the page moves them
-  const place = () => { const b = document.getElementById("rvBtns"); if (b && b.nextElementSibling !== card) b.after(card); };
-  place();
+  const gco = document.getElementById("gcoach");
+  (gco || document.querySelector("#drill .side")).appendChild(card);
   const side = document.querySelector("#drill .side");
-  if (side) new MutationObserver(place).observe(side, { childList: true });
-  new MutationObserver(place).observe(document.getElementById("drill"), { childList: true, subtree: false });
 
   /* ---------- talking to Ollama ---------- */
   const api = p => cfg.url.replace(/\/+$/, "") + p;
@@ -119,7 +138,7 @@
     }
     return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P };
   }
-  const SYSTEM = `You are a friendly, clear chess coach for a club player rated about 1500. Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 6 sentences) unless asked for more.
+  const SYSTEM = `You are a friendly, clear chess coach for a club player rated about 1500. Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
 Only use the facts you are given about this game and Stockfish's lines. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
 
   /* ---------- AI explanation inside the coach bubble ---------- */
@@ -127,8 +146,18 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
   // When the AI is connected, the bubble's text is the AI's explanation (the badge/move line on top and your own
   // note stay); it's written automatically for each move you land on and kept, so stepping back shows it at once.
   let autoT = 0;
+  function chips(f) {
+    const c = $("aiChips"); if (!aiOk || !f || f.P < 1) { c.innerHTML = ""; return; }
+    const A = typeof gAnalysis === "function" ? gAnalysis(curGame) : null, e = A?.evals?.[f.P - 1];
+    const bad = e?.judgment && !/best|great|brilliant|good/i.test(e.judgment.name || "");
+    const Q = [bad ? "What should I have played instead, and why?" : "What is the main idea behind this move?", "What's the plan from here?", `What does ${gSan[f.P - 1]} open up for me?`];
+    if (c.dataset.k === f.key) return; c.dataset.k = f.key;
+    c.innerHTML = Q.map(q => `<button type="button">${esc(q)}</button>`).join("");
+  }
   function paintBubble() {
     const box = document.getElementById("gpCoach"); if (!box) return;
+    if (gco) gco.classList.toggle("ai-on", aiOk);
+    try { chips(facts()); } catch (e) {}
     box.querySelector(".coach-ai")?.remove();
     const f = facts(), b = f && bubble.get(f.key);
     if (!aiOk || !f || f.P < 1 || !box.querySelector(".coach-top")) { if (b && f && f.P >= 1) addAI(box, b); return; }
@@ -138,9 +167,10 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
     addAI(box, { text: "…" });
     clearTimeout(autoT); autoT = setTimeout(() => { const g = facts(); if (g && g.key === f.key && !bubble.has(f.key)) explain(); }, 450);
   }
+  const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   function addAI(box, b) {
     const d = document.createElement("div"); d.className = "coach-ai" + (b.err ? " err" : "");
-    d.appendChild(document.createTextNode(b.text));
+    d.innerHTML = md(b.text);
     const t = box.querySelector(".coach-text") || box; t.insertBefore(d, t.querySelector(".coach-note"));
   }
   if (typeof renderCoach === "function") {
@@ -150,7 +180,8 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
 
   /* ---------- conversation ---------- */
   let convo = [], convoKey = "", busy = null, bBusy = null;
-  function add(cls, text) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.textContent = text; $("aiOut").appendChild(d); $("aiOut").scrollTop = $("aiOut").scrollHeight; return d; }
+  function add(cls, text) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.textContent = text;
+    if (cls === "bot") Object.defineProperty(d, "textContent", { set(v) { d.innerHTML = md(v); }, get() { return d.innerText; } }); $("aiOut").appendChild(d); $("aiOut").scrollTop = $("aiOut").scrollHeight; return d; }
   function resetIfMoved() {
     const f = facts(); if (!f) return null;
     if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; if (bBusy) bBusy.abort(); }
@@ -208,6 +239,7 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
     ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What should the student learn from it?" : "Give a short overview of this opening position and the main plans for each side.", false, true);
   }
   $("aiExplain").onclick = () => { const f = facts(); if (f) bubble.delete(f.key); explain(); };
+  $("aiChips").onclick = ev => { const b = ev.target.closest("button"); if (b) ask(b.textContent, true); };
   $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true); };
   $("aiGear").onclick = () => { $("aiSet").hidden = !$("aiSet").hidden; if (!$("aiSet").hidden) { $("aiUrl").value = cfg.url; check(); } };
   $("aiUrl").onchange = e => { cfg.url = e.target.value.trim() || "http://localhost:11434"; saveCfg(); check(); };
