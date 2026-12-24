@@ -304,6 +304,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     return list.map((m, i) => { const k = k0 + i, n = Math.floor(k / 2) + 1, w = k % 2 === 0; return `${w ? n + "." : i === 0 ? n + "..." : ""} ${m} (${w ? "White" : "Black"})`.trim(); }).join(" "); };
   // Stockfish verdict + rule facts for each candidate move from fenBefore
   async function engineCheck(fenBefore, moves, label) {
+    engineCheck.lead = "";
     if (typeof SFQ === "undefined" || !moves.length) return "";
     const stm = fenBefore.split(" ")[1], side = stm === "w" ? "White" : "Black", other = stm === "w" ? "Black" : "White";
     const base = await SFQ.eval(fenBefore, 900), baseW = whiteCp(base, stm);
@@ -315,6 +316,8 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       const drop = ((stm === "w" ? baseW - rW : rW - baseW)) / 100;
       const verdict = mv.san === bestSan || drop < 0.3 ? "about as good as the best move (a fine move)" : drop < 1 ? "a little worse than the best move" : drop < 2.5 ? "clearly worse: a MISTAKE" : `a BLUNDER: ${side} loses a lot`;
       out.push(`If ${side} plays ${mv.san}: the evaluation becomes ${pawns(r.cp, r.mate, fa.split(" ")[1])} (it was ${pawns(base.cp, base.mate, stm)}). Verdict: ${verdict}.`);
+      const short = mv.san === bestSan || drop < 0.3 ? "about as good as the best move" : drop < 1 ? "a little worse than the best move" : drop < 2.5 ? "a mistake" : "a blunder";
+      engineCheck.lead = `Stockfish: **${mv.san}** is ${short} (evaluation ${pawns(base.cp, base.mate, stm)} → ${pawns(r.cp, r.mate, fa.split(" ")[1])}${mv.san !== bestSan && bestSan ? `; the best move was **${bestSan}**` : ""}).`;
       const line = sanLine(fa, r.pv, 6); if (line.length) out.push(`  ${other}'s best answer and the likely continuation: ${num(line, fa)}`);
       try { const f1 = ChessFacts.move(fenBefore, mv.san); if (f1) out.push(`  Facts about ${mv.san}:\n    - ${f1.facts.join("\n    - ")}`); } catch (e) {}
       try { if (line[0]) { const f2 = ChessFacts.move(fa, line[0]); if (f2) out.push(`  Facts about ${other}'s reply ${line[0]}:\n    - ${f2.facts.join("\n    - ")}`); } } catch (e) {}
@@ -454,7 +457,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; if (bBusy) bBusy.abort(); hush(); }
     return f;
   }
-  async function ask(question, showQ, inBubble, extraP) {
+  async function ask(question, showQ, inBubble, extraP, useLead) {
     const f = resetIfMoved(); if (!f) return;
     if (!inBubble && busy) busy.abort();
     if (inBubble && bBusy) bBusy.abort();
@@ -471,7 +474,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     } else out = add("bot", "…");
     const ctl = new AbortController(); if (inBubble) bBusy = ctl; else busy = ctl;
     let extra = "";
-    if (extraP) { out.textContent = "Checking with Stockfish…"; try { extra = await extraP; } catch (e) {} if (ctl.signal.aborted) { out.remove(); return; } out.textContent = "…"; }
+    let lead = "";
+    if (extraP) { out.textContent = "Checking with Stockfish…"; try { extra = await extraP; } catch (e) {} if (ctl.signal.aborted) { out.remove(); return; } out.textContent = "…"; if (useLead) lead = engineCheck.lead || ""; }
+    if (lead) { out.textContent = lead.replace(/\*\*/g, "") + " …"; extra += "\nThe player already sees this verdict line written by the site: \"" + lead.replace(/\*\*/g, "") + "\". Do NOT say whether the move is good, bad, fine, best, worse, a mistake or a blunder, and don't name a better move: only explain WHY, using the reply line and the facts, in 2 or 3 sentences."; }
     const factsAll = f.text + (extra ? "\n" + extra : "");
     const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text + (extra ? "\n\n" + extra + "\nThe STOCKFISH CHECK is the truth about these moves: follow its verdict exactly (if it says MISTAKE or BLUNDER, say so plainly and explain why using the reply line and facts). STOCKFISH'S PLANS show what the strongest play looks like: describe a plan only from those moves (which pieces develop where, where the king castles, which pawn moves), in 2 to 4 sentences." : "") }, ...convo, { role: "user", content: question }];
     let txt = "";
@@ -497,14 +502,20 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         }
       }
       txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+      if (lead) {   // the verdict is the site's line; drop any sentence where the AI re-judges the move
+        const parts = txt.split(/(?<=[.!?])\s+(?=[A-Z*"])/);
+        const kept = parts.filter(x => !/\b(best move|as good as|worse than|better than|was better|fine move|good move|bad move|mistake|blunder|inaccura\w*|strong move|weak move)\b/i.test(x.replace(/\*\*/g, "")));
+        txt = kept.join(" ");
+      }
       const chk = checkText(txt, factsAll);
       if (chk.dropped) {
         const v = /Stockfish's verdict on (\S+): ([^.(]+)/.exec(f.text), bm = /Stockfish's better move instead, ([^:\s]+):/.exec(f.text);
-        const lead = inBubble && v ? `Stockfish rates **${v[1]}** as: ${v[2].trim()}${bm ? `; the better move was **${bm[1]}**` : ""}.` : "";
+        const vlead = inBubble && v && !lead ? `Stockfish rates **${v[1]}** as: ${v[2].trim()}${bm ? `; the better move was **${bm[1]}**` : ""}.` : "";
         const left = chk.text.split(/(?<=[.!?])\s+/).filter(Boolean).length;
-        txt = [left < 2 ? lead : "", chk.text].filter(Boolean).join(" ") || "The coach's explanation didn't match the position, so it was hidden. Press ↻ to try again or ask a question.";
+        txt = [left < 2 ? vlead : "", chk.text].filter(Boolean).join(" ") || (lead ? "" : "The coach's explanation didn't match the position, so it was hidden. Press ↻ to try again or ask a question.");
         out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`;
       }
+      if (lead) { txt = (lead + " " + txt).trim(); if (!chk.dropped) out.textContent = txt; else out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`; }
       if (!inBubble) convo.push({ role: "user", content: question }, { role: "assistant", content: txt });
       speak(txt);
       setDot(true);
@@ -519,7 +530,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
   function explain() {
     const f = facts(); if (!f) return;
     const own = ownMove();
-    if (own) { ask(`I tried ${own.move.san} on the board instead of the game move. Using the STOCKFISH CHECK, tell me in 2 to 4 sentences whether ${own.move.san} is good or bad and why (use the reply line and facts).`, false, true, engineCheck(own.fenBefore, [own.move], "the move you tried on the board")); return; }
+    if (own) { ask(`I tried ${own.move.san} on the board instead of the game move. Explain why it scores the way it does, using the STOCKFISH CHECK reply line and facts.`, false, true, engineCheck(own.fenBefore, [own.move], "the move you tried on the board"), true); return; }
     let q;
     if (f.P < 1) q = "Give a short overview of this opening position and the main plans for each side.";
     else if (f.isTop || ["good", "ok"].includes(f.kind)) q = `In 2 or 3 sentences, explain what the move being discussed does and why it is ${f.isTop ? "the best move" : "a good move"} here${f.early ? " (it's the opening, so keep it to the main idea)" : ""}. Don't compare it with other moves and don't talk about later moves.`;
