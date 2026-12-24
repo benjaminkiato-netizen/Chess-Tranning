@@ -20,7 +20,8 @@
 #aiCoach .ai-h{display:flex;align-items:center;gap:8px;font-weight:700}
 #aiCoach .ai-h .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 #aiCoach .ai-h .dot.ok{background:#7fbf4d} #aiCoach .ai-h .dot.bad{background:#e0705e}
-#aiCoach .ai-h small{font-weight:400;color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aiCoach .ai-h{white-space:nowrap}
+#aiCoach .ai-h small{font-weight:400;color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:60%}
 #aiCoach .ai-h button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 4px}
 #aiCoach .ai-out{font-size:14px;line-height:1.55;max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
 #aiCoach .ai-out:empty{display:none}
@@ -131,9 +132,15 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
     const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text }, ...convo, { role: "user", content: question }];
     const ctl = new AbortController(); busy = ctl;
     let txt = "";
+    // until the first words arrive: say what's happening (the first answer also loads the model into memory)
+    const t0 = Date.now(), wait = setInterval(() => {
+      if (txt) return;
+      const s = Math.round((Date.now() - t0) / 1000);
+      out.textContent = s < 4 ? "…" : `Thinking… ${s}s${s >= 10 ? " (the first answer also loads the model, so it can take up to a minute)" : ""}${s >= 45 ? `\nStill waiting: ${cfg.model} may be too big for your graphics card. An 8B model like qwen3:8b is much faster.` : ""}`;
+    }, 1000);
     try {
       const r = await fetch(api("/api/chat"), { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: cfg.model, messages: msgs, stream: true, think: false, options: { temperature: 0.4 } }) });
+        body: JSON.stringify(Object.assign({ model: cfg.model, messages: msgs, stream: true, options: { temperature: 0.4 } }, /qwen3|deepseek-r1|gpt-oss|magistral/i.test(cfg.model) ? { think: false } : {})) });
       if (!r.ok) { const t = await r.text().catch(() => ""); throw new Error(`Ollama answered ${r.status}${r.status === 403 ? ": this site isn't allowed yet (set OLLAMA_ORIGINS, see ⚙)" : r.status === 404 ? `: model "${cfg.model}" isn't installed (ollama pull ${cfg.model})` : ""} ${t.slice(0, 200)}`); }
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
       for (;;) {
@@ -154,7 +161,7 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
       out.className = "ai-msg err";
       out.textContent = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? `Can't reach Ollama at ${cfg.url}. Make sure it's running and OLLAMA_ORIGINS includes ${location.origin} (see ⚙).` : (e.message || String(e));
       setDot(false, "error");
-    } finally { if (busy === ctl) busy = null; }
+    } finally { clearInterval(wait); if (busy === ctl) busy = null; }
   }
 
   $("aiExplain").onclick = () => {
