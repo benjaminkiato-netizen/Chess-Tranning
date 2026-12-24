@@ -102,6 +102,8 @@
         `<button class="bt-swatch" data-set="${s.id}"><span class="bt-pcs"><span><img alt="" src="${pieceUrl('wn', s.id)}"></span><span><img alt="" src="${pieceUrl('bk', s.id)}"></span></span>${s.name}</button>`).join('')}</div>
         <h2>Finish</h2><div class="bt-grid">${[['worn', 'Worn'], ['clean', 'Clean']].map(([id, name]) =>
         `<button class="bt-swatch" data-wear="${id}"><i class="bt-wear-${id}" style="${checker(THEMES.find((x) => x.id === read(KEY, 'sand')) || THEMES[0])}"></i>${name}</button>`).join('')}</div>
+        <h2>Coordinates</h2><div class="bt-grid">${[['frame', 'Outside, framed'], ['inside', 'On the squares']].map(([id, name]) =>
+        `<button class="bt-swatch" data-frame="${id}"><i class="bt-fr bt-fr-${id}" style="${checker(THEMES.find((x) => x.id === read(KEY, 'sand')) || THEMES[0])}"></i>${name}</button>`).join('')}</div>
         <div class="bt-row"><button id="bt-done">Done</button></div>`;
       d.addEventListener('click', (e) => {
         const b = e.target.closest('.bt-swatch');
@@ -112,12 +114,13 @@
         }
         if (b && b.dataset.set) { save(PKEY, b.dataset.set); applyPieces(b.dataset.set); }
         if (b && b.dataset.wear) { save(WKEY, b.dataset.wear); applyWear(b.dataset.wear); }
+        if (b && b.dataset.frame) { save(FKEY, b.dataset.frame); applyFrame(b.dataset.frame); }
         if (b && b.dataset.pagestyle && window.PageTheme) window.PageTheme.set(b.dataset.pagestyle);
         if (e.target.id === 'bt-done' || e.target === d) d.close();
       });
       document.body.appendChild(d);
     }
-    applyBoard(read(KEY, 'sand')); applyPieces(curSet()); applyWear(curWear());
+    applyBoard(read(KEY, 'sand')); applyPieces(curSet()); applyWear(curWear()); applyFrame(curFrame());
     d.querySelectorAll('.bt-swatch[data-wear] i').forEach((i) => { i.style.cssText = checker(THEMES.find((x) => x.id === read(KEY, 'sand')) || THEMES[0]); });
     d.showModal();
   }
@@ -189,6 +192,32 @@
   const curWear = () => (read(WKEY, 'clean') === 'worn' ? 'worn' : 'clean');   // clean board unless you pick Worn
   applyWear(curWear());
   window.addEventListener('storage', (e) => { if (e.key === WKEY) applyWear(curWear()); });
+  /* Frame: a wooden border round the board with the coordinates outside the squares (default), or the old
+     look with the letters and numbers printed on the edge squares. The board shrinks inside its box to make
+     room, so nothing around it moves. Clicks and drags still line up: chessground measures the board itself. */
+  const FKEY = 'chesslab.boardFrame';
+  const frame = document.createElement('style');
+  frame.textContent = `
+    html.bt-frame .cg-wrap{background:linear-gradient(160deg,#6a5544,#4f3f33);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)}
+    html.bt-frame .cg-wrap cg-container{left:4.6% !important;top:4.6% !important;width:90.8% !important;height:90.8% !important}
+    html.bt-frame .cg-wrap cg-board{border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+    html.bt-frame .cg-wrap coords{color:#e2cfae !important;font-weight:600 !important;font-size:clamp(9px, 2.1cqw, 18px) !important}
+    html.bt-frame .cg-wrap coords coord{color:#e2cfae !important;padding:0 !important}
+    html.bt-frame .cg-wrap coords.ranks{left:-5.07% !important;width:5.07% !important;align-items:center !important;justify-content:center}
+    html.bt-frame .cg-wrap coords.ranks coord{display:flex;align-items:center;justify-content:center;text-align:center}
+    html.bt-frame .cg-wrap coords.files{bottom:-5.07% !important;height:5.07% !important;align-items:center !important;text-align:center !important}
+    html.bt-frame .cg-wrap coords.files coord{display:flex;align-items:center;justify-content:center}
+    .bt-swatch i.bt-fr{display:grid;place-items:center;font:700 12px system-ui;color:#e2cfae}
+    .bt-swatch i.bt-fr-frame{box-shadow:inset 0 0 0 7px #5b4a3c}`;
+  document.head.appendChild(frame);
+  const curFrame = () => (read(FKEY, 'frame') === 'inside' ? 'inside' : 'frame');
+  const applyFrame = (v) => {
+    document.documentElement.classList.toggle('bt-frame', v === 'frame');
+    document.querySelectorAll('.bt-swatch[data-frame]').forEach((b) => b.classList.toggle('on', b.dataset.frame === v));
+    window.dispatchEvent(new Event('resize'));
+  };
+  applyFrame(curFrame());
+  window.addEventListener('storage', (e) => { if (e.key === FKEY) applyFrame(curFrame()); });
   let hoverEl = null, hoverBoard = null;
   const clearHover = () => { if (hoverEl) hoverEl.remove(); if (hoverBoard) hoverBoard.classList.remove('bt-dragging'); hoverEl = hoverBoard = null; };
   document.addEventListener('pointermove', (e) => {
