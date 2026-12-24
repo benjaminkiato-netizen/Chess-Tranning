@@ -9,7 +9,14 @@
     { id: "boron", name: "Boron" },
     { id: "cocoa", name: "Cocoa" }
   ];
-  const get = () => { try { const v = localStorage.getItem(KEY); return STYLES.some(s => s.id === v) ? v : "default"; } catch (e) { return "default"; } };
+  // new defaults (Dec 2026): Cocoa page, Sand board, clean finish. Switched over once in every browser; after that your own picks stay.
+  try {
+    if (!localStorage.getItem("site.defaults.v1")) {
+      localStorage.setItem(KEY, "cocoa"); localStorage.setItem("chesslab.boardTheme", "sand"); localStorage.setItem("chesslab.boardWear", "clean");
+      localStorage.setItem("site.defaults.v1", "1");
+    }
+  } catch (e) {}
+  const get = () => { try { const v = localStorage.getItem(KEY); return STYLES.some(s => s.id === v) ? v : "cocoa"; } catch (e) { return "cocoa"; } };
 
   const css = document.createElement("style");
   css.id = "pt-boron-css";

@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script src="pagetheme.js?v=3"></script>
+<script src="pagetheme.js?v=4"></script>
 <meta charset="utf-8">
 <script src="sync.js"></script>
-<script src="board-theme.js?v=37"></script>
+<script src="board-theme.js?v=38"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Puzzle Drill</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -673,6 +673,47 @@ button.mv{white-space:nowrap;overflow:hidden}
   .drill-grid.gm .gleft{display:none}
   .drill-grid.gm .bcol{order:1} .drill-grid.gm .side{order:2}
   .drill-grid.gm .board{width:min(900px, calc(100vw - 32px - 48px - 420px - 40px), calc(100vh - 48px - 124px))}
+}
+/* three-column game review (wide screens): left = graph, engine, report; centre = board + move strip; right = coach panel */
+@media (min-width:1250px){
+  .drill-grid.gm.gm3{grid-template-columns:320px auto 360px;justify-content:center;gap:18px}
+  .drill-grid.gm.gm3 .gleft{display:flex;flex-direction:column;gap:12px;order:1;width:320px}
+  .drill-grid.gm.gm3 .bcol{order:2} .drill-grid.gm.gm3 .side{order:3}
+  .drill-grid.gm.gm3 .board{width:min(860px, calc(100vw - 32px - 48px - 320px - 360px - 36px), calc(100vh - 48px - 124px - 150px))}
+  .drill-grid.gm3 .gleft > *{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+  .drill-grid.gm3 .gleft #gpGraph{overflow:hidden;padding:0}
+  .drill-grid.gm3 .gleft #gpReport{display:block;padding:14px 16px}
+  .drill-grid.gm3 .gleft #gpReport[hidden]{display:none}
+  .drill-grid.gm3 .gleft #gpReport .rs-row{grid-template-columns:minmax(0,1fr) 72px 24px 72px;font-size:13.5px}
+  .drill-grid.gm3 .gleft #gpReport .rs-head .rs-pl{width:72px}
+  .drill-grid.gm3 .gleft #engine{padding:12px 14px}
+  .drill-grid.gm3 .gleft #engine .eng-note{display:none}
+  .drill-grid.gm3 .gleft #engine:not([hidden]){display:block}
+  .drill-grid.gm3 .gleft #gpAnalyze:empty{display:none}
+  .drill-grid.gm3 .gleft #gpAnalyze{padding:12px 14px}
+  /* under the board: buttons, then the moves in one strip */
+  .drill-grid.gm3 .gunder{display:flex;flex-direction:column;gap:8px;margin-top:8px;width:0;min-width:100%}
+  .drill-grid.gm3 .gunder #nav{margin:0;display:flex !important;flex-direction:row !important;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;background:none;border:0;padding:0;box-shadow:none;text-align:left}
+  .drill-grid.gm3 .gunder #nav[hidden]{display:none !important}
+  .drill-grid.gm3 .gunder #nav > *{margin:0 !important}
+  .drill-grid.gm3 .gunder #nav .playon{display:none !important}
+  .drill-grid.gm3 .gunder #nav .nav-info{font-size:12.5px}
+  .drill-grid.gm3 .gunder #nav .nav-btns{display:flex;gap:6px;flex:none}
+  .drill-grid.gm3 .gunder #nav .nav-btns button{padding:8px 14px;font-size:16px}
+  .drill-grid.gm3 .gunder #nav .nav-tip{display:none}
+  .drill-grid.gm3 .gunder #nav .playlab{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto !important}
+  .drill-grid.gm3 .gunder #nav .playlab[hidden]{display:none}
+  .drill-grid.gm3 .gunder #nav .playlab button{padding:6px 10px;font-size:12.5px}
+  .drill-grid.gm3 .gunder .gp-movebox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+  .drill-grid.gm3 .gunder .gp-open{display:none}
+  .drill-grid.gm3 .gunder .gp-moves{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;gap:2px;align-items:center;scrollbar-width:thin;padding-bottom:2px}
+  .drill-grid.gm3 .gunder .gp-moves .mv-num{flex:none;padding:0 2px 0 8px;font-size:12px;color:var(--muted)}
+  .drill-grid.gm3 .gunder .gp-moves .mv{flex:none;width:auto;white-space:nowrap}
+  .drill-grid.gm3 .gunder .gp-moves .mv.empty{display:none}
+  .drill-grid.gm3 .gunder .gp-moves .clk{display:none}
+  .drill-grid.gm3 .gunder .gp-comment{display:none}
+  /* right: the review panel (header, coach, buttons, notes) */
+  .drill-grid.gm3 .side.gm #gpTop{display:none}
 }
 .coach-card{gap:12px;padding:16px}
 .coach-top{display:flex;align-items:center;gap:10px}
@@ -3587,6 +3628,21 @@ function placeGameBoxes(m = mode){
   const g = m === "game", L = m === "live";
   const nav = $("nav"), coach = $("gcoach"), left = $("gleft"), under = document.querySelector("#drill .gunder"), box = document.querySelector("#drill .gp-movebox");
   document.querySelector("#drill .side").classList.toggle("lines", !!S.rvLines); $("rvLines").classList.toggle("on", !!S.rvLines); $("rvExplain").classList.toggle("on", !!S.rvLines);
+  // wide screens: three columns like Chessiro. Left: eval graph, engine lines, both players' report (always shown);
+  // centre: board, then the move buttons and the moves as one strip; right: the review panel with the coach
+  const wide3 = g && matchMedia("(min-width:1250px)").matches;
+  $("drill").classList.toggle("gm3", wide3);
+  if(wide3){
+    left.hidden = false;
+    left.append($("gpGraph"), $("gpAnalyze"), $("engine"), $("gpReport"));
+    $("rvBtns").before(coach); $("rvHead").after(coach);
+    under.append(box, nav); box.hidden = false;
+    if(curGame) $("gpReport").hidden = false;
+    if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
+    return;
+  }
+  if(!$("engine").closest(".side")) $("gpTop").after($("engine"));
+  if(!$("gpAnalyze").closest("#gpTop")) $("gpTop").appendChild($("gpAnalyze"));
   if(g){
     // top of the panel: the coach's explanation of the move (or, on the starting position, the summary)
     $("engine").before(coach); coach.before($("gpReport")); coach.after($("rvBtns"));
@@ -3598,6 +3654,7 @@ function placeGameBoxes(m = mode){
   if(L) left.prepend($("back")); else if($("back").parentElement.id === "gleft") $("matBox").before($("back"));
 }
 matchMedia("(min-width:1500px)").addEventListener("change", () => { if(mode === "game") placeGameBoxes(); });
+matchMedia("(min-width:1250px)").addEventListener("change", () => { if(mode === "game") placeGameBoxes(); });
 // a player's name in a game as a link to their profile (Lichess or Chess.com); computer opponents stay plain
 const playerLink = (p, g) => {
   const n = esc(playerName(p)), id = p && !p.aiLevel && (p.user?.name || p.user?.id);
@@ -4453,7 +4510,7 @@ function gameSync(){
   const onMain = positions[viewIdx] && mainline[viewIdx] && positions[viewIdx].fen === mainline[viewIdx].fen;
   // chess.com style: the starting position shows the game summary (move quality per player); any move shows the coach
   const atStart = viewIdx === 0 && onMain && !!gAnalysis(curGame);
-  $("gcoach").hidden = atStart; if(!atStart) $("gpReport").hidden = true;
+  $("gcoach").hidden = atStart; if(!atStart && !$("drill").classList.contains("gm3")) $("gpReport").hidden = true;
   // one slot, two faces (chess.com style): the starting position shows the summary + graph; any move shows
   // the coach, the move list and the graph. ← back to the start brings the summary back.
   $("rvBack").disabled = atStart;

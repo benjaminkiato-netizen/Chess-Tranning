@@ -58,10 +58,10 @@
     document.querySelectorAll('.bt-swatch[data-set]').forEach((b) => b.classList.toggle('on', b.dataset.set === set));
   }
   const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
-  applyBoard(read(KEY, 'classic'));
+  applyBoard(read(KEY, 'sand'));
   applyPieces(curSet());
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY) applyBoard(read(KEY, 'classic'));
+    if (e.key === KEY) applyBoard(read(KEY, 'sand'));
     if (e.key === PKEY) applyPieces(curSet());
   });
 
@@ -101,7 +101,7 @@
         <h2>Pieces</h2><div class="bt-grid">${SETS.map((s) =>
         `<button class="bt-swatch" data-set="${s.id}"><span class="bt-pcs"><span><img alt="" src="${pieceUrl('wn', s.id)}"></span><span><img alt="" src="${pieceUrl('bk', s.id)}"></span></span>${s.name}</button>`).join('')}</div>
         <h2>Finish</h2><div class="bt-grid">${[['worn', 'Worn'], ['clean', 'Clean']].map(([id, name]) =>
-        `<button class="bt-swatch" data-wear="${id}"><i class="bt-wear-${id}" style="${checker(THEMES.find((x) => x.id === read(KEY, 'classic')) || THEMES[0])}"></i>${name}</button>`).join('')}</div>
+        `<button class="bt-swatch" data-wear="${id}"><i class="bt-wear-${id}" style="${checker(THEMES.find((x) => x.id === read(KEY, 'sand')) || THEMES[0])}"></i>${name}</button>`).join('')}</div>
         <div class="bt-row"><button id="bt-done">Done</button></div>`;
       d.addEventListener('click', (e) => {
         const b = e.target.closest('.bt-swatch');
@@ -117,8 +117,8 @@
       });
       document.body.appendChild(d);
     }
-    applyBoard(read(KEY, 'classic')); applyPieces(curSet()); applyWear(curWear());
-    d.querySelectorAll('.bt-swatch[data-wear] i').forEach((i) => { i.style.cssText = checker(THEMES.find((x) => x.id === read(KEY, 'classic')) || THEMES[0]); });
+    applyBoard(read(KEY, 'sand')); applyPieces(curSet()); applyWear(curWear());
+    d.querySelectorAll('.bt-swatch[data-wear] i').forEach((i) => { i.style.cssText = checker(THEMES.find((x) => x.id === read(KEY, 'sand')) || THEMES[0]); });
     d.showModal();
   }
   /* Drag feel, on every chessground board: the piece you pick up lifts (a little bigger, with a shadow),
@@ -186,7 +186,7 @@
     document.documentElement.classList.toggle('bt-clean', v === 'clean');
     document.querySelectorAll('.bt-swatch[data-wear]').forEach((b) => b.classList.toggle('on', b.dataset.wear === v));
   };
-  const curWear = () => (read(WKEY, 'worn') === 'clean' ? 'clean' : 'worn');
+  const curWear = () => (read(WKEY, 'clean') === 'worn' ? 'worn' : 'clean');   // clean board unless you pick Worn
   applyWear(curWear());
   window.addEventListener('storage', (e) => { if (e.key === WKEY) applyWear(curWear()); });
   let hoverEl = null, hoverBoard = null;
