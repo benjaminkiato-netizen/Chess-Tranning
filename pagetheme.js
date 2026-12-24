@@ -6,7 +6,8 @@
   const KEY = "site.pageTheme";
   const STYLES = [
     { id: "default", name: "Default" },
-    { id: "boron", name: "Boron" }
+    { id: "boron", name: "Boron" },
+    { id: "cocoa", name: "Cocoa" }
   ];
   const get = () => { try { const v = localStorage.getItem(KEY); return STYLES.some(s => s.id === v) ? v : "default"; } catch (e) { return "default"; } };
 
@@ -70,6 +71,39 @@ html.pt-boron ::selection { background:rgba(184,146,255,.55); color:#fff; }
 html.pt-boron * { scrollbar-color:rgba(63,227,207,.35) transparent; scrollbar-width:thin; }
 html.pt-boron ::-webkit-scrollbar { width:10px; height:10px; background:transparent; }
 html.pt-boron ::-webkit-scrollbar-thumb { background:rgba(63,227,207,.3); border-radius:10px; }
+/* Cocoa: warm dark brown, cream text, tan and gold accents, soft rounded cards (like the Chessiro review screen) */
+html.pt-cocoa, html.pt-cocoa:root, html.pt-cocoa:root[data-theme] {
+  --c-bg:#241c17; --c-panel:#2f261f; --c-panel2:#3a2f26; --c-line:#463a2f; --c-fg:#f3e9dc; --c-muted:#ab9b89;
+  --c-tan:#e2c49a; --c-gold:#f2c14e; --c-green:#7fbf4d; --c-red:#e0705e;
+  --bg:var(--c-bg) !important; --panel:var(--c-panel) !important; --panel2:var(--c-panel2) !important; --panel-2:var(--c-panel2) !important;
+  --surface:var(--c-panel) !important; --surface2:var(--c-panel2) !important; --line:var(--c-line) !important;
+  --fg:var(--c-fg) !important; --text:var(--c-fg) !important; --muted:var(--c-muted) !important;
+  --accent:var(--c-tan) !important; --accent-2:var(--c-gold) !important; --accent-fg:#2a1f16 !important;
+  --good:var(--c-green) !important; --bad:var(--c-red) !important; --warn:var(--c-gold) !important;
+  --green:var(--c-green) !important; --green-bg:rgba(127,191,77,.14) !important; --red:var(--c-red) !important; --red-bg:rgba(224,112,94,.14) !important;
+  --yellow:var(--c-gold) !important; --orange:#e9a25f !important; --gold:var(--c-gold) !important; --blue:#8fb7d9 !important;
+  --trade:var(--c-green) !important; --trade-red:var(--c-red) !important; --lib:#c9a0dc !important;
+  --done:var(--c-green) !important; --doing:var(--c-gold) !important; --drop:var(--c-red) !important; --todo:var(--c-muted) !important; --buffer:var(--c-green) !important;
+  color-scheme:dark !important;
+}
+html.pt-cocoa body { color:var(--c-fg) !important; background:radial-gradient(90% 60% at 50% -10%, #3a2c21 0%, transparent 70%), var(--c-bg) !important; }
+html.pt-cocoa :is(.card, .panel, .gm-list, .list, details, dialog, .tile, .hub-card) { border-color:var(--c-line) !important; box-shadow:0 8px 24px rgba(10,5,2,.35); }
+html.pt-cocoa :is(.card, .panel, dialog) { border-radius:16px !important; }
+html.pt-cocoa :is(button, select, input, textarea) { border-radius:10px !important; }
+html.pt-cocoa :is(input, select, textarea) { background:#1d1612 !important; color:var(--c-fg) !important; border-color:var(--c-line) !important; caret-color:var(--c-tan); }
+html.pt-cocoa :is(input, select, textarea):focus { outline:none !important; box-shadow:0 0 0 2px rgba(226,196,154,.45) !important; }
+html.pt-cocoa button.primary, html.pt-cocoa .primary { background:var(--c-tan) !important; color:#2a1f16 !important; border-color:transparent !important; }
+html.pt-cocoa a { color:var(--c-tan); }
+html.pt-cocoa ::selection { background:rgba(242,193,78,.45); color:#fff; }
+html.pt-cocoa * { scrollbar-color:#5a4a3c transparent; scrollbar-width:thin; }
+html.pt-cocoa ::-webkit-scrollbar { width:10px; height:10px; background:transparent; }
+html.pt-cocoa ::-webkit-scrollbar-thumb { background:#5a4a3c; border-radius:10px; }
+html.pt-cocoa .pt-switch { background:#2f261f; color:var(--c-tan); border-color:var(--c-line); }
+html.pt-cocoa .pt-menu { background:#2f261f; border-color:var(--c-line); }
+html.pt-cocoa .pt-menu button { color:var(--c-fg); }
+html.pt-cocoa .pt-menu button.on, html.pt-cocoa .pt-menu button:hover { background:#3a2f26; }
+html.pt-cocoa #bt-dialog { background:#2a211b !important; border-color:var(--c-line) !important; border-radius:16px !important; }
+html.pt-cocoa #bt-dialog h2 { color:var(--c-tan) !important; }
 /* the ◐ switch on pages without the 🎨 picker */
 .pt-switch { position:fixed; left:12px; bottom:12px; z-index:2147483001; font:700 13px system-ui,sans-serif; padding:5px 9px; border-radius:8px;
   border:1px solid #2b313a; background:#16191e; color:#9aa3af; cursor:pointer; opacity:.65; }
@@ -89,6 +123,7 @@ html.pt-boron #bt-dialog h2 { color:var(--b-aqua) !important; }`;
   function apply(id) {
     document.documentElement.classList.remove("pt-term");
     document.documentElement.classList.toggle("pt-boron", id === "boron");
+    document.documentElement.classList.toggle("pt-cocoa", id === "cocoa");
     document.querySelectorAll("[data-pagestyle]").forEach(b => b.classList.toggle("on", b.dataset.pagestyle === id));
   }
   function set(id) { try { localStorage.setItem(KEY, id); } catch (e) {} apply(id); }
@@ -105,7 +140,7 @@ html.pt-boron #bt-dialog h2 { color:var(--b-aqua) !important; }`;
     sw.onclick = () => {
       if (menu) { menu.remove(); menu = null; return; }
       menu = document.createElement("div"); menu.className = "pt-menu";
-      menu.innerHTML = STYLES.map(s => `<button data-pagestyle="${s.id}" class="${s.id === get() ? "on" : ""}">${s.id === "boron" ? "🌊 " : "◻ "}${s.name}</button>`).join("");
+      menu.innerHTML = STYLES.map(s => `<button data-pagestyle="${s.id}" class="${s.id === get() ? "on" : ""}">${s.id === "boron" ? "🌊 " : s.id === "cocoa" ? "☕ " : "◻ "}${s.name}</button>`).join("");
       menu.onclick = e => { const b = e.target.closest("[data-pagestyle]"); if (b) { set(b.dataset.pagestyle); menu.remove(); menu = null; } };
       document.body.appendChild(menu);
     };

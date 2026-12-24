@@ -90,12 +90,13 @@
 .bt-row{display:flex;justify-content:flex-end;margin-top:16px}
 .bt-pg{display:flex !important;align-items:center;justify-content:center;font:700 15px ui-monospace,Consolas,monospace;aspect-ratio:2/1 !important}
 .bt-pg-default{background:#1c1f24;color:#e6e9ee}
+.bt-pg-cocoa{background:radial-gradient(90% 70% at 50% 0,#3a2c21,transparent 70%),#241c17;color:#e2c49a;border:1px solid #463a2f}
 .bt-pg-boron{background:radial-gradient(90% 70% at 50% 0,rgba(63,227,207,.35),transparent 60%),linear-gradient(180deg,#06283a,#021019);color:#8ff3e6;border:1px solid rgba(86,214,226,.3)}
 .bt-row button{background:#22272e;color:#e6e9ee;border:1px solid #2b313a;border-radius:8px;padding:8px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}`;
       document.head.appendChild(css);
       d = document.createElement('dialog'); d.id = 'bt-dialog';
       d.innerHTML = `${window.PageTheme ? `<h2>Page</h2><div class="bt-grid">${window.PageTheme.list.map((p) =>
-        `<button class="bt-swatch${p.id === window.PageTheme.get() ? ' on' : ''}" data-pagestyle="${p.id}"><i class="bt-pg bt-pg-${p.id}">${p.id === 'boron' ? '🌊' : 'Aa'}</i>${p.name}</button>`).join('')}</div>` : ''}<h2>Board</h2><div class="bt-grid">${THEMES.map((t) =>
+        `<button class="bt-swatch${p.id === window.PageTheme.get() ? ' on' : ''}" data-pagestyle="${p.id}"><i class="bt-pg bt-pg-${p.id}">${p.id === 'boron' ? '🌊' : p.id === 'cocoa' ? '☕' : 'Aa'}</i>${p.name}</button>`).join('')}</div>` : ''}<h2>Board</h2><div class="bt-grid">${THEMES.map((t) =>
         `<button class="bt-swatch" data-id="${t.id}"><i class="${t.tex ? "bt-tex-" + t.tex : ""}" style="${checker(t)}"></i>${t.name}</button>`).join('')}</div>
         <h2>Pieces</h2><div class="bt-grid">${SETS.map((s) =>
         `<button class="bt-swatch" data-set="${s.id}"><span class="bt-pcs"><span><img alt="" src="${pieceUrl('wn', s.id)}"></span><span><img alt="" src="${pieceUrl('bk', s.id)}"></span></span>${s.name}</button>`).join('')}</div>
