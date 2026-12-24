@@ -74,11 +74,13 @@ button{font:inherit;cursor:pointer}
 .legend i{width:12px;height:12px;border-radius:3px;display:inline-block;margin-left:6px}
 
 /* one card per habit */
-.habits{display:flex;flex-direction:column;gap:14px}
-.habit .hd{align-items:center}
-.habit .title{display:flex;align-items:center;gap:10px;min-width:0}
-.habit .emo{font-size:26px;line-height:1}
-.habit .title b{font-family:var(--display);font-size:19px;word-break:break-word}
+.habits{display:flex;flex-direction:column}
+.hrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 4px;border-top:1px solid var(--line)}
+.hrow:first-child{border-top:0}
+.hrow.sel{background:#0f2216;border-radius:10px}
+.hrow .title{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 220px;background:none;border:0;color:var(--fg);text-align:left;padding:0}
+.hrow .title b{font-family:var(--display);font-size:17px;word-break:break-word}
+.hrow .emo{font-size:22px;line-height:1}
 .stats{display:flex;gap:18px;flex-wrap:wrap;font-family:var(--mono);font-size:13px;color:var(--muted)}
 .stats b{color:var(--fg);font-weight:500}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
@@ -118,15 +120,19 @@ button{font:inherit;cursor:pointer}
 
   <div class="card">
     <div class="hd">
-      <div><div class="eyebrow">Activity</div><h2>All habits</h2></div>
-      <select id="range" aria-label="How far back"><option value="13">3 months</option><option value="26">6 months</option><option value="52">1 year</option></select>
+      <div><div class="eyebrow">Activity</div><h2 id="gridTitle">All habits</h2></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="which" aria-label="Which habit"></select>
+      <select id="range" aria-label="How far back"><option value="13">3 months</option><option value="26">6 months</option><option value="52">1 year</option></select></div>
     </div>
     <div class="hm-wrap"><div class="hm" id="allGrid"></div></div>
     <div class="legend"><i class="g-none"></i>nothing <i class="g-low"></i>a little <i class="g-mid"></i>under half <i class="g-short"></i>half or more <i class="g-full"></i>all done</div>
     <p class="muted" id="allStats"></p>
   </div>
 
-  <div class="habits" id="habitList"></div>
+  <div class="card" id="habitCard">
+    <div><div class="eyebrow">Your habits</div></div>
+    <div class="habits" id="habitList"></div>
+  </div>
 </div>
 
 <script>
@@ -202,8 +208,23 @@ function grid(weeks, cellFn){
   }
   return cells;
 }
+let which = "all";
 function renderAll(){
   const H = active();
+  if(which !== "all" && !H.some(h => h.id === which)) which = "all";
+  $("which").innerHTML = `<option value="all">All habits</option>` + H.map(h => `<option value="${h.id}">${esc((h.emoji ? h.emoji + " " : "") + h.name)}</option>`).join("");
+  $("which").value = which;
+  const one = H.find(h => h.id === which);
+  $("gridTitle").textContent = one ? (one.emoji ? one.emoji + " " : "") + one.name : "All habits";
+  $("allGrid").classList.toggle("click", !!one && !one.auto);
+  if(one){
+    $("allGrid").innerHTML = grid(D.weeks, ds => !started(one, ds) ? ["g-pre", "before this habit" + (one.auto ? "" : " (click to tick)")]
+      : did(one, ds) ? ["g-full", "done ✓"] : ["g-none", one.auto ? "goal not reached" : "not done (click to tick)"]);
+    const s = streaks(one);
+    $("allStats").textContent = `Streak 🔥 ${s.cur} · best ${s.best} · ${s.month} this month · ${s.total} in all.` + (one.auto ? " Ticks itself from the puzzle page." : " Click a square to tick that day.");
+    $("range").value = String(D.weeks);
+    return;
+  }
   $("allGrid").innerHTML = grid(D.weeks, ds => {
     const on = H.filter(h => started(h, ds)); if(!on.length) return ["g-pre", "before your habits"];
     const n = on.filter(h => did(h, ds)).length, r = n / on.length;
@@ -253,22 +274,17 @@ function toggle(h, ds){
 /* ---- one card per habit ---- */
 function renderHabits(){
   const H = active();
+  $("habitCard").hidden = !H.length;
   $("habitList").innerHTML = H.map((h, i) => {
     const s = streaks(h);
-    return `<div class="card habit" data-h="${h.id}">
-      <div class="hd">
-        <div class="title"><span class="emo">${esc(h.emoji || "•")}</span><b>${esc(h.name)}</b>${h.auto ? `<span class="tag">auto from puzzles</span>` : ""}</div>
-        <div class="acts">
-          ${i ? `<button class="ghost" data-act="up" title="Move up">↑</button>` : ""}
-          <button class="ghost" data-act="rename">✎ Rename</button>
-          <button class="ghost del" data-act="del">Delete</button>
-        </div>
+    return `<div class="hrow habit${h.id === which ? " sel" : ""}" data-h="${h.id}">
+      <button class="title" data-act="show" title="Show this habit's grid"><span class="emo">${esc(h.emoji || "•")}</span><b>${esc(h.name)}</b>${h.auto ? `<span class="tag">auto</span>` : ""}</button>
+      <div class="stats"><span>🔥 <b>${s.cur}</b></span><span>Best <b>${s.best}</b></span><span>Month <b>${s.month}</b></span><span>All <b>${s.total}</b></span></div>
+      <div class="acts">
+        ${i ? `<button class="ghost" data-act="up" title="Move up">↑</button>` : ""}
+        <button class="ghost" data-act="rename">✎</button>
+        <button class="ghost del" data-act="del">Delete</button>
       </div>
-      <div class="hm-wrap"><div class="hm${h.auto ? "" : " click"}">${grid(D.weeks, ds => {
-        if(!started(h, ds)) return ["g-pre", "before this habit"];
-        return did(h, ds) ? ["g-full", "done ✓"] : ["g-none", h.auto ? "goal not reached" : "not done (click to tick)"];
-      })}</div></div>
-      <div class="stats"><span>Streak <b>🔥 ${s.cur}</b></span><span>Best <b>${s.best}</b></span><span>This month <b>${s.month}</b></span><span>All time <b>${s.total}</b></span></div>
     </div>`;
   }).join("");
 }
@@ -290,13 +306,18 @@ $("todayList").addEventListener("click", e => {
 $("prevDay").onclick = () => { viewDay = addDays(viewDay, -1); renderToday(); };
 $("nextDay").onclick = () => { if(viewDay < todayStr()){ viewDay = addDays(viewDay, 1); renderToday(); } };
 $("range").onchange = e => { D.weeks = +e.target.value; save(); renderAll(); renderHabits(); };
-$("allGrid").addEventListener("click", e => { const c = e.target.closest(".c[data-d]"); if(c){ viewDay = c.dataset.d; renderToday(); window.scrollTo({top: 0, behavior: "smooth"}); } });
+$("allGrid").addEventListener("click", e => {
+  const c = e.target.closest(".c[data-d]"); if(!c) return;
+  const one = active().find(h => h.id === which);
+  if(one){ toggle(one, c.dataset.d); return; }
+  viewDay = c.dataset.d; renderToday(); window.scrollTo({top: 0, behavior: "smooth"});
+});
+$("which").onchange = e => { which = e.target.value; renderAll(); renderHabits(); };
 $("habitList").addEventListener("click", e => {
   const card = e.target.closest(".habit"); if(!card) return;
   const h = D.habits.find(x => x.id === card.dataset.h); if(!h) return;
-  const c = e.target.closest(".c[data-d]");
-  if(c){ if(!c.classList.contains("g-pre") || !h.auto) toggle(h, c.dataset.d); return; }
   const b = e.target.closest("[data-act]"); if(!b) return;
+  if(b.dataset.act === "show"){ which = which === h.id ? "all" : h.id; renderAll(); renderHabits(); document.querySelector("#allGrid").scrollIntoView({behavior: "smooth", block: "center"}); return; }
   if(b.dataset.act === "rename"){ const n = prompt("Habit name", h.name); if(n && n.trim()){ h.name = n.trim(); save(); renderEverything(); } }
   if(b.dataset.act === "del" && confirm(`Delete "${h.name}" and its history?`)){
     D.habits = D.habits.filter(x => x !== h);
