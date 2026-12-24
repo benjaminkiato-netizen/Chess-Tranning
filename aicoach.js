@@ -378,7 +378,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       const verdict = mv.san === bestSan || drop < 0.3 ? "about as good as the best move (a fine move)" : drop < 1 ? "a little worse than the best move" : drop < 2.5 ? "clearly worse: a MISTAKE" : `a BLUNDER: ${side} loses a lot`;
       out.push(`If ${side} plays ${mv.san}: the evaluation becomes ${pawns(r.cp, r.mate, fa.split(" ")[1])} (it was ${pawns(base.cp, base.mate, stm)}). Verdict: ${verdict}.`);
       const short = mv.san === bestSan || drop < 0.3 ? "about as good as the best move" : drop < 1 ? "a little worse than the best move" : drop < 2.5 ? "a mistake" : "a blunder";
-      engineCheck.lead = `**${mv.san}** is ${short}${mv.san !== bestSan && bestSan && short !== "about as good as the best move" ? `; **${bestSan}** was better` : ""}.`;
+      engineCheck.lead = verdictLine(short, mv.san, mv.san !== bestSan ? bestSan : null);
       const line = sanLine(fa, r.pv, 6); if (line.length) out.push(`  ${other}'s best answer and the likely continuation: ${num(line, fa)}`);
       try { const f1 = ChessFacts.move(fenBefore, mv.san); if (f1) out.push(`  Facts about ${mv.san}:\n    - ${f1.facts.join("\n    - ")}`); } catch (e) {}
       try { if (line[0]) { const f2 = ChessFacts.move(fa, line[0]); if (f2) out.push(`  Facts about ${other}'s reply ${line[0]}:\n    - ${f2.facts.join("\n    - ")}`); } } catch (e) {}
@@ -417,6 +417,17 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
   const isGeneralQ = q => !/\b(this|here|now|current|position|my move|your move|i play|should i|can i|what if|instead|next move|plan from)\b/i.test(q)
     && /\b(opening|gambit|defen[cs]e|variation|system|attack|game|how do|what is a|what are|explain|rule|en passant|castl\w*|stalemate|endgame|principle|theory)\b/i.test(q);
   const isPlanQ = q => /\b(plan|plans|idea|ideas|strateg\w*|what should (i|white|black)|what (do|does) (i|white|black) (do|play)|next|aim|goal|setup|set up)\b/i.test(q);
+
+  // short verdict lines, rotated so the same sentence doesn't come back every move
+  let vTurn = 0;
+  function verdictLine(kind, san, better) {
+    const b = better ? `**${better}**` : null, pick = a => a[vTurn++ % a.length];
+    if (/about as good|best|brilliant|only|good/i.test(kind) && !/little|bit/i.test(kind)) return pick(["Good move.", "Spot on.", "Nice, that's the right idea.", "Strong choice.", "That works well."]);
+    if (/little|bit|ok/i.test(kind)) return b ? pick([`Playable, but ${b} was a bit better.`, `Not bad; ${b} was slightly stronger.`, `Fine, though ${b} was a touch better.`]) : pick(["Playable.", "Fine, not the sharpest."]);
+    if (/inaccura/i.test(kind)) return b ? pick([`Slightly off: ${b} was better.`, `A small slip; ${b} was the move.`]) : "A small slip.";
+    if (/mistake/i.test(kind)) return b ? pick([`Mistake: ${b} was the move.`, `That's a mistake; ${b} was better.`, `Not this one: ${b} was needed.`]) : pick(["That's a mistake.", "Mistake."]);
+    return b ? pick([`Blunder: ${b} was the move.`, `That's a big one; ${b} was needed.`, `Ouch, a blunder. ${b} was the move.`]) : pick(["Blunder.", "That's a big mistake."]);
+  }
 
   // the move you tried yourself on the board (off the game), if that's where you are
   function ownMove() {
@@ -659,7 +670,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       if (chk.dropped) {
         const v = /Stockfish's verdict on (\S+): ([^.(]+)/.exec(f.text), bm = /Stockfish's better move instead, ([^:\s]+):/.exec(f.text);
         const vword = v ? v[2].trim().replace(/ \(.*$/, "").toLowerCase() : "";
-        const vlead = inBubble && v && !lead ? `**${v[1]}** ${/^best/.test(vword) ? "is the best move" : /^brilliant/.test(vword) ? "is brilliant" : /^only/.test(vword) ? "is the only move" : /^good/.test(vword) ? "is a good move" : /^ok/.test(vword) ? "is an OK move" : "was " + (/^[aeiou]/.test(vword) ? "an " : "a ") + vword}${bm ? `; **${bm[1]}** was better` : ""}.` : "";
+        const vlead = inBubble && v && !lead ? verdictLine(/best|brilliant|only/.test(vword) ? "best" : /^good/.test(vword) ? "good" : /^ok/.test(vword) ? "ok" : vword, v[1], bm ? bm[1] : null) : "";
         const left = sentences(chk.text).length;
         txt = [left < 2 ? vlead : "", chk.text].filter(Boolean).join(" ") || (lead ? "" : "The coach's explanation didn't match the position, so it was hidden. Press ↻ to try again or ask a question.");
         out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`;
