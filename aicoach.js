@@ -86,6 +86,13 @@
   (gco || document.querySelector("#drill .side")).appendChild(card);
   const side = document.querySelector("#drill .side");
 
+  // split into sentences without breaking move numbers ("29... Ne4", "30. Rf4") or "e.g."
+  const WJ = "\u2060";
+  function sentences(t) {
+    const prot = String(t).replace(/\b(\d+)\.(\.\.)?\s+(?=\**(?:O-O|[KQRBN]?[a-h]?x?[a-h]?[1-8]?))/g, (m, n, d) => `${n}.${d || ""}${WJ}`).replace(/\b(e\.g|i\.e|vs)\.\s/gi, m => m.trimEnd() + WJ);
+    return prot.split(/(?<=[.!?])\s+(?=[A-Za-z*"(])/).map(x => x.split(WJ).join(" ").trim()).filter(Boolean);
+  }
+
   /* ---------- voice: the browser's own text-to-speech (free, works offline) ---------- */
   const TTS = window.speechSynthesis;
   if (cfg.voiceOn === undefined) cfg.voiceOn = false;
@@ -129,7 +136,7 @@
   function voiceStatus(t) { const el = $("aiSetMsg"); if (el && t) el.textContent = t; $("aiVoice").title = t || (cfg.voiceOn ? "Voice on: click to mute" : "Read explanations aloud"); }
   async function piperSpeak(text) {
     const tok = ++playTok;
-    const parts = text.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
+    const parts = sentences(text);
     let sess;
     try { sess = await piperSession(pc => { if (tok === playTok) voiceStatus(`Downloading the ${cfg.voice.slice(6)} voice… ${pc}% (only the first time)`); }); }
     catch (e) {
@@ -282,7 +289,7 @@
   }
   const SYSTEM = `You are a friendly, clear chess coach talking directly to a club player rated about 1500. Call them "you" and the other player "your opponent"; never say "the student" or "the user". Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
 Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead.
-Build your explanation from the CHESS FACTS. Don't claim anything about a move that isn't in them: don't call a move "developing", "attacking", "a threat" or "a pin" unless the facts say so, don't say a file is opened, closed or half-open and don't talk about pawn structure unless the facts say so, and never describe moves from "Moves so far" as if they are still to come. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Speak as the coach in your own voice: never mention Stockfish, "the engine" or "the computer", and never quote evaluation numbers (like +0.3 or -2.5); say "White is better", "Black is winning", "this loses a piece" instead. Never say the game is over or already won unless it is checkmate; a forced mate or a big advantage still has to be played out ("White is winning" / "White has a forced mate"). Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
+Build your explanation from the CHESS FACTS. Don't claim anything about a move that isn't in them: don't call a move "developing", "attacking", "a threat" or "a pin" unless the facts say so, don't say a file is opened, closed or half-open and don't talk about pawn structure unless the facts say so, and never describe moves from "Moves so far" as if they are still to come. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Be concrete: every sentence should name a piece, a square or a move from the facts (for example "the knight on e4 attacks the pawn on f2"). Never use empty phrases like "improves piece activity", "controls the center", "challenges the center", "prepares further action", "creates pressure" or "gives more options". Don't repeat the verdict ("is the best move") more than once. Speak as the coach in your own voice: never mention Stockfish, "the engine" or "the computer", and never quote evaluation numbers (like +0.3 or -2.5); say "White is better", "Black is winning", "this loses a piece" instead. Never say the game is over or already won unless it is checkmate; a forced mate or a big advantage still has to be played out ("White is winning" / "White has a forced mate"). Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
 
   /* ---------- AI explanation inside the coach bubble ---------- */
   const bubble = new Map();   // position key -> {text, err}
@@ -428,6 +435,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     }
     const lines = low.split("\n");
     const discussed = ((/MOVE BEING DISCUSSED: \d+\.+ ?([^\s,]+)/.exec(factsAll) || [])[1] || "").replace(/[+#]/g, "") || null;
+    const verdictWord = ((/stockfish's verdict on [^:]+: ([^.(]+)/.exec(low) || [])[1] || "").trim();
     const youAre = (/"you" \(the person you are talking to\) played (white|black)/.exec(low) || [])[1] || null;
     // which squares have pawns now (from "Pieces on the board now: … pawn e4, …")
     const boardLine = lines.find(l => l.startsWith("pieces on the board now")) || "";
@@ -436,7 +444,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     const pawnMoves = new Set([...factsAll.matchAll(/(?:,|about|reply|DISCUSSED: \d+\.+) ([a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?(?::|,| played)/g)].map(m => m[1]));
     // a pawn move counts as named when it's written as a move: in bold, or right after "move"/"play(s|ed)"/"reply"
     const pawnRefs = s => [...s.matchAll(/(?:\*\*([a-h](?:x[a-h])?[1-8])[+#]?\*\*|\b(?:move|moves|play|plays|played|playing|reply|push|pushing)\s+([a-h](?:x[a-h])?[1-8])\b)/gi)].map(m => m[1] || m[2]);
-    const sents = txt.split(/(?<=[.!?])\s+(?=[A-Z*"])/);
+    const sents = sentences(txt);
     let dropped = 0;
     const keep = sents.filter(s0 => {
       const s = s0.replace(/\*\*/g, ""), sl = s.toLowerCase(), moves = [...(s.match(MOVE_RE) || []).map(clean), ...pawnRefs(s0)];
@@ -446,6 +454,13 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         const own = moves.map(m => block[m] || "").join("\n");
         if (/\bdevelop/.test(sl) && moves.length && !/develops a/.test(own)) return true;          // "Ne4 develops…" without the fact
         if (/\bblock/.test(sl) && !/block/.test(low)) return true;
+        // verdict words must match the real verdict for the move being discussed
+        if (verdictWord && (!moves.length || moves.includes(discussed))) {
+          const saysGood = /\b(best move|good move|excellent|strong move|great move|brilliant|fine move|top choice|correct move)\b/.test(sl) && !/\b(not|wasn't|isn't|instead)\b/.test(sl);
+          const saysBad = /\b(mistake|blunder|inaccura\w*|bad move|weak move|error)\b/.test(sl) && !/\b(not a|wasn't a|isn't a|no)\b/.test(sl);
+          const bad = /inaccura|mistake|blunder/.test(verdictWord), good = /best|brilliant|only|good|great/.test(verdictWord);
+          if ((saysGood && bad) || (saysBad && good)) return true;
+        }
         // "a queen on d7": a piece named on a square must be there (piece list), or be named on that square in the facts
         for (const m of sl.matchAll(/\b(king|queen|rook|bishop|knight|pawn)s?\s+(?:on|at)\s+([a-h][1-8])\b/g)) {
           const [, pc, sq] = m;
@@ -510,11 +525,27 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       .replace(/\b(?:stockfish|the engine) (?:says|thinks|shows)(?: that)?\s*/gi, "")
       .replace(/\bstockfish's\s+/gi, "the ").replace(/\bthe engine's\s+/gi, "the ")
       .replace(/\bstockfish\b/gi, "the best line");
-    const parts = t.split(/(?<=[.!?])\s+(?=[A-Za-z*"])/);
+    const parts = sentences(t);
     return parts
       .filter(x => !/\b(evaluation|eval)\b[^.]*[+\-−]?\d+\.\d|[+\-−]?\d+\.\d+\s*(→|->|to)\s*[+\-−]?\d+\.\d+/i.test(x))   // pure numbers talk
       .map(x => x.replace(/^(\**)([a-z])/, (m, b, c) => b + c.toUpperCase()))                                   // capital letter at the start
       .join(" ").replace(/\s{2,}/g, " ").trim();
+  }
+
+  // filler that sounds like chess but says nothing about this move: dropped unless the sentence names a square
+  const VAGUE = /piece activity|improv\w* (?:the |its |your |their |his |her )?(?:position|activity|coordination|pieces?\b)|challeng\w* (?:\w+ )?cent(?:er|re)|control(?:s|ling)? (?:of )?the cent(?:er|re)|further action|key squares|strong (?:position|middle ?game)|more active|(?:gives?|giving) (?:you|white|black|them|him|her)? ?(?:a |more )?(?:initiative|control|options|flexibility)|creat\w* (?:threats|pressure|tension|chances)|solid move|is the best move because|maintains? (?:the )?balance|stays? flexible|good structure|keeps? (?:the )?(?:tension|pressure)/i;
+  function dropVague(t) {
+    let n = 0;
+    const keep = sentences(t).filter(x => { const v = VAGUE.test(x) && !/\b[a-h][1-8]\b/.test(x.replace(/\*\*[^*]+\*\*/g, "")); if (v) n++; return !v; });
+    return { text: keep.join(" "), dropped: n };
+  }
+  // when the AI only had filler: the facts about the move itself, in plain sentences
+  function factsSummary(f) {
+    const m = /The move played, ([^:\n]+):\n((?:\s+-[^\n]*\n?)+)/.exec(f.text); if (!m) return "";
+    const lines = m[2].split("\n").map(x => x.replace(/^\s*-\s*/, "").trim()).filter(Boolean)
+      .filter(x => !/loose pieces too/.test(x)).slice(0, 3)
+      .map(x => x.replace(/^it /, `**${m[1]}** `).replace(/^(white|black) moves/i, s => s));
+    return lines.map(x => x[0].toUpperCase() + x.slice(1) + (/[.!?)]$/.test(x) ? "" : ".")).join(" ");
   }
 
   /* ---------- conversation ---------- */
@@ -572,17 +603,19 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       }
       txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
       if (lead) {   // the verdict is the site's line; drop any sentence where the AI re-judges the move
-        const parts = txt.split(/(?<=[.!?])\s+(?=[A-Z*"])/);
+        const parts = sentences(txt);
         const kept = parts.filter(x => !/\b(best move|as good as|worse than|better than|was better|fine move|good move|bad move|mistake|blunder|inaccura\w*|strong move|weak move)\b/i.test(x.replace(/\*\*/g, "")));
         txt = kept.join(" ");
       }
       txt = scrub(txt);
-      const chk = checkText(txt, factsAll);
+      const vg = dropVague(txt); txt = vg.text;
+      const chk = checkText(txt, factsAll); chk.dropped += vg.dropped;
+      if (!chk.text.trim() && inBubble && !lead) chk.text = factsSummary(f);   // nothing solid left: show the move's facts instead
       if (chk.dropped) {
         const v = /Stockfish's verdict on (\S+): ([^.(]+)/.exec(f.text), bm = /Stockfish's better move instead, ([^:\s]+):/.exec(f.text);
         const vword = v ? v[2].trim().replace(/ \(.*$/, "").toLowerCase() : "";
         const vlead = inBubble && v && !lead ? `**${v[1]}** ${/^best/.test(vword) ? "is the best move" : /^brilliant/.test(vword) ? "is brilliant" : /^only/.test(vword) ? "is the only move" : /^good/.test(vword) ? "is a good move" : /^ok/.test(vword) ? "is an OK move" : "was " + (/^[aeiou]/.test(vword) ? "an " : "a ") + vword}${bm ? `; **${bm[1]}** was better` : ""}.` : "";
-        const left = chk.text.split(/(?<=[.!?])\s+/).filter(Boolean).length;
+        const left = sentences(chk.text).length;
         txt = [left < 2 ? vlead : "", chk.text].filter(Boolean).join(" ") || (lead ? "" : "The coach's explanation didn't match the position, so it was hidden. Press ↻ to try again or ask a question.");
         out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`;
       }
