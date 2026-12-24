@@ -92,6 +92,24 @@
       return out;
     }
 
+    function pawnRace(fen, sq, c) {
+      const out = [], g = new ChessCtor(fen), f = sq[0], r = +sq[1], dir = c === "w" ? 1 : -1, last = c === "w" ? 8 : 1;
+      const steps = Math.abs(last - r), promo = f + last;
+      if (steps > 3) return out;
+      // passed: no enemy pawn ahead on this file or the files next to it
+      const files = [f, String.fromCharCode(f.charCodeAt(0) - 1), String.fromCharCode(f.charCodeAt(0) + 1)].filter(x => x >= "a" && x <= "h");
+      let passed = true;
+      for (const ff of files) for (let rr = r + dir; rr !== last + dir; rr += dir) { const p = g.get(ff + rr); if (p && p.type === "p" && p.color !== c) passed = false; }
+      out.push(`the pawn on ${sq} is ${steps === 1 ? "ONE step" : steps + " steps"} away from promoting on ${promo} (it has NOT promoted yet${steps === 1 ? "; it can promote next move" : ""})${passed ? " and it is a passed pawn (no enemy pawn can stop it)" : ""}`);
+      const blocked = g.get(f + (r + dir)); if (blocked) out.push(`the square in front of it (${f + (r + dir)}) is occupied by the ${blocked.color === c ? "own" : "enemy"} ${NAME[blocked.type]}, so it can't advance right now`);
+      // who covers the promotion square (put a dummy piece there to see who could take it)
+      const g2 = new ChessCtor(fen); if (!g2.get(promo)) g2.put({ type: "n", color: c }, promo);
+      const cover = attackers(g2.fen(), promo, opp(c));
+      if (blocked && f + (r + dir) === promo) return out;
+      out.push(cover.length ? `${SIDE[opp(c)]} controls the promotion square ${promo} with the ${cover.map(a => NAME[a.piece] + " on " + a.from).join(" and the ")}` : `${SIDE[opp(c)]} has nothing covering the promotion square ${promo}`);
+      return out;
+    }
+
     // facts about one move from fenBefore
     function move(fenBefore, san) {
       const g = new ChessCtor(fenBefore), side = g.turn(), mv = g.move(san, { sloppy: true });
@@ -112,6 +130,8 @@
       else if ((mv.piece === "n" || mv.piece === "b") && fullmove <= 10 && !mv.captured) F.push(`it moves a ${P} that was already developed (a second move with the same piece)`);
       // pawn structure and files (only when a pawn moves or is captured, or a rook/queen sits on a changed file)
       F.push(...files(fenBefore, after, mv, side));
+      // pawn race facts: how close it is to promoting, passed or not, who controls the promotion square
+      if (mv.piece === "p" && !mv.promotion) F.push(...pawnRace(after, mv.to, side));
       // what it attacks / pins now
       const T = targets(after, mv.to); if (T.length) F.push(`the ${P} on ${mv.to} ${T.join("; ")}`);
       if (g.in_check() && T.some(t => /attacks the (queen|rook|bishop|knight)/.test(t))) {

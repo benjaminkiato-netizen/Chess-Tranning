@@ -343,6 +343,18 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         const own = moves.map(m => block[m] || "").join("\n");
         if (/\bdevelop/.test(sl) && moves.length && !/develops a/.test(own)) return true;          // "Ne4 develops…" without the fact
         if (/\bblock/.test(sl) && !/block/.test(low)) return true;
+        // "a queen on d7": a piece named on a square must be there (piece list), or be named on that square in the facts
+        for (const m of sl.matchAll(/\b(king|queen|rook|bishop|knight|pawn)s?\s+(?:on|to|at)\s+([a-h][1-8])\b/g)) {
+          const [, pc, sq] = m;
+          const there = low.includes(`${pc} ${sq}`) || low.includes(`${pc} on ${sq}`) || new RegExp(`${pc} from [a-h][1-8] to ${sq}`).test(low)
+            || (pc === "queen" && new RegExp(`promoting on ${sq}|${sq}=q`).test(low) && /\b(will|would|can|could|next|threat|threaten|about to|soon)\b/.test(sl));
+          if (!there) return true;
+        }
+        // "completes the promotion" / "promoted": only if the move really promotes
+        if (/\b(complet\w*|finish\w*)\b[^.]*promot|\bpromoted\b|\bnew queen\b|\bbecomes a queen\b/.test(sl)) {
+          const own = moves.map(m => block[m] || "").join("\n");
+          if (!/promoting to/.test(moves.length ? own : low)) return true;
+        }
         if (/\bpin/.test(sl) && !/\bpins\b/.test(low)) return true;
         if (/\bfork/.test(sl) && !/fork/.test(low)) return true;
         if (/\bskewer/.test(sl) && !/skewer/.test(low)) return true;
