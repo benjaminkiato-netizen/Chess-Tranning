@@ -330,6 +330,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       if (cur && /^\s*-/.test(line)) block[cur] += line.toLowerCase() + "\n"; else if (!/^\s*-/.test(line)) cur = null;
     }
     const lines = low.split("\n");
+    const youAre = (/"you" \(the person you are talking to\) played (white|black)/.exec(low) || [])[1] || null;
     const pawnMoves = new Set([...factsAll.matchAll(/(?:,|about|reply|DISCUSSED: \d+\.+) ([a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?(?::|,| played)/g)].map(m => m[1]));
     // a pawn move counts as named when it's written as a move: in bold, or right after "move"/"play(s|ed)"/"reply"
     const pawnRefs = s => [...s.matchAll(/(?:\*\*([a-h](?:x[a-h])?[1-8])[+#]?\*\*|\b(?:move|moves|play|plays|played|playing|reply|push|pushing)\s+([a-h](?:x[a-h])?[1-8])\b)/gi)].map(m => m[1] || m[2]);
@@ -348,6 +349,10 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         for (const f of sl.match(/\b[a-h]-file/g) || []) {                                      // file claims must be in the facts (under the move named, if one is)
           if (!low.includes(f)) return true;
           if (moves.length && !moves.some(mv => (block[mv] || "").includes(f))) return true;
+          // ...and for the right side: "opens the b-file for your rook" when the facts say it's half-open for Black
+          const sides = new Set(lines.filter(l => l.includes(f + " is now")).map(l => (/for (white|black)/.exec(l) || [])[1]).filter(Boolean));
+          const said = /\b(your|you)\b/.test(sl) ? youAre : /\b(opponent|their)\b/.test(sl) ? (youAre === "white" ? "black" : "white") : (/\bfor white\b|white's/.test(sl) ? "white" : /\bfor black\b|black's/.test(sl) ? "black" : null);
+          if (said && sides.size && !sides.has(said)) return true;
         }
         if (/half-open|open file|opens (up )?the|closes the/.test(sl) && !/-file/.test(low)) return true;
         // "Ne4 attacks the rook on f3": the attack must be listed under that move's facts (or, with no move named, somewhere)
