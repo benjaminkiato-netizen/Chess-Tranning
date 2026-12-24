@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="pagetheme.js?v=2"></script>
+<meta charset="utf-8">
+<script src="sync.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habits · Dede's Practice Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: header, Today (tick each habit), the overall GitHub-style grid, then one card per habit with its own grid.
+   Squares: columns are weeks (Sun..Sat), same as the puzzle page's activity grid. Click a square in a habit's grid to tick that day. */
+:root{
+  --bg:#0b0d10; --panel:#13171c; --panel2:#181d23; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
+  --hb:#39d353; --warn:#f59e0b;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding:28px max(16px,env(safe-area-inset-left,0px)) 64px}
+.wrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.homelink{color:var(--muted);text-decoration:none;font-weight:600}
+.homelink:hover{color:var(--fg)}
+.syncbtn{font:600 13px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.syncbtn.on{border-color:#2f7d4f}
+h1{font-family:var(--display);font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0}
+h2{font-family:var(--display);font-size:22px;margin:0}
+.sub,.muted{color:var(--muted);margin:0}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+select,input{font:15px var(--body);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+input:focus,select:focus{outline:none;border-color:var(--hb)}
+button{font:inherit;cursor:pointer}
+.pri{font-weight:600;color:#06140a;background:var(--hb);border:0;border-radius:10px;padding:9px 16px}
+.ghost{font-weight:600;font-size:13px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+.ghost:hover{border-color:var(--muted)}
+
+/* today */
+.today-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.tick{display:flex;align-items:center;gap:12px;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--fg)}
+.tick .box{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:16px;color:#06140a}
+.tick.on{border-color:#2f7d4f;background:#0f2216}
+.tick.on .box{background:var(--hb);border-color:var(--hb)}
+.tick .nm{font-weight:600;line-height:1.25}
+.tick .st{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.tick.auto{cursor:default}
+.daynav{display:flex;align-items:center;gap:8px}
+.daynav button{background:var(--panel2);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:4px 10px}
+.daynav button:disabled{opacity:.35;cursor:default}
+.daynav b{font-family:var(--mono);font-weight:500;font-size:14px;min-width:150px;text-align:center}
+.add{display:flex;gap:8px;flex-wrap:wrap}
+.add #emoIn{width:64px;text-align:center}
+.add #nameIn{flex:1 1 220px}
+
+/* GitHub-style grid (same build as the puzzle page) */
+.hm-wrap{overflow-x:auto;padding-bottom:4px}
+.hm{display:grid;grid-auto-flow:column;grid-template-rows:16px repeat(7,auto);grid-template-columns:30px;grid-auto-columns:minmax(9px,1fr);gap:3px;width:100%;min-width:520px}
+.hm .c{aspect-ratio:1/1;border-radius:3px;max-height:22px}
+.hm .dl{font-size:10px;color:var(--muted);align-self:center;line-height:1}
+.hm .ml{font-size:11px;color:var(--muted);white-space:nowrap;height:16px;line-height:16px}
+.hm .c.out{visibility:hidden}
+.hm .c.today{outline:1.5px solid var(--warn);outline-offset:1px}
+.hm.click .c:not(.out):not(.pre){cursor:pointer}
+.hm.click .c:not(.out):not(.pre):hover{outline:1.5px solid var(--fg);outline-offset:1px}
+.g-none{background:#1e252d} .g-pre{background:transparent;box-shadow:inset 0 0 0 1px #1e252d}
+.g-low{background:#0e4429} .g-mid{background:#006d32} .g-short{background:#26a641} .g-full{background:#39d353}
+.legend{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block;margin-left:6px}
+
+/* one card per habit */
+.habits{display:flex;flex-direction:column;gap:14px}
+.habit .hd{align-items:center}
+.habit .title{display:flex;align-items:center;gap:10px;min-width:0}
+.habit .emo{font-size:26px;line-height:1}
+.habit .title b{font-family:var(--display);font-size:19px;word-break:break-word}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-family:var(--mono);font-size:13px;color:var(--muted)}
+.stats b{color:var(--fg);font-weight:500}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts .del{color:#f87171}
+.tag{font-size:11px;font-weight:600;color:var(--hb);border:1px solid #2f7d4f;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.empty{color:var(--muted);text-align:center;padding:20px}
+.presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.presets span{font-size:12px;color:var(--muted)}
+.presets button{font-size:12.5px;color:var(--muted);background:none;border:1px dashed var(--line);border-radius:999px;padding:4px 10px}
+.presets button:hover{color:var(--fg);border-color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="homelink" href="index.html">← Home</a>
+    <button class="syncbtn" id="syncBtn" onclick="window.HubSync && HubSync.openPanel()">☁ Sync</button>
+  </div>
+  <div>
+    <h1>✅ Habits</h1>
+    <p class="sub">Tick what you did each day and watch the squares turn green.</p>
+  </div>
+
+  <div class="card">
+    <div class="hd">
+      <div><div class="eyebrow">Check in</div><h2 id="dayTitle">Today</h2></div>
+      <div class="daynav"><button id="prevDay" aria-label="Day before">‹</button><b id="dayLbl"></b><button id="nextDay" aria-label="Next day">›</button></div>
+    </div>
+    <div class="today-list" id="todayList"></div>
+    <form class="add" id="addForm" autocomplete="off">
+      <input id="emoIn" maxlength="4" placeholder="🙂" aria-label="Emoji">
+      <input id="nameIn" maxlength="60" placeholder="New habit, e.g. Read 20 pages" aria-label="Habit name" required>
+      <button class="pri">Add habit</button>
+    </form>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="card">
+    <div class="hd">
+      <div><div class="eyebrow">Activity</div><h2>All habits</h2></div>
+      <select id="range" aria-label="How far back"><option value="13">3 months</option><option value="26">6 months</option><option value="52">1 year</option></select>
+    </div>
+    <div class="hm-wrap"><div class="hm" id="allGrid"></div></div>
+    <div class="legend"><i class="g-none"></i>nothing <i class="g-low"></i>a little <i class="g-mid"></i>under half <i class="g-short"></i>half or more <i class="g-full"></i>all done</div>
+    <p class="muted" id="allStats"></p>
+  </div>
+
+  <div class="habits" id="habitList"></div>
+</div>
+
+<script>
+/* Data (synced: the "habits." prefix is in sync.js):
+   habits.v1 = {habits:[{id,name,emoji,created:"YYYY-MM-DD",auto?:"chess",archived?:bool}], done:{"YYYY-MM-DD":{habitId:1}}, weeks}
+   An "auto" habit isn't ticked by hand: "chess" reads the puzzle page's log and counts days you hit your daily goal. */
+const KEY = "habits.v1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const todayStr = () => fmt(new Date());
+const addDays = (ds, n) => { const d = new Date(ds + "T12:00"); d.setDate(d.getDate() + n); return fmt(d); };
+const nice = ds => new Date(ds + "T12:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric", year: "numeric"});
+function load(){
+  let D = null; try { D = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
+  if(!D || typeof D !== "object") D = {};
+  D.habits = Array.isArray(D.habits) ? D.habits : []; D.done = D.done && typeof D.done === "object" ? D.done : {}; D.weeks ||= 26;
+  return D;
+}
+let D = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e){} };
+let viewDay = todayStr();
+
+// puzzle page: a day counts when you reached the daily goal (60 by default)
+function chessLog(){
+  let S = null; try { S = JSON.parse(localStorage.getItem("dailyPuzzleDrill.v1")); } catch(e){}
+  const out = {}; if(!S) return out;
+  for(const [ds, e] of Object.entries(S.log || {})) if(e && e.done && e.done >= (e.target || S.dailyGoal || 60)) out[ds] = 1;
+  for(const [ds, v] of Object.entries(S.history || {})) if(v) out[ds] = 1;
+  return out;
+}
+let CH = chessLog();
+const did = (h, ds) => h.auto === "chess" ? !!CH[ds] : !!(D.done[ds] && D.done[ds][h.id]);
+const active = () => D.habits.filter(h => !h.archived);
+// a habit counts from the day you added it, or from its earliest tick if you filled in older days
+function firstDay(h){
+  let f = h.created;
+  const days = h.auto === "chess" ? Object.keys(CH) : Object.keys(D.done).filter(k => D.done[k][h.id]);
+  for(const k of days) if(k < f) f = k;
+  return f;
+}
+let FIRST = {};
+const started = (h, ds) => ds >= (FIRST[h.id] || h.created);
+
+function streaks(h){
+  const t = todayStr();
+  // current streak: counting back from today (today not ticked yet doesn't break it)
+  let cur = 0, ds = did(h, t) ? t : addDays(t, -1);
+  while(did(h, ds)){ cur++; ds = addDays(ds, -1); }
+  const days = h.auto === "chess" ? Object.keys(CH) : Object.keys(D.done).filter(k => D.done[k][h.id]);
+  days.sort(); let best = 0, run = 0, prev = null;
+  for(const k of days){ run = prev && addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; }
+  const mo = t.slice(0, 7), month = days.filter(k => k.startsWith(mo)).length;
+  return {cur, best, total: days.length, month};
+}
+
+/* ---- the grid: same layout as the puzzle page ---- */
+function grid(weeks, cellFn){
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const end = new Date(today); end.setDate(end.getDate() + (6 - end.getDay()));
+  const start = new Date(end); start.setDate(start.getDate() - (weeks * 7 - 1));
+  let cells = ["", "", "Mon", "", "Wed", "", "Fri", ""].map(t => `<div class="dl">${t}</div>`).join(""), lastMonth = -1;
+  const t = todayStr();
+  for(let w = 0; w < weeks; w++){
+    const ws = new Date(start); ws.setDate(start.getDate() + w * 7);
+    const mo = ws.getMonth(); cells += `<div class="ml">${mo !== lastMonth ? ws.toLocaleDateString(undefined, {month: "short"}) : ""}</div>`; lastMonth = mo;
+    for(let d = 0; d < 7; d++){
+      const day = new Date(ws); day.setDate(ws.getDate() + d); const ds = fmt(day);
+      if(ds > t){ cells += `<div class="c out"></div>`; continue; }
+      const [cls, tip] = cellFn(ds);
+      cells += `<div class="c ${cls}${ds === t ? " today" : ""}" data-d="${ds}" title="${esc(nice(ds) + ": " + tip)}"></div>`;
+    }
+  }
+  return cells;
+}
+function renderAll(){
+  const H = active();
+  $("allGrid").innerHTML = grid(D.weeks, ds => {
+    const on = H.filter(h => started(h, ds)); if(!on.length) return ["g-pre", "before your habits"];
+    const n = on.filter(h => did(h, ds)).length, r = n / on.length;
+    return [n === 0 ? "g-none" : r >= 1 ? "g-full" : r >= .5 ? "g-short" : r >= .25 ? "g-mid" : "g-low", `${n} of ${on.length} habits`];
+  });
+  $("range").value = String(D.weeks);
+  // perfect-day streak and this month
+  const t = todayStr(); let perfect = 0, ds = H.length && H.every(h => did(h, t)) ? t : addDays(t, -1);
+  while(H.length){ const on = H.filter(h => started(h, ds)); if(!on.length || !on.every(h => did(h, ds))) break; perfect++; ds = addDays(ds, -1); }
+  const n = H.filter(h => did(h, t)).length;
+  $("allStats").textContent = H.length
+    ? `Today ${n} of ${H.length} done · ${perfect} perfect day${perfect === 1 ? "" : "s"} in a row · ${H.reduce((a, h) => a + streaks(h).total, 0)} check-ins in all.`
+    : "Add a habit above to start your grid.";
+}
+
+/* ---- check-in list for the chosen day ---- */
+function renderToday(){
+  const t = todayStr(), H = active();
+  $("dayTitle").textContent = viewDay === t ? "Today" : viewDay === addDays(t, -1) ? "Yesterday" : "Past day";
+  $("dayLbl").textContent = nice(viewDay);
+  $("nextDay").disabled = viewDay >= t;
+  $("todayList").innerHTML = H.length ? H.map(h => {
+    const on = did(h, viewDay), s = streaks(h);
+    return `<button class="tick${on ? " on" : ""}${h.auto ? " auto" : ""}" data-h="${h.id}" ${h.auto ? `title="Ticks itself when you hit your daily puzzle goal"` : ""}>
+      <span class="box">${on ? "✓" : ""}</span>
+      <span><span class="nm">${esc(h.emoji ? h.emoji + " " : "")}${esc(h.name)}</span><br><span class="st">🔥 ${s.cur} day${s.cur === 1 ? "" : "s"}${h.auto ? " · auto" : ""}</span></span></button>`;
+  }).join("") : `<div class="empty">No habits yet. Add one below or pick a suggestion.</div>`;
+  const P = [["📚", "Read 20 pages"], ["🥊", "Train"], ["📈", "Review trades"], ["💧", "Drink 3 L water"], ["🧘", "Stretch 10 min"]]
+    .filter(([, n]) => !D.habits.some(h => h.name.toLowerCase() === n.toLowerCase()));
+  const hasChess = D.habits.some(h => h.auto === "chess");
+  $("presets").innerHTML = (P.length || !hasChess) ? `<span>Quick add:</span>` + (hasChess ? "" : `<button data-auto="chess">♟ Puzzle goal (auto)</button>`)
+    + P.map(([e, n]) => `<button data-e="${e}" data-n="${esc(n)}">${e} ${esc(n)}</button>`).join("") : "";
+}
+function addHabit(name, emoji, auto){
+  const h = {id: Math.random().toString(36).slice(2, 10), name, emoji: emoji || "", created: todayStr()};
+  if(auto) h.auto = auto;
+  D.habits.push(h); save(); renderEverything();
+}
+function toggle(h, ds){
+  if(h.auto || ds > todayStr()) return;
+  const day = D.done[ds] ||= {};
+  if(day[h.id]) delete day[h.id]; else day[h.id] = 1;
+  if(!Object.keys(day).length) delete D.done[ds];
+  save(); renderEverything();
+}
+
+/* ---- one card per habit ---- */
+function renderHabits(){
+  const H = active();
+  $("habitList").innerHTML = H.map((h, i) => {
+    const s = streaks(h);
+    return `<div class="card habit" data-h="${h.id}">
+      <div class="hd">
+        <div class="title"><span class="emo">${esc(h.emoji || "•")}</span><b>${esc(h.name)}</b>${h.auto ? `<span class="tag">auto from puzzles</span>` : ""}</div>
+        <div class="acts">
+          ${i ? `<button class="ghost" data-act="up" title="Move up">↑</button>` : ""}
+          <button class="ghost" data-act="rename">✎ Rename</button>
+          <button class="ghost del" data-act="del">Delete</button>
+        </div>
+      </div>
+      <div class="hm-wrap"><div class="hm${h.auto ? "" : " click"}">${grid(D.weeks, ds => {
+        if(!started(h, ds)) return ["g-pre", "before this habit"];
+        return did(h, ds) ? ["g-full", "done ✓"] : ["g-none", h.auto ? "goal not reached" : "not done (click to tick)"];
+      })}</div></div>
+      <div class="stats"><span>Streak <b>🔥 ${s.cur}</b></span><span>Best <b>${s.best}</b></span><span>This month <b>${s.month}</b></span><span>All time <b>${s.total}</b></span></div>
+    </div>`;
+  }).join("");
+}
+function renderEverything(){ CH = chessLog(); FIRST = {}; for(const h of D.habits) FIRST[h.id] = firstDay(h); renderToday(); renderAll(); renderHabits(); }
+
+/* ---- events ---- */
+$("addForm").addEventListener("submit", e => {
+  e.preventDefault(); const n = $("nameIn").value.trim(); if(!n) return;
+  addHabit(n, $("emoIn").value.trim()); $("nameIn").value = ""; $("emoIn").value = "";
+});
+$("presets").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.auto) addHabit("Daily puzzle goal", "♟", "chess"); else addHabit(b.dataset.n, b.dataset.e);
+});
+$("todayList").addEventListener("click", e => {
+  const b = e.target.closest(".tick"); if(!b) return;
+  const h = D.habits.find(x => x.id === b.dataset.h); if(h) toggle(h, viewDay);
+});
+$("prevDay").onclick = () => { viewDay = addDays(viewDay, -1); renderToday(); };
+$("nextDay").onclick = () => { if(viewDay < todayStr()){ viewDay = addDays(viewDay, 1); renderToday(); } };
+$("range").onchange = e => { D.weeks = +e.target.value; save(); renderAll(); renderHabits(); };
+$("allGrid").addEventListener("click", e => { const c = e.target.closest(".c[data-d]"); if(c){ viewDay = c.dataset.d; renderToday(); window.scrollTo({top: 0, behavior: "smooth"}); } });
+$("habitList").addEventListener("click", e => {
+  const card = e.target.closest(".habit"); if(!card) return;
+  const h = D.habits.find(x => x.id === card.dataset.h); if(!h) return;
+  const c = e.target.closest(".c[data-d]");
+  if(c){ if(!c.classList.contains("g-pre") || !h.auto) toggle(h, c.dataset.d); return; }
+  const b = e.target.closest("[data-act]"); if(!b) return;
+  if(b.dataset.act === "rename"){ const n = prompt("Habit name", h.name); if(n && n.trim()){ h.name = n.trim(); save(); renderEverything(); } }
+  if(b.dataset.act === "del" && confirm(`Delete "${h.name}" and its history?`)){
+    D.habits = D.habits.filter(x => x !== h);
+    for(const ds of Object.keys(D.done)){ delete D.done[ds][h.id]; if(!Object.keys(D.done[ds]).length) delete D.done[ds]; }
+    save(); renderEverything();
+  }
+  if(b.dataset.act === "up"){ const i = D.habits.indexOf(h); if(i > 0){ [D.habits[i - 1], D.habits[i]] = [D.habits[i], D.habits[i - 1]]; save(); renderEverything(); } }
+});
+window.addEventListener("storage", e => { if(e.key === KEY || e.key === "dailyPuzzleDrill.v1"){ D = load(); renderEverything(); } });
+// past midnight: move "Today" along
+let lastDay = todayStr();
+setInterval(() => { const t = todayStr(); if(t !== lastDay){ if(viewDay === lastDay) viewDay = t; lastDay = t; renderEverything(); } }, 60000);
+(() => { const b = $("syncBtn"); if(window.HubSync && HubSync.connected()){ b.textContent = "☁ Sync on"; b.classList.add("on"); } })();
+renderEverything();
+</script>
+</body>
+</html>

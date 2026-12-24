@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
-/* Layout: centered greeting, four equal doors (Trading | Chess | Library | Countdown) that stack on phones. Dark to match the apps. */
+/* Layout: centered greeting, equal doors (Trading | Chess | Library | Countdown | Habits) that stack on phones. Dark to match the apps. */
 :root{
   --bg:#0b0d10; --panel:#13171c; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
-  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8;
+  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8; --hb:#39d353;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);
 .hello{display:flex;flex-direction:column;gap:6px}
 .eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
 h1{font-family:var(--display);font-size:clamp(30px,5vw,48px);line-height:1.08;margin:0;text-wrap:balance;font-weight:700}
-.doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px}
 @media (max-width:1000px){.doors{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.doors{grid-template-columns:minmax(0,1fr)}}
 a.door{display:flex;flex-direction:column;gap:18px;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);
@@ -36,6 +36,7 @@ a.door.trade:hover,a.door.trade:focus-visible{border-color:var(--trade)}
 a.door.chess:hover,a.door.chess:focus-visible{border-color:var(--chess)}
 a.door.lib:hover,a.door.lib:focus-visible{border-color:var(--lib)}
 a.door.cd:hover,a.door.cd:focus-visible{border-color:var(--cd)}
+a.door.hb:hover,a.door.hb:focus-visible{border-color:var(--hb)}
 a.door:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
 .art{height:150px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .trade .art{background:#0e1115;border:1px solid var(--line)}
@@ -56,6 +57,11 @@ h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
 .lib .art{background:#120f1c;border:1px solid var(--line)}
 .lib .art svg{width:100%;height:100%}
 .cd .go{color:var(--cd)}
+.hb .go{color:var(--hb)}
+.hb .art{background:#0d1117;border:1px solid var(--line);padding:12px}
+.hb .art .mg{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,13px);grid-auto-columns:13px;gap:3px}
+.hb .art .mg i{border-radius:2px;background:#1e252d}
+.hb .art .mg i.l1{background:#0e4429} .hb .art .mg i.l2{background:#006d32} .hb .art .mg i.l3{background:#26a641} .hb .art .mg i.l4{background:#39d353} .hb .art .mg i.x{visibility:hidden}
 .cd .art{background:#08131b;border:1px solid var(--line);flex-direction:column;gap:2px;text-align:center;padding:0 12px}
 .cd .art .n{font-family:var(--mono);font-size:56px;line-height:1;color:var(--cd);font-variant-numeric:tabular-nums}
 .cd .art .l{font-size:13px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -105,6 +111,13 @@ h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
       <div><h2>Countdown</h2><p>Set a goal and race the clock: 10 days, 90 days or any date.</p></div>
       <div class="stat" id="cdStat"></div>
       <span class="go">Open countdown →</span>
+    </a>
+
+    <a class="door hb" href="habits.html">
+      <div class="art" aria-hidden="true"><div class="mg" id="hbGrid"></div></div>
+      <div><h2>Habits</h2><p>Tick your daily habits and grow the green grid.</p></div>
+      <div class="stat" id="hbStat"></div>
+      <span class="go">Open habits →</span>
     </a>
   </div>
 </div>
@@ -170,6 +183,30 @@ document.getElementById("greet").textContent = (h<12?"Good morning, Dede.":h<18?
     ? `<span>Done <b>${n("done")}/${items.filter(i=>i.status!=="dropped").length}</b></span>` + (n("doing") ? `<span>In progress <b>${n("doing")}</b></span>` : "")
       + (() => { const r = items.filter(i => i.rating); return r.length ? `<span>Avg <b>★ ${(r.reduce((a,i)=>a+i.rating,0)/r.length).toFixed(1)}</b></span>` : ""; })()
     : `<span>Your recommendations are waiting</span>`;
+})();
+
+// Habits card: last 10 weeks as a mini GitHub grid, plus today's count
+(function(){
+  let D = null; try{ D = JSON.parse(localStorage.getItem("habits.v1")); }catch(e){}
+  const H = ((D && D.habits) || []).filter(h => !h.archived), done = (D && D.done) || {};
+  let S = null; try{ S = JSON.parse(localStorage.getItem("dailyPuzzleDrill.v1")); }catch(e){}
+  const ch = {}; if(S){ for(const [k, e] of Object.entries(S.log || {})) if(e && e.done >= (e.target || S.dailyGoal || 60)) ch[k] = 1; for(const [k, v] of Object.entries(S.history || {})) if(v) ch[k] = 1; }
+  const f = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const did = (h, k) => h.auto === "chess" ? !!ch[k] : !!(done[k] && done[k][h.id]);
+  const t = new Date(); t.setHours(12,0,0,0); const ts = f(t);
+  const first = {}; for(const h of H){ let m = h.created; const ks = h.auto === "chess" ? Object.keys(ch) : Object.keys(done).filter(k => done[k][h.id]); for(const k of ks) if(k < m) m = k; first[h.id] = m; }
+  const end = new Date(t); end.setDate(end.getDate() + (6 - end.getDay()));
+  const weeks = 10, start = new Date(end); start.setDate(start.getDate() - (weeks * 7 - 1));
+  let g = "";
+  for(let i = 0; i < weeks * 7; i++){
+    const d = new Date(start); d.setDate(start.getDate() + i); const k = f(d);
+    if(k > ts){ g += `<i class="x"></i>`; continue; }
+    const on = H.filter(h => k >= first[h.id]), n = on.filter(h => did(h, k)).length, r = on.length ? n / on.length : 0;
+    g += `<i class="${!n ? "" : r >= 1 ? "l4" : r >= .5 ? "l3" : r >= .25 ? "l2" : "l1"}"></i>`;
+  }
+  document.getElementById("hbGrid").innerHTML = g;
+  const n = H.filter(h => did(h, ts)).length;
+  document.getElementById("hbStat").innerHTML = H.length ? `<span>Today <b>${n}/${H.length}</b></span>` : `<span>No habits yet</span>`;
 })();
 
 // Countdown card: the goal with the nearest deadline, in days left
