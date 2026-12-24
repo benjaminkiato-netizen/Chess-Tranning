@@ -371,6 +371,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       if (cur && /^\s*-/.test(line)) block[cur] += line.toLowerCase() + "\n"; else if (!/^\s*-/.test(line)) cur = null;
     }
     const lines = low.split("\n");
+    const discussed = ((/MOVE BEING DISCUSSED: \d+\.+ ?([^\s,]+)/.exec(factsAll) || [])[1] || "").replace(/[+#]/g, "") || null;
     const youAre = (/"you" \(the person you are talking to\) played (white|black)/.exec(low) || [])[1] || null;
     // which squares have pawns now (from "Pieces on the board now: … pawn e4, …")
     const boardLine = lines.find(l => l.startsWith("pieces on the board now")) || "";
@@ -383,6 +384,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     let dropped = 0;
     const keep = sents.filter(s0 => {
       const s = s0.replace(/\*\*/g, ""), sl = s.toLowerCase(), moves = [...(s.match(MOVE_RE) || []).map(clean), ...pawnRefs(s0)];
+      if (!moves.length && discussed && /^(it|this move|this|that move)\b/i.test(s.trim())) moves.push(discussed);   // "It gains a pawn" = the move being discussed
       const bad = (() => {
         if (moves.some(m => !allowed.has(m) && !pawnMoves.has(m) && !new RegExp(`\\b${m}\\b`).test(factsAll))) return true;                                       // a move that isn't in the game or Stockfish's lines
         const own = moves.map(m => block[m] || "").join("\n");
@@ -405,6 +407,12 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
           if (/\b(cent(er|re)|control)\b/.test(sl)) for (const m of sl.matchAll(/\b(?:with|by|using)\s+(?:the\s+|your\s+|its\s+|his\s+|her\s+)?(?:pawns?\s+(?:on\s+)?)?((?:[a-h][1-8])(?:\s*(?:,|and|&)\s*[a-h][1-8])+)/g)) centre.push(...sqList(m[1]));
           if (centre.some(q => !pawnSq.has(q))) return true;
           if (!/\b(will|would|could|can|after|then|next|later)\b/.test(sl) && now.some(q => !pawnSq.has(q))) return true;
+        }
+        // "fxe3 captures Black's queen": what a named move captures must match its facts ("capturing the bishop on e3")
+        for (const m of sl.matchAll(/\b(?:captur\w*|takes?|taking|wins?|winning|grabs?|gains?|gaining)\s+(?:the\s+|a\s+|an\s+|black's\s+|white's\s+|your\s+|their\s+|his\s+|her\s+|the opponent's\s+|opponent's\s+)?(king|queen|rook|bishop|knight|pawn)\b/g)) {
+          if (!moves.length) continue;
+          const pc = m[1], own = moves.map(mv => block[mv] || "").join("\n");
+          if (!new RegExp(`capturing the ${pc}|takes the ${pc}|attacks the ${pc}`).test(own) && !new RegExp(`capturing the ${pc}`).test(low)) return true;
         }
         // "completes the promotion" / "promoted": only if the move really promotes
         if (/\b(complet\w*|finish\w*)\b[^.]*promot|\bpromoted\b|\bnew queen\b|\bbecomes a queen\b/.test(sl)) {
