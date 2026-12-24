@@ -330,22 +330,28 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       if (cur && /^\s*-/.test(line)) block[cur] += line.toLowerCase() + "\n"; else if (!/^\s*-/.test(line)) cur = null;
     }
     const lines = low.split("\n");
+    const pawnMoves = new Set([...factsAll.matchAll(/(?:,|about|reply|DISCUSSED: \d+\.+) ([a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?(?::|,| played)/g)].map(m => m[1]));
+    // a pawn move counts as named when it's written as a move: in bold, or right after "move"/"play(s|ed)"/"reply"
+    const pawnRefs = s => [...s.matchAll(/(?:\*\*([a-h](?:x[a-h])?[1-8])[+#]?\*\*|\b(?:move|moves|play|plays|played|playing|reply|push|pushing)\s+([a-h](?:x[a-h])?[1-8])\b)/gi)].map(m => m[1] || m[2]);
     const sents = txt.split(/(?<=[.!?])\s+(?=[A-Z*"])/);
     let dropped = 0;
     const keep = sents.filter(s0 => {
-      const s = s0.replace(/\*\*/g, ""), sl = s.toLowerCase(), moves = (s.match(MOVE_RE) || []).map(clean);
+      const s = s0.replace(/\*\*/g, ""), sl = s.toLowerCase(), moves = [...(s.match(MOVE_RE) || []).map(clean), ...pawnRefs(s0)];
       const bad = (() => {
-        if (moves.some(m => !allowed.has(m))) return true;                                       // a move that isn't in the game or Stockfish's lines
+        if (moves.some(m => !allowed.has(m) && !pawnMoves.has(m) && !new RegExp(`\\b${m}\\b`).test(factsAll))) return true;                                       // a move that isn't in the game or Stockfish's lines
         const own = moves.map(m => block[m] || "").join("\n");
         if (/\bdevelop/.test(sl) && moves.length && !/develops a/.test(own)) return true;          // "Ne4 develops…" without the fact
         if (/\bblock/.test(sl) && !/block/.test(low)) return true;
         if (/\bpin/.test(sl) && !/\bpins\b/.test(low)) return true;
         if (/\bfork/.test(sl) && !/fork/.test(low)) return true;
         if (/\bskewer/.test(sl) && !/skewer/.test(low)) return true;
-        for (const f of sl.match(/\b[a-h]-file/g) || []) if (!low.includes(f)) return true;       // file claims must be in the facts
+        for (const f of sl.match(/\b[a-h]-file/g) || []) {                                      // file claims must be in the facts (under the move named, if one is)
+          if (!low.includes(f)) return true;
+          if (moves.length && !moves.some(mv => (block[mv] || "").includes(f))) return true;
+        }
         if (/half-open|open file|opens (up )?the|closes the/.test(sl) && !/-file/.test(low)) return true;
         // "Ne4 attacks the rook on f3": the attack must be listed under that move's facts (or, with no move named, somewhere)
-        for (const m of sl.matchAll(/attack\w*\s+(?:the\s+)?(?:\w+\s+)?(?:on\s+)?([a-h][1-8])/g)) {
+        for (const m of sl.matchAll(/attack\w*\s+(?:(?:the|white's|black's|your|my|their|his|her|its|an?)\s+)?(?:\w+\s+)?(?:on\s+)?([a-h][1-8])/g)) {
           const sq = m[1], hit = l => new RegExp(`attacks the \\w+ on ${sq}|on ${sq} is attacked|attacked by[^;]*on ${sq}`).test(l);
           const own = l => /-\s+(the \w+ on [a-h][1-8] |it |this is a fork)/.test(l) && new RegExp(`attacks the \\w+ on ${sq}`).test(l) && !/loose pieces|is attacked by/.test(l);
           if (moves.length ? !moves.some(mv => (block[mv] || "").split("\n").some(own)) : !lines.some(hit)) return true;
