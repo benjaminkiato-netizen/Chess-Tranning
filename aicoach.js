@@ -344,8 +344,12 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         if (/\bskewer/.test(sl) && !/skewer/.test(low)) return true;
         for (const f of sl.match(/\b[a-h]-file/g) || []) if (!low.includes(f)) return true;       // file claims must be in the facts
         if (/half-open|open file|opens (up )?the|closes the/.test(sl) && !/-file/.test(low)) return true;
-        for (const m of sl.matchAll(/attack\w*\s+(?:the\s+)?(?:\w+\s+)?(?:on\s+)?([a-h][1-8])/g))  // "attacks the rook on f3" must be a listed attack
-          if (!lines.some(l => l.includes(m[1]) && /attack/.test(l))) return true;
+        // "Ne4 attacks the rook on f3": the attack must be listed under that move's facts (or, with no move named, somewhere)
+        for (const m of sl.matchAll(/attack\w*\s+(?:the\s+)?(?:\w+\s+)?(?:on\s+)?([a-h][1-8])/g)) {
+          const sq = m[1], hit = l => new RegExp(`attacks the \\w+ on ${sq}|on ${sq} is attacked|attacked by[^;]*on ${sq}`).test(l);
+          const own = l => /-\s+(the \w+ on [a-h][1-8] |it |this is a fork)/.test(l) && new RegExp(`attacks the \\w+ on ${sq}`).test(l) && !/loose pieces|is attacked by/.test(l);
+          if (moves.length ? !moves.some(mv => (block[mv] || "").split("\n").some(own)) : !lines.some(hit)) return true;
+        }
         return false;
       })();
       if (bad) dropped++;
