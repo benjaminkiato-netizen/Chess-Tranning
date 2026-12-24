@@ -321,6 +321,36 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     }
     return out.join("\n");
   }
+  // what each side does in Stockfish's main lines, in plain words ("develops the bishop to f4, castles queenside")
+  function describeLine(fen, pv, plies) {
+    const c = new Chess(fen), out = { w: [], b: [] }, k0 = (+fen.split(" ")[5] - 1) * 2 + (fen.split(" ")[1] === "b" ? 1 : 0);
+    const NM = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+    (pv || []).slice(0, plies).forEach((u, i) => {
+      const before = c.fen(), m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); if (!m) return;
+      const k = k0 + i, n = Math.floor(k / 2) + 1, tag = `${n}${m.color === "w" ? "." : "..."} ${m.san}`;
+      const home = m.color === "w" ? "1" : "8";
+      let what = m.flags.includes("k") ? "castles kingside" : m.flags.includes("q") ? "castles queenside"
+        : m.captured ? `takes the ${NM[m.captured]} on ${m.to}`
+        : (m.piece === "n" || m.piece === "b") && m.from[1] === home ? `develops the ${NM[m.piece]} to ${m.to}`
+        : m.piece === "p" ? `pawn to ${m.to}` : m.piece === "r" ? `rook to ${m.to}` : m.piece === "k" ? `king to ${m.to}` : `${NM[m.piece]} to ${m.to}`;
+      if (c.in_check()) what += " with check";
+      out[m.color].push(`${tag} (${what})`);
+    });
+    return out;
+  }
+  async function planFacts() {
+    const fenNow = (typeof positions !== "undefined" && positions[viewIdx]) ? positions[viewIdx].fen : null; if (!fenNow) return "";
+    let lines = [];
+    if (typeof sfFen !== "undefined" && sfFen === fenNow && sfDepth >= 14) lines = sfLines.filter(Boolean).slice(0, 3).map(l => l.pv);
+    else if (typeof SFQ !== "undefined") { const r = await SFQ.eval(fenNow, 1500); if (r?.pv?.length) lines = [r.pv]; }
+    if (!lines.length) return "";
+    const out = ["STOCKFISH'S PLANS from the current position (its top lines, turned into plain moves; base any plan on these):"];
+    lines.forEach((pv, i) => { const d = describeLine(fenNow, pv, 10);
+      out.push(`  Line ${i + 1}: White: ${d.w.join(", ") || "-"}. Black: ${d.b.join(", ") || "-"}.`); });
+    return out.join("\n");
+  }
+  const isPlanQ = q => /\b(plan|plans|idea|ideas|strateg\w*|what should (i|white|black)|what (do|does) (i|white|black) (do|play)|next|aim|goal|setup|set up)\b/i.test(q);
+
   // the move you tried yourself on the board (off the game), if that's where you are
   function ownMove() {
     if (typeof gPly !== "number" || gPly >= 0 || typeof positions === "undefined" || !(viewIdx > 0)) return null;
@@ -342,6 +372,10 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     }
     const lines = low.split("\n");
     const youAre = (/"you" \(the person you are talking to\) played (white|black)/.exec(low) || [])[1] || null;
+    // which squares have pawns now (from "Pieces on the board now: … pawn e4, …")
+    const boardLine = lines.find(l => l.startsWith("pieces on the board now")) || "";
+    const pawnSq = new Set([...boardLine.matchAll(/pawn ([a-h][1-8])/g)].map(m => m[1]));
+    const anySq = new Set([...boardLine.matchAll(/(?:king|queen|rook|bishop|knight|pawn) ([a-h][1-8])/g)].map(m => m[1]));
     const pawnMoves = new Set([...factsAll.matchAll(/(?:,|about|reply|DISCUSSED: \d+\.+) ([a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?(?::|,| played)/g)].map(m => m[1]));
     // a pawn move counts as named when it's written as a move: in bold, or right after "move"/"play(s|ed)"/"reply"
     const pawnRefs = s => [...s.matchAll(/(?:\*\*([a-h](?:x[a-h])?[1-8])[+#]?\*\*|\b(?:move|moves|play|plays|played|playing|reply|push|pushing)\s+([a-h](?:x[a-h])?[1-8])\b)/gi)].map(m => m[1] || m[2]);
@@ -355,11 +389,22 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         if (/\bdevelop/.test(sl) && moves.length && !/develops a/.test(own)) return true;          // "Ne4 develops…" without the fact
         if (/\bblock/.test(sl) && !/block/.test(low)) return true;
         // "a queen on d7": a piece named on a square must be there (piece list), or be named on that square in the facts
-        for (const m of sl.matchAll(/\b(king|queen|rook|bishop|knight|pawn)s?\s+(?:on|to|at)\s+([a-h][1-8])\b/g)) {
+        for (const m of sl.matchAll(/\b(king|queen|rook|bishop|knight|pawn)s?\s+(?:on|at)\s+([a-h][1-8])\b/g)) {
           const [, pc, sq] = m;
           const there = low.includes(`${pc} ${sq}`) || low.includes(`${pc} on ${sq}`) || new RegExp(`${pc} from [a-h][1-8] to ${sq}`).test(low)
             || (pc === "queen" && new RegExp(`promoting on ${sq}|${sq}=q`).test(low) && /\b(will|would|can|could|next|threat|threaten|about to|soon)\b/.test(sl));
           if (!there) return true;
+        }
+        // pawn claims about the board now: "pawns on e4 and d4", "the e4 and d4 pawns", "control the center with e4 and d4"
+        if (boardLine) {
+          const sqList = t => t.match(/[a-h][1-8]/g) || [];
+          const now = [], centre = [];
+          for (const m of sl.matchAll(/\bpawns?\s+on\s+((?:[a-h][1-8])(?:\s*(?:,|and|&)\s*[a-h][1-8])*)/g)) now.push(...sqList(m[1]));
+          for (const m of sl.matchAll(/\b((?:[a-h][1-8])(?:\s*(?:,|and|&)\s*[a-h][1-8])+)\s+pawns\b/g)) now.push(...sqList(m[1]));
+          // "control the center with e4 and d4": two squares named for central control means pawns standing there now
+          if (/\b(cent(er|re)|control)\b/.test(sl)) for (const m of sl.matchAll(/\b(?:with|by|using)\s+(?:the\s+|your\s+|its\s+|his\s+|her\s+)?(?:pawns?\s+(?:on\s+)?)?((?:[a-h][1-8])(?:\s*(?:,|and|&)\s*[a-h][1-8])+)/g)) centre.push(...sqList(m[1]));
+          if (centre.some(q => !pawnSq.has(q))) return true;
+          if (!/\b(will|would|could|can|after|then|next|later)\b/.test(sl) && now.some(q => !pawnSq.has(q))) return true;
         }
         // "completes the promotion" / "promoted": only if the move really promotes
         if (/\b(complet\w*|finish\w*)\b[^.]*promot|\bpromoted\b|\bnew queen\b|\bbecomes a queen\b/.test(sl)) {
@@ -420,7 +465,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     let extra = "";
     if (extraP) { out.textContent = "Checking with Stockfish…"; try { extra = await extraP; } catch (e) {} if (ctl.signal.aborted) { out.remove(); return; } out.textContent = "…"; }
     const factsAll = f.text + (extra ? "\n" + extra : "");
-    const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text + (extra ? "\n\n" + extra + "\nThe STOCKFISH CHECK is the truth about these moves: follow its verdict exactly (if it says MISTAKE or BLUNDER, say so plainly and explain why using the reply line and facts)." : "") }, ...convo, { role: "user", content: question }];
+    const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text + (extra ? "\n\n" + extra + "\nThe STOCKFISH CHECK is the truth about these moves: follow its verdict exactly (if it says MISTAKE or BLUNDER, say so plainly and explain why using the reply line and facts). STOCKFISH'S PLANS show what the strongest play looks like: describe a plan only from those moves (which pieces develop where, where the king castles, which pawn moves), in 2 to 4 sentences." : "") }, ...convo, { role: "user", content: question }];
     let txt = "";
     // until the first words arrive: say what's happening (the first answer also loads the model into memory)
     const t0 = Date.now(), wait = setInterval(() => {
@@ -492,7 +537,8 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     if (iWant && fenNow.split(" ")[1] !== me) fen = own ? own.fenBefore : (f.P > 0 ? mainline[f.P - 1]?.fen : fenNow);
     let moves = resolveMoves(q, fen);
     if (!moves.length && fen !== fenNow) { fen = fenNow; moves = resolveMoves(q, fen); }
-    return moves.length ? engineCheck(fen, moves, "the move(s) in the question") : null;
+    if (moves.length) return engineCheck(fen, moves, "the move(s) in the question");
+    return isPlanQ(q) ? planFacts() : null;
   }
   $("aiChips").onclick = ev => { const b = ev.target.closest("button"); if (b) ask(b.textContent, true, false, questionCheck(b.textContent)); };
   $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true, false, questionCheck(q)); };
