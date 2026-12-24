@@ -4720,7 +4720,7 @@ function renderCoach(onMain, d, A, e){
   let html = (onMain ? "" : `<div class="coach-own">Your own line · the game's comment on ${esc(moveLabel(P))}</div>`) + `<div class="coach-top">${b ? `<span class="coach-badge" style="background:${b.bg}">${b.html}</span>` : ""}
     <div><div class="coach-kind">${b ? esc(e?.judgment ? e.judgment.name : b.t.split(":")[0]) : esc(moveLabel(P))}</div>
     <div class="coach-move">${esc(moveLabel(P))} · ${who === "You" ? "your move" : "opponent's move"}${ev ? `<span class="num">${ev}</span>` : ""}</div></div></div><div class="coach-text">`;
-  if(!A) html += `<p class="coach-empty">Run the analysis (right panel) to get comments on every move.</p>`;
+  if(!A) html += `<p class="coach-empty">Comments on every move show up once the analysis has finished.</p>`;
   else if(e?.judgment){
     const bases = [{idx: P-1, fen: mainline[P-1].fen}].concat(onMain ? [{idx: P, fen: mainline[P].fen}] : []);
     html += `<p>${linkMoves(e.judgment.comment, bases)}</p>`;
