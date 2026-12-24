@@ -442,6 +442,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     const moverSide = ((/MOVE BEING DISCUSSED: [^\n]*played by (White|Black)/.exec(factsAll) || [])[1] || "").toLowerCase() || null;
     const ownerOf = sq => { const w = /white: ([^.]*)\./.exec(boardLine || ""), b = /black: ([^.]*)\./.exec(boardLine || "");
       if (w && new RegExp(`\\b${sq}\\b`).test(w[1])) return "white"; if (b && new RegExp(`\\b${sq}\\b`).test(b[1])) return "black"; return null; };
+    // who plays each move in the facts ("15. Bb5 (White)"): a set of sides per move
+    const moveSide = {};
+    for (const m of factsAll.matchAll(/([^\s(),:]+) \((White|Black)\)/g)) { const k = m[1].replace(/[+#]/g, ""); (moveSide[k] ||= new Set()).add(m[2].toLowerCase()); }
     const verdictWord = ((/stockfish's verdict on [^:]+: ([^.(]+)/.exec(low) || [])[1] || "").trim();
     const youAre = (/"you" \(the person you are talking to\) played (white|black)/.exec(low) || [])[1] || null;
     // which squares have pawns now (from "Pieces on the board now: … pawn e4, …")
@@ -474,6 +477,19 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
           const realMate = /it is checkmate|mate in 1 for/.test(low);
           if (/(?:checkmate|\bmate)\s+(?:on|at)\s+[a-h][1-8]|deliver\w*\s+(?:a\s+)?(?:check)?mate|threat\w*\s+(?:to\s+)?(?:deliver\s+)?(?:check)?mate|\bis (?:check)?mate\b|\bwith (?:check)?mate\b/.test(sl) && !realMate) return true;
           for (const m of sl.matchAll(/mate in (\d+)/g)) if (!new RegExp(`mate in ${m[1]}\\b`).test(low)) return true;
+        }
+        // "you can win it with Bb5" when Bb5 is the opponent's move (and the other way round): each move is matched
+        // to the nearest "you" / "your opponent" before it in the sentence
+        if (youAre) {
+          const them = youAre === "white" ? "black" : "white", plain = s0.replace(/\*\*/g, "");
+          const refs = [...plain.matchAll(/\b(your opponent|the opponent|opponent|they|white|black|you|your)\b/gi)].map(m => ({ i: m.index, who: /opponent|they/i.test(m[1]) ? them : /^white$/i.test(m[1]) ? "white" : /^black$/i.test(m[1]) ? "black" : youAre }));
+          for (const m of plain.matchAll(MOVE_RE)) {
+            const mv = clean(m[0]), sides = moveSide[mv]; if (!sides || sides.size !== 1) continue;
+            const before = refs.filter(r => r.i < m.index && m.index - r.i < 60).pop(); if (!before) continue;
+            const between = plain.slice(before.i, m.index);
+            if (/\b(after|against|allows?|lets?|answer(?:ed|s)? by|met by|reply|replies)\b/i.test(between.split(/\b(?:you|your|opponent|they|white|black)\b/i).pop())) continue;   // "after Bb5", "allows Bb5"
+            if (!sides.has(before.who)) return true;
+          }
         }
         // verdict words must match the real verdict for the move being discussed
         if (verdictWord && (!moves.length || moves.includes(discussed))) {
