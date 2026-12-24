@@ -413,6 +413,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       out.push(`  Line ${i + 1}: White: ${d.w.join(", ") || "-"}. Black: ${d.b.join(", ") || "-"}.`); });
     return out.join("\n");
   }
+  // a general chess question (opening theory, rules, ideas) rather than one about the position on the board
+  const isGeneralQ = q => !/\b(this|here|now|current|position|my move|your move|i play|should i|can i|what if|instead|next move|plan from)\b/i.test(q)
+    && /\b(opening|gambit|defen[cs]e|variation|system|attack|game|how do|what is a|what are|explain|rule|en passant|castl\w*|stalemate|endgame|principle|theory)\b/i.test(q);
   const isPlanQ = q => /\b(plan|plans|idea|ideas|strateg\w*|what should (i|white|black)|what (do|does) (i|white|black) (do|play)|next|aim|goal|setup|set up)\b/i.test(q);
 
   // the move you tried yourself on the board (off the game), if that's where you are
@@ -599,19 +602,26 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     }, 1000);
     try {
       const r = await fetch(api("/api/chat"), { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({ model: cfg.model, messages: msgs, stream: true, options: { temperature: 0.15 } }, /qwen3|deepseek-r1|gpt-oss|magistral/i.test(cfg.model) ? { think: false } : {})) });
+        body: JSON.stringify(Object.assign({ model: cfg.model, messages: msgs, stream: true, options: { temperature: 0.15, num_predict: inBubble ? 260 : 500, repeat_penalty: 1.18, repeat_last_n: 256 } }, /qwen3|deepseek-r1|gpt-oss|magistral/i.test(cfg.model) ? { think: false } : {})) });
       if (!r.ok) { const t = await r.text().catch(() => ""); throw new Error(`Ollama answered ${r.status}${r.status === 403 ? ": this site isn't allowed yet (set OLLAMA_ORIGINS, see ⚙)" : r.status === 404 ? `: model "${cfg.model}" isn't installed (ollama pull ${cfg.model})` : ""} ${t.slice(0, 200)}`); }
-      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", looped = false;
+      // a sentence coming back a second time means the model is stuck in a loop: stop it there
+      const isLooping = t => { const seen = new Set(); for (const x of sentences(t).slice(0, -1)) { const k = x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); if (k.length > 12 && seen.has(k)) return true; seen.add(k); } return false; };
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;
+        if (looped) break;
         buf += dec.decode(value, { stream: true });
         let i; while ((i = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
           const j = JSON.parse(line); if (j.error) throw new Error(j.error);
           txt += j.message?.content || ""; out.textContent = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trimStart() || "…";
           $("aiOut").scrollTop = $("aiOut").scrollHeight;
+          if (isLooping(txt)) { looped = true; try { rd.cancel(); } catch (e) {} break; }
         }
       }
+      if (looped) { try { ctl.abort(); } catch (e) {} const end = Math.max(txt.lastIndexOf(". "), txt.lastIndexOf("! "), txt.lastIndexOf("? ")); if (end > 0) txt = txt.slice(0, end + 1); }
+      // never show a sentence twice
+      { const seen = new Set(); txt = sentences(txt).filter(x => { const k = x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); if (seen.has(k)) return false; seen.add(k); return true; }).join(" "); }
       txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
       if (lead) {   // the verdict is the site's line; drop any sentence where the AI re-judges the move
         const parts = sentences(txt);
@@ -619,8 +629,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         txt = kept.join(" ");
       }
       txt = scrub(txt);
-      const vg = dropVague(txt); txt = vg.text;
-      const chk = checkText(txt, factsAll); chk.dropped += vg.dropped;
+      const general = !inBubble && isGeneralQ(question);
+      const vg = general ? { text: txt, dropped: 0 } : dropVague(txt); txt = vg.text;
+      const chk = general ? { text: txt, dropped: 0 } : checkText(txt, factsAll); chk.dropped += vg.dropped;
       if (!chk.text.trim() && inBubble && !lead) chk.text = factsSummary(f);   // nothing solid left: show the move's facts instead
       if (chk.dropped) {
         const v = /Stockfish's verdict on (\S+): ([^.(]+)/.exec(f.text), bm = /Stockfish's better move instead, ([^:\s]+):/.exec(f.text);
@@ -630,12 +641,13 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         txt = [left < 2 ? vlead : "", chk.text].filter(Boolean).join(" ") || (lead ? "" : "The coach's explanation didn't match the position, so it was hidden. Press ↻ to try again or ask a question.");
         out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`;
       }
+      if (!chk.dropped && !lead) out.textContent = txt;   // the cleaned-up answer replaces the raw stream
       if (lead) { txt = (lead + " " + txt).trim(); if (!chk.dropped) out.textContent = txt; else out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`; }
       if (!inBubble) convo.push({ role: "user", content: question }, { role: "assistant", content: txt });
       speak(txt);
       setDot(true);
     } catch (e) {
-      if (e.name === "AbortError") { out.remove(); return; }
+      if (e.name === "AbortError") { if (!inBubble && txt.trim()) { out.textContent = scrub(txt) + " (stopped)"; } else out.remove(); return; }
       out.className = "ai-msg err";
       out.textContent = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? `Can't reach Ollama at ${cfg.url}. Make sure it's running and OLLAMA_ORIGINS includes ${location.origin} (see ⚙).` : (e.message || String(e));
       setDot(false, "error");
@@ -676,7 +688,12 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     return isPlanQ(q) ? planFacts() : null;
   }
   $("aiChips").onclick = ev => { const b = ev.target.closest("button"); if (b) ask(b.textContent, true, false, questionCheck(b.textContent)); };
-  $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true, false, questionCheck(q)); };
+  $("aiForm").onsubmit = ev => {
+    ev.preventDefault();
+    if (busy) { busy.abort(); busy = null; $("aiSend").textContent = "➤"; return; }          // ■ = stop the answer
+    const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true, false, questionCheck(q));
+  };
+  setInterval(() => { const b = $("aiSend"); const want = busy ? "■" : "➤"; if (b.textContent !== want) { b.textContent = want; b.title = busy ? "Stop the answer" : "Send"; } }, 300);
   $("aiGear").onclick = () => { $("aiSet").hidden = !$("aiSet").hidden; if (!$("aiSet").hidden) { $("aiUrl").value = cfg.url; $("aiRate").value = cfg.rate; fillVoices(); check(); } };
   $("aiUrl").onchange = e => { cfg.url = e.target.value.trim() || "http://localhost:11434"; saveCfg(); check(); };
   $("aiModelSel").onchange = e => { cfg.model = e.target.value; saveCfg(); setDot(true); };
