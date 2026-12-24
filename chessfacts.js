@@ -138,7 +138,7 @@
         const hit = T.filter(t => /attacks the (queen|rook|bishop|knight)/.test(t)).map(t => t.replace(/ \(.*\)$/, "")).join(" and ");
         const A = attackers(after, mv.to, opp(side)), D = defenders(after, mv.to);
         if (!A.length || (D.length && A.every(a => VAL[a.piece] >= VAL[mv.piece]))) F.push(`this is a FORK: it gives check and ${hit}; ${SIDE[opp(side)]} has to deal with the check, so the other piece can be lost`);
-        else F.push(`it gives check and ${hit} (a fork), but the ${P} on ${mv.to} can be captured (by the ${A.map(a => NAME[a.piece] + " on " + a.from).join(" or the ")})${D.length ? ", though it is defended" : ""}`);
+        else F.push(`it gives check and ${hit}, but this is NOT a working double attack: the ${P} on ${mv.to} can simply be captured (by the ${A.map(a => NAME[a.piece] + " on " + a.from).join(" or the ")})${D.length ? ", though it is defended, so it becomes a trade" : ""}`);
       }
       // safety afterwards
       const chk = g.in_check() && !g.in_checkmate();
