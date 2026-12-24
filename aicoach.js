@@ -76,6 +76,7 @@
       <label>Speed <input type="range" id="aiRate" min="0.7" max="1.6" step="0.1"></label>
       <div class="ai-row"><button type="button" id="aiTest">Test connection</button><button type="button" id="aiVoiceTest">🔊 Test voice</button></div>
       <p id="aiSetMsg"></p>
+      <p>Coach version: <b id="aiVer"></b></p>
       <p>Runs on your own computer with <b>Ollama</b>. Allow this site once: set the Windows environment variable <code>OLLAMA_ORIGINS</code> to <code>${esc(location.origin)}</code>, then quit and restart Ollama.</p>
     </div>`;
   const $ = id => card.querySelector("#" + id);
@@ -420,6 +421,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
   window.addEventListener("keyup", () => { if (convo.length || $("aiOut").childElementCount) moved(); });
   document.addEventListener("click", ev => { if (ev.target.closest(".mv[data-ply], #nav button, .gp-graph")) setTimeout(moved, 50); });
   setDot(null, cfg.model); paintVoice();
+  $("aiVer").textContent = ((document.currentScript && document.currentScript.src) || [...document.scripts].map(x => x.src).find(x => /aicoach\.js/.test(x)) || "").split("v=")[1] || "?";
   // quietly see whether Ollama is there when a review opens
   let checked = false;
   new MutationObserver(() => { if (!checked && side && side.classList.contains("gm")) { checked = true; check(); } }).observe(side, { attributes: true, attributeFilter: ["class"] });
