@@ -236,7 +236,8 @@
     const before = P > 1 ? A?.evals?.[P - 2] : null;
     // a line of SAN moves starting at ply `from` (0 = White's first move), numbered and with each side named
     const numbered = (list, from) => list.map((m, i) => { const k = from + i, n = Math.floor(k / 2) + 1, w = k % 2 === 0;
-      return `${w ? n + "." : (i === 0 ? n + "..." : "")} ${m} (${w ? "White" : "Black"})`.trim(); }).join(" ");
+      const side = w ? "White" : "Black";
+      return `${w ? n + "." : (i === 0 ? n + "..." : "")} ${m} (${side}, ${side === youAre ? "you" : "your opponent"})`.trim(); }).join(" ");
     // where every piece stands, from a FEN (small models misread FENs)
     const pieces = fen => { const N = { k: "King", q: "Queen", r: "Rook", b: "Bishop", n: "Knight", p: "pawn" }, out = { w: [], b: [] };
       fen.split(" ")[0].split("/").forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; }
@@ -272,6 +273,9 @@
       if (reply && !isTop) one(`The opponent's best reply after ${gSan[P - 1]}, ${reply}`, fa, reply);
       if (reply && !isTop) CF.push(`Stockfish's best continuation after ${gSan[P - 1]}: ${numbered(A.evals[P].variation.split(" ").slice(0, 6), P)}`);
       if (gSan[P] && gSan[P] !== reply && !isTop) one(`What was actually played next, ${gSan[P]}`, fa, gSan[P]);
+      const who = c => c === youAre ? "you" : "your opponent";
+      for (let i = 0; i < CF.length; i++) CF[i] = CF[i].replace(/(^|- )(White|Black) (moves|castles|captures|promotes)/g, (x, a, c, v) => `${a}${c} (${who(c)}) ${v}`);
+      L.push(`WHO IS WHO: you are ${youAre}, your opponent is ${youAre === "White" ? "Black" : "White"}. ${(P % 2 === 0) === (youAre === "White") ? "It is YOUR move now" : "It is your OPPONENT's move now"} (${P % 2 === 0 ? "White" : "Black"} to move).`);
       if (CF.length) L.push(`CHESS FACTS (checked by the rules of chess; these are true):\n${CF.join("\n")}`);
     }
     // the live engine panel, when it has searched this position deeper than the game analysis did
@@ -318,6 +322,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     // the chess facts (and the suggested questions that use them) are only worked out once you stop on a move
     clearTimeout(autoT); autoT = setTimeout(() => {
       if (currentKey() !== key) return;
+      // still analysing and not at this move yet: wait, otherwise the coach guesses without the verdict and lines
+      if (!own && P >= 1) { const A = typeof gAnalysis === "function" ? gAnalysis(curGame) : null;
+        if (!A?.evals || A.evals.length < P || !A.evals[P - 1]) { const d = box.querySelector(".coach-ai"); if (d) d.textContent = "I'll explain this move as soon as the analysis reaches it."; return; } }
       const f = facts(); try { if (!own) chips(f); else $("aiChips").innerHTML = ""; } catch (e) {}
       if (f && !bubble.has(key)) explain();
     }, 450);
@@ -455,7 +462,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       if (w && new RegExp(`\\b${sq}\\b`).test(w[1])) return "white"; if (b && new RegExp(`\\b${sq}\\b`).test(b[1])) return "black"; return null; };
     // who plays each move in the facts ("15. Bb5 (White)"): a set of sides per move
     const moveSide = {};
-    for (const m of factsAll.matchAll(/([^\s(),:]+) \((White|Black)\)/g)) { const k = m[1].replace(/[+#]/g, ""); (moveSide[k] ||= new Set()).add(m[2].toLowerCase()); }
+    for (const m of factsAll.matchAll(/([^\s(),:]+) \((White|Black)(?:,[^)]*)?\)/g)) { const k = m[1].replace(/[+#]/g, ""); (moveSide[k] ||= new Set()).add(m[2].toLowerCase()); }
     const verdictWord = ((/stockfish's verdict on [^:]+: ([^.(]+)/.exec(low) || [])[1] || "").trim();
     const youAre = (/"you" \(the person you are talking to\) played (white|black)/.exec(low) || [])[1] || null;
     // which squares have pawns now (from "Pieces on the board now: … pawn e4, …")
@@ -592,7 +599,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     const m = /The move played, ([^:\n]+):\n((?:\s+-[^\n]*\n?)+)/.exec(f.text); if (!m) return "";
     const lines = m[2].split("\n").map(x => x.replace(/^\s*-\s*/, "").trim()).filter(Boolean)
       .filter(x => !/loose pieces too/.test(x)).slice(0, 3)
-      .map(x => x.replace(/^it /, `**${m[1]}** `).replace(/^(white|black) moves/i, s => s));
+      .map(x => x.replace(/^it /, `**${m[1]}** `).replace(/^(white|black) \(you\) (\w+)s\b/i, "you $2").replace(/^(white|black) \(your opponent\) /i, "your opponent "));
     return lines.map(x => x[0].toUpperCase() + x.slice(1) + (/[.!?)]$/.test(x) ? "" : ".")).join(" ");
   }
 
