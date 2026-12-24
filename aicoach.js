@@ -37,7 +37,7 @@
 #aiCoach .ai-set label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
 #aiCoach .ai-set p{margin:0;color:var(--muted);font-size:12.5px}
 #aiCoach .ai-set code{font-size:12px}
-#gpCoach .coach-ai{margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12);white-space:pre-wrap;font-size:14px;line-height:1.5}
+#gpCoach .coach-ai{margin-top:6px;white-space:pre-wrap;font-size:14px;line-height:1.5}
 #gpCoach .coach-ai b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b6965 !important;margin-bottom:2px}
 #gpCoach .coach-ai.err{color:#b4442f !important}`;
   document.head.appendChild(css);
@@ -45,7 +45,7 @@
   const card = document.createElement("div"); card.id = "aiCoach";
   card.innerHTML = `
     <div class="ai-h"><span class="dot" id="aiDot"></span>🤖 AI coach <small id="aiModel"></small><button id="aiGear" title="Settings">⚙</button></div>
-    <button class="ai-go" id="aiExplain">💡 Explain this move</button>
+    <button class="ai-go" id="aiExplain" title="The coach bubble explains every move by itself; this writes a new explanation">↻ Explain again</button>
     <div class="ai-out" id="aiOut"></div>
     <form class="ai-row" id="aiForm" autocomplete="off"><input id="aiIn" placeholder="Ask about this position…"><button id="aiSend" title="Send">➤</button></form>
     <div class="ai-set" id="aiSet" hidden>
@@ -71,7 +71,10 @@
     if (!r.ok) throw new Error("Ollama answered " + r.status + (r.status === 403 ? " (this site isn't allowed yet: set OLLAMA_ORIGINS, see ⚙)" : ""));
     return ((await r.json()).models || []).map(m => m.name);
   }
-  function setDot(ok, txt) { $("aiDot").className = "dot " + (ok ? "ok" : ok === false ? "bad" : ""); $("aiModel").textContent = txt || cfg.model; }
+  let aiOk = false;
+  function setDot(ok, txt) { if (ok === true && !aiOk) { aiOk = true; refreshCoach(); } else if (ok === false) aiOk = false; $("aiDot").className = "dot " + (ok ? "ok" : ok === false ? "bad" : ""); $("aiModel").textContent = txt || cfg.model; }
+  // redraw the page's coach bubble (it calls our hook below)
+  function refreshCoach() { try { if (typeof setView === "function" && typeof viewIdx === "number" && typeof mode !== "undefined" && mode === "game") setView(viewIdx); } catch (e) {} }
   async function check() {
     try {
       const list = await models();
@@ -121,13 +124,24 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
 
   /* ---------- AI explanation inside the coach bubble ---------- */
   const bubble = new Map();   // position key -> {text, err}
+  // When the AI is connected, the bubble's text is the AI's explanation (the badge/move line on top and your own
+  // note stay); it's written automatically for each move you land on and kept, so stepping back shows it at once.
+  let autoT = 0;
   function paintBubble() {
     const box = document.getElementById("gpCoach"); if (!box) return;
-    const f = facts(); box.querySelector(".coach-ai")?.remove();
-    const b = f && bubble.get(f.key); if (!b) return;
+    box.querySelector(".coach-ai")?.remove();
+    const f = facts(), b = f && bubble.get(f.key);
+    if (!aiOk || !f || f.P < 1 || !box.querySelector(".coach-top")) { if (b && f && f.P >= 1) addAI(box, b); return; }
+    const txt = box.querySelector(".coach-text");
+    if (txt) [...txt.children].forEach(c => { if (!c.classList.contains("coach-note") && !c.classList.contains("coach-own")) c.remove(); });
+    if (b) { addAI(box, b); return; }
+    addAI(box, { text: "…" });
+    clearTimeout(autoT); autoT = setTimeout(() => { const g = facts(); if (g && g.key === f.key && !bubble.has(f.key)) explain(); }, 450);
+  }
+  function addAI(box, b) {
     const d = document.createElement("div"); d.className = "coach-ai" + (b.err ? " err" : "");
-    d.innerHTML = `<b>🤖 AI coach</b>`; d.appendChild(document.createTextNode(b.text));
-    (box.querySelector(".coach-text") || box).appendChild(d);
+    d.appendChild(document.createTextNode(b.text));
+    const t = box.querySelector(".coach-text") || box; t.insertBefore(d, t.querySelector(".coach-note"));
   }
   if (typeof renderCoach === "function") {
     const orig = renderCoach;
@@ -135,16 +149,17 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
   }
 
   /* ---------- conversation ---------- */
-  let convo = [], convoKey = "", busy = null;
+  let convo = [], convoKey = "", busy = null, bBusy = null;
   function add(cls, text) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.textContent = text; $("aiOut").appendChild(d); $("aiOut").scrollTop = $("aiOut").scrollHeight; return d; }
   function resetIfMoved() {
     const f = facts(); if (!f) return null;
-    if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; }
+    if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; if (bBusy) bBusy.abort(); }
     return f;
   }
   async function ask(question, showQ, inBubble) {
     const f = resetIfMoved(); if (!f) return;
-    if (busy) busy.abort();
+    if (!inBubble && busy) busy.abort();
+    if (inBubble && bBusy) bBusy.abort();
     if (showQ) add("you", question);
     // "Explain this move" writes into the coach bubble; typed questions go in this card
     let out;
@@ -154,7 +169,7 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
       paintBubble();
     } else out = add("bot", "…");
     const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text }, ...convo, { role: "user", content: question }];
-    const ctl = new AbortController(); busy = ctl;
+    const ctl = new AbortController(); if (inBubble) bBusy = ctl; else busy = ctl;
     let txt = "";
     // until the first words arrive: say what's happening (the first answer also loads the model into memory)
     const t0 = Date.now(), wait = setInterval(() => {
@@ -178,20 +193,21 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
         }
       }
       txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-      convo.push({ role: "user", content: question }, { role: "assistant", content: txt });
+      if (!inBubble) convo.push({ role: "user", content: question }, { role: "assistant", content: txt });
       setDot(true);
     } catch (e) {
       if (e.name === "AbortError") { out.remove(); return; }
       out.className = "ai-msg err";
       out.textContent = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? `Can't reach Ollama at ${cfg.url}. Make sure it's running and OLLAMA_ORIGINS includes ${location.origin} (see ⚙).` : (e.message || String(e));
       setDot(false, "error");
-    } finally { clearInterval(wait); if (busy === ctl) busy = null; }
+    } finally { clearInterval(wait); if (busy === ctl) busy = null; if (bBusy === ctl) bBusy = null; }
   }
 
-  $("aiExplain").onclick = () => {
+  function explain() {
     const f = facts(); if (!f) return;
     ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What should the student learn from it?" : "Give a short overview of this opening position and the main plans for each side.", false, true);
-  };
+  }
+  $("aiExplain").onclick = () => { const f = facts(); if (f) bubble.delete(f.key); explain(); };
   $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true); };
   $("aiGear").onclick = () => { $("aiSet").hidden = !$("aiSet").hidden; if (!$("aiSet").hidden) { $("aiUrl").value = cfg.url; check(); } };
   $("aiUrl").onchange = e => { cfg.url = e.target.value.trim() || "http://localhost:11434"; saveCfg(); check(); };
