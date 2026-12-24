@@ -6,7 +6,7 @@
  */
 (() => {
   'use strict';
-  const KEY = 'chesslab.boardTheme', PKEY = 'chesslab.pieceSet', V = 25;
+  const KEY = 'chesslab.boardTheme', PKEY = 'chesslab.pieceSet', V = 26;
   const BASE = new URL('chess-lab/pieces/', document.currentScript ? document.currentScript.src : location.href).href;
   const THEMES = [
     { id: 'classic', name: 'Classic Green', l: '#eed5a4', d: '#355a31' },
@@ -30,6 +30,7 @@
     { id: 'classic', name: 'Classic' },   // the site's original pieces
     { id: 'flat', name: 'Flat' },
     { id: 'soft', name: 'Soft', top: '-5%' },    // its images are already placed in the square
+    { id: 'cartoon', name: 'Cartoon' },   // Dede's cartoon set: thick outlines, grey and charcoal
   ];
   const KEYS = ['w', 'b'].flatMap((c) => [...'kqrbnp'].map((p) => c + p));
   const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
