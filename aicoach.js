@@ -317,6 +317,43 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     try { const c = new Chess(a.fen); const m = c.move({ from: b.lm[0], to: b.lm[1], promotion: "q" }); return m ? { fenBefore: a.fen, fen: b.fen, move: m } : null; } catch (e) { return null; }
   }
 
+  /* ---------- fact check on the AI's answer: drop sentences the facts don't back up ---------- */
+  const MOVE_RE = /\b(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?/g;
+  function checkText(txt, factsAll) {
+    const low = factsAll.toLowerCase(), clean = m => m.replace(/[+#]/g, "");
+    const allowed = new Set((factsAll.match(MOVE_RE) || []).map(clean));
+    // the facts listed under each move ("The move played, Qd3:" / "Facts about Ne4:" followed by "- …" lines)
+    const block = {}; let cur = null;
+    for (const line of factsAll.split("\n")) {
+      const h = /(?:,|about|reply) ([^\s:,]+):\s*$/.exec(line.trim());
+      if (h) { cur = clean(h[1]); block[cur] = ""; continue; }
+      if (cur && /^\s*-/.test(line)) block[cur] += line.toLowerCase() + "\n"; else if (!/^\s*-/.test(line)) cur = null;
+    }
+    const lines = low.split("\n");
+    const sents = txt.split(/(?<=[.!?])\s+(?=[A-Z*"])/);
+    let dropped = 0;
+    const keep = sents.filter(s0 => {
+      const s = s0.replace(/\*\*/g, ""), sl = s.toLowerCase(), moves = (s.match(MOVE_RE) || []).map(clean);
+      const bad = (() => {
+        if (moves.some(m => !allowed.has(m))) return true;                                       // a move that isn't in the game or Stockfish's lines
+        const own = moves.map(m => block[m] || "").join("\n");
+        if (/\bdevelop/.test(sl) && moves.length && !/develops a/.test(own)) return true;          // "Ne4 develops…" without the fact
+        if (/\bblock/.test(sl) && !/block/.test(low)) return true;
+        if (/\bpin/.test(sl) && !/\bpins\b/.test(low)) return true;
+        if (/\bfork/.test(sl) && !/fork/.test(low)) return true;
+        if (/\bskewer/.test(sl) && !/skewer/.test(low)) return true;
+        for (const f of sl.match(/\b[a-h]-file/g) || []) if (!low.includes(f)) return true;       // file claims must be in the facts
+        if (/half-open|open file|opens (up )?the|closes the/.test(sl) && !/-file/.test(low)) return true;
+        for (const m of sl.matchAll(/attack\w*\s+(?:the\s+)?(?:\w+\s+)?(?:on\s+)?([a-h][1-8])/g))  // "attacks the rook on f3" must be a listed attack
+          if (!lines.some(l => l.includes(m[1]) && /attack/.test(l))) return true;
+        return false;
+      })();
+      if (bad) dropped++;
+      return !bad;
+    });
+    return { text: keep.join(" ").trim(), dropped };
+  }
+
   /* ---------- conversation ---------- */
   let convo = [], convoKey = "", busy = null, bBusy = null;
   function add(cls, text) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.textContent = text;
@@ -344,6 +381,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     const ctl = new AbortController(); if (inBubble) bBusy = ctl; else busy = ctl;
     let extra = "";
     if (extraP) { out.textContent = "Checking with Stockfish…"; try { extra = await extraP; } catch (e) {} if (ctl.signal.aborted) { out.remove(); return; } out.textContent = "…"; }
+    const factsAll = f.text + (extra ? "\n" + extra : "");
     const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text + (extra ? "\n\n" + extra + "\nThe STOCKFISH CHECK is the truth about these moves: follow its verdict exactly (if it says MISTAKE or BLUNDER, say so plainly and explain why using the reply line and facts)." : "") }, ...convo, { role: "user", content: question }];
     let txt = "";
     // until the first words arrive: say what's happening (the first answer also loads the model into memory)
@@ -354,7 +392,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     }, 1000);
     try {
       const r = await fetch(api("/api/chat"), { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({ model: cfg.model, messages: msgs, stream: true, options: { temperature: 0.4 } }, /qwen3|deepseek-r1|gpt-oss|magistral/i.test(cfg.model) ? { think: false } : {})) });
+        body: JSON.stringify(Object.assign({ model: cfg.model, messages: msgs, stream: true, options: { temperature: 0.15 } }, /qwen3|deepseek-r1|gpt-oss|magistral/i.test(cfg.model) ? { think: false } : {})) });
       if (!r.ok) { const t = await r.text().catch(() => ""); throw new Error(`Ollama answered ${r.status}${r.status === 403 ? ": this site isn't allowed yet (set OLLAMA_ORIGINS, see ⚙)" : r.status === 404 ? `: model "${cfg.model}" isn't installed (ollama pull ${cfg.model})` : ""} ${t.slice(0, 200)}`); }
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
       for (;;) {
@@ -368,6 +406,14 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         }
       }
       txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+      const chk = checkText(txt, factsAll);
+      if (chk.dropped) {
+        const v = /Stockfish's verdict on (\S+): ([^.(]+)/.exec(f.text), bm = /Stockfish's better move instead, ([^:\s]+):/.exec(f.text);
+        const lead = inBubble && v ? `Stockfish rates **${v[1]}** as: ${v[2].trim()}${bm ? `; the better move was **${bm[1]}**` : ""}.` : "";
+        const left = chk.text.split(/(?<=[.!?])\s+/).filter(Boolean).length;
+        txt = [left < 2 ? lead : "", chk.text].filter(Boolean).join(" ") || "The coach's explanation didn't match the position, so it was hidden. Press ↻ to try again or ask a question.";
+        out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`;
+      }
       if (!inBubble) convo.push({ role: "user", content: question }, { role: "assistant", content: txt });
       speak(txt);
       setDot(true);
