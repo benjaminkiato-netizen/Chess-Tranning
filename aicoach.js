@@ -436,6 +436,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     }
     const lines = low.split("\n");
     const discussed = ((/MOVE BEING DISCUSSED: \d+\.+ ?([^\s,]+)/.exec(factsAll) || [])[1] || "").replace(/[+#]/g, "") || null;
+    const moverSide = ((/MOVE BEING DISCUSSED: [^\n]*played by (White|Black)/.exec(factsAll) || [])[1] || "").toLowerCase() || null;
+    const ownerOf = sq => { const w = /white: ([^.]*)\./.exec(boardLine || ""), b = /black: ([^.]*)\./.exec(boardLine || "");
+      if (w && new RegExp(`\\b${sq}\\b`).test(w[1])) return "white"; if (b && new RegExp(`\\b${sq}\\b`).test(b[1])) return "black"; return null; };
     const verdictWord = ((/stockfish's verdict on [^:]+: ([^.(]+)/.exec(low) || [])[1] || "").trim();
     const youAre = (/"you" \(the person you are talking to\) played (white|black)/.exec(low) || [])[1] || null;
     // which squares have pawns now (from "Pieces on the board now: … pawn e4, …")
@@ -455,6 +458,13 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         const own = moves.map(m => block[m] || "").join("\n");
         if (/\bdevelop/.test(sl) && moves.length && !/develops a/.test(own)) return true;          // "Ne4 develops…" without the fact
         if (/\bblock/.test(sl) && !/block/.test(low)) return true;
+        // "attacks/pressures the knight on e4" when that knight belongs to the side making the move
+        if (moverSide && /(attack|pressure|target|threat|hits?\b)/.test(sl)) {
+          for (const m of sl.matchAll(/\b(king|queen|rook|bishop|knight|pawn) on ([a-h][1-8])\b/g)) {
+            const owner = ownerOf(m[2]);
+            if (owner && owner === moverSide && moves.length <= 1 && (!moves.length || moves[0] === discussed)) return true;
+          }
+        }
         // verdict words must match the real verdict for the move being discussed
         if (verdictWord && (!moves.length || moves.includes(discussed))) {
           const saysGood = /\b(best move|good move|excellent|strong move|great move|brilliant|fine move|top choice|correct move)\b/.test(sl) && !/\b(not|wasn't|isn't|instead)\b/.test(sl);
@@ -504,7 +514,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         }
         if (/half-open|open file|opens (up )?the|closes the/.test(sl) && !/-file/.test(low)) return true;
         // "Ne4 attacks the rook on f3": the attack must be listed under that move's facts (or, with no move named, somewhere)
-        for (const m of sl.matchAll(/attack\w*\s+(?:(?:the|white's|black's|your|my|their|his|her|its|an?)\s+)?(?:\w+\s+)?(?:on\s+)?([a-h][1-8])/g)) {
+        for (const m of sl.matchAll(/(?:attack\w*|pressure (?:on|against)|puts? pressure on|target\w*|hits?|threaten\w*|goes? after|eyes)\s+(?:(?:the|white's|black's|your|my|their|his|her|its|an?)\s+)?(?:\w+\s+)?(?:on\s+)?([a-h][1-8])/g)) {
           const sq = m[1], hit = l => new RegExp(`attacks the \\w+ on ${sq}|on ${sq} is attacked|attacked by[^;]*on ${sq}`).test(l);
           const own = l => /-\s+(the \w+ on [a-h][1-8] |it |this is a fork)/.test(l) && new RegExp(`attacks the \\w+ on ${sq}`).test(l) && !/loose pieces|is attacked by/.test(l);
           if (moves.length ? !moves.some(mv => (block[mv] || "").split("\n").some(own)) : !lines.some(hit)) return true;
@@ -534,7 +544,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
   }
 
   // filler that sounds like chess but says nothing about this move: dropped unless the sentence names a square
-  const VAGUE = /piece activity|improv\w* (?:the |its |your |their |his |her )?(?:position|activity|coordination|pieces?\b)|challeng\w* (?:\w+ )?cent(?:er|re)|control(?:s|ling)? (?:of )?the cent(?:er|re)|further action|key squares|strong (?:position|middle ?game)|more active|(?:gives?|giving) (?:you|white|black|them|him|her)? ?(?:a |more )?(?:initiative|control|options|flexibility)|creat\w* (?:threats|pressure|tension|chances)|solid move|is the best move because|maintains? (?:the )?balance|stays? flexible|good structure|keeps? (?:the )?(?:tension|pressure)/i;
+  const VAGUE = /\b\w+'s activity|\bactivity of (?:the|its|your)|piece activity|improv\w* (?:the |its |your |their |his |her )?(?:position|activity|coordination|pieces?\b)|challeng\w* (?:\w+ )?cent(?:er|re)|control(?:s|ling)? (?:of )?the cent(?:er|re)|further action|key squares|strong (?:position|middle ?game)|more active|(?:gives?|giving) (?:you|white|black|them|him|her)? ?(?:a |more )?(?:initiative|control|options|flexibility)|creat\w* (?:threats|pressure|tension|chances)|solid move|is the best move because|maintains? (?:the )?balance|stays? flexible|good structure|keeps? (?:the )?(?:tension|pressure)/i;
   function dropVague(t) {
     let n = 0;
     const keep = sentences(t).filter(x => { const v = VAGUE.test(x) && !/\b[a-h][1-8]\b/.test(x.replace(/\*\*[^*]+\*\*/g, "")); if (v) n++; return !v; });
