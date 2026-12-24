@@ -36,7 +36,10 @@
 #aiCoach .ai-set[hidden]{display:none}
 #aiCoach .ai-set label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
 #aiCoach .ai-set p{margin:0;color:var(--muted);font-size:12.5px}
-#aiCoach .ai-set code{font-size:12px}`;
+#aiCoach .ai-set code{font-size:12px}
+#gpCoach .coach-ai{margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12);white-space:pre-wrap;font-size:14px;line-height:1.5}
+#gpCoach .coach-ai b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b6965 !important;margin-bottom:2px}
+#gpCoach .coach-ai.err{color:#b4442f !important}`;
   document.head.appendChild(css);
 
   const card = document.createElement("div"); card.id = "aiCoach";
@@ -116,6 +119,21 @@
   const SYSTEM = `You are a friendly, clear chess coach for a club player rated about 1500. Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 6 sentences) unless asked for more.
 Only use the facts you are given about this game and Stockfish's lines. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
 
+  /* ---------- AI explanation inside the coach bubble ---------- */
+  const bubble = new Map();   // position key -> {text, err}
+  function paintBubble() {
+    const box = document.getElementById("gpCoach"); if (!box) return;
+    const f = facts(); box.querySelector(".coach-ai")?.remove();
+    const b = f && bubble.get(f.key); if (!b) return;
+    const d = document.createElement("div"); d.className = "coach-ai" + (b.err ? " err" : "");
+    d.innerHTML = `<b>🤖 AI coach</b>`; d.appendChild(document.createTextNode(b.text));
+    (box.querySelector(".coach-text") || box).appendChild(d);
+  }
+  if (typeof renderCoach === "function") {
+    const orig = renderCoach;
+    renderCoach = function () { const r = orig.apply(this, arguments); try { paintBubble(); } catch (e) {} return r; };
+  }
+
   /* ---------- conversation ---------- */
   let convo = [], convoKey = "", busy = null;
   function add(cls, text) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.textContent = text; $("aiOut").appendChild(d); $("aiOut").scrollTop = $("aiOut").scrollHeight; return d; }
@@ -124,11 +142,17 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
     if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; }
     return f;
   }
-  async function ask(question, showQ) {
+  async function ask(question, showQ, inBubble) {
     const f = resetIfMoved(); if (!f) return;
     if (busy) busy.abort();
     if (showQ) add("you", question);
-    const out = add("bot", "…");
+    // "Explain this move" writes into the coach bubble; typed questions go in this card
+    let out;
+    if (inBubble) {
+      const rec = { text: "…" }; bubble.set(f.key, rec);
+      out = { set textContent(v) { rec.text = v; paintBubble(); }, get textContent() { return rec.text; }, remove() { bubble.delete(f.key); paintBubble(); }, set className(v) { rec.err = /err/.test(v); paintBubble(); } };
+      paintBubble();
+    } else out = add("bot", "…");
     const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text }, ...convo, { role: "user", content: question }];
     const ctl = new AbortController(); busy = ctl;
     let txt = "";
@@ -166,7 +190,7 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
 
   $("aiExplain").onclick = () => {
     const f = facts(); if (!f) return;
-    ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What should the student learn from it?" : "Give a short overview of this opening position and the main plans for each side.", false);
+    ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What should the student learn from it?" : "Give a short overview of this opening position and the main plans for each side.", false, true);
   };
   $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true); };
   $("aiGear").onclick = () => { $("aiSet").hidden = !$("aiSet").hidden; if (!$("aiSet").hidden) { $("aiUrl").value = cfg.url; check(); } };
