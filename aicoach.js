@@ -65,14 +65,16 @@
 
   const card = document.createElement("div"); card.id = "aiCoach";
   card.innerHTML = `
-    <div class="ai-h"><span class="dot" id="aiDot"></span><span class="ai-title">Coach</span><small id="aiModel"></small><button id="aiExplain" title="Write a new explanation for this move">↻</button><button id="aiGear" title="Settings">⚙</button></div>
+    <div class="ai-h"><span class="dot" id="aiDot"></span><span class="ai-title">Coach</span><small id="aiModel"></small><button id="aiVoice" title="Read explanations aloud">🔇</button><button id="aiExplain" title="Write a new explanation for this move">↻</button><button id="aiGear" title="Settings">⚙</button></div>
     <div class="ai-chips" id="aiChips"></div>
     <div class="ai-out" id="aiOut"></div>
     <form class="ai-row" id="aiForm" autocomplete="off"><input id="aiIn" placeholder="Ask about this position…"><button id="aiSend" title="Send">➤</button></form>
     <div class="ai-set" id="aiSet" hidden>
       <label>Ollama address<input id="aiUrl"></label>
       <label>Model<select id="aiModelSel"></select></label>
-      <div class="ai-row"><button type="button" id="aiTest">Test connection</button></div>
+      <label>Voice<select id="aiVoiceSel"></select></label>
+      <label>Speed <input type="range" id="aiRate" min="0.7" max="1.6" step="0.1"></label>
+      <div class="ai-row"><button type="button" id="aiTest">Test connection</button><button type="button" id="aiVoiceTest">🔊 Test voice</button></div>
       <p id="aiSetMsg"></p>
       <p>Runs on your own computer with <b>Ollama</b>. Allow this site once: set the Windows environment variable <code>OLLAMA_ORIGINS</code> to <code>${esc(location.origin)}</code>, then quit and restart Ollama.</p>
     </div>`;
@@ -82,6 +84,36 @@
   const gco = document.getElementById("gcoach");
   (gco || document.querySelector("#drill .side")).appendChild(card);
   const side = document.querySelector("#drill .side");
+
+  /* ---------- voice: the browser's own text-to-speech (free, works offline) ---------- */
+  const TTS = window.speechSynthesis;
+  if (cfg.voiceOn === undefined) cfg.voiceOn = false;
+  if (!cfg.rate) cfg.rate = 1.05;
+  const voices = () => (TTS ? TTS.getVoices() : []).filter(v => /^en/i.test(v.lang));
+  function pickVoice() {
+    const V = voices(); if (!V.length) return null;
+    return V.find(v => v.name === cfg.voice) || V.find(v => /natural|online/i.test(v.name) && /en-US/i.test(v.lang)) || V.find(v => /en-US/i.test(v.lang)) || V[0];
+  }
+  function fillVoices() {
+    const sel = $("aiVoiceSel"), V = voices(), cur = pickVoice();
+    sel.innerHTML = V.map(v => `<option${cur && v.name === cur.name ? " selected" : ""}>${esc(v.name)}</option>`).join("") || "<option>No voices found</option>";
+  }
+  if (TTS) TTS.onvoiceschanged = fillVoices;
+  // chess notation read naturally: "Nf3" -> "knight f3", "exd5" -> "e takes d5", "O-O" -> "castles"
+  const PIECE = { K: "king", Q: "queen", R: "rook", B: "bishop", N: "knight" };
+  const speakable = t => t.replace(/\*+/g, "")
+    .replace(/\bO-O-O\b/g, "castles queenside").replace(/\bO-O\b/g, "castles")
+    .replace(/\b([KQRBN])([a-h]?[1-8]?)(x?)([a-h][1-8])(=[QRBN])?([+#]?)/g, (m, p, d, x, sq, pr, ck) => `${PIECE[p]}${d ? " " + d : ""}${x ? " takes" : ""} ${sq}${ck === "+" ? ", check" : ck === "#" ? ", checkmate" : ""}`)
+    .replace(/\b([a-h])x([a-h][1-8])(=([QRBN]))?([+#]?)/g, (m, f, sq, pr, p, ck) => `${f} takes ${sq}${p ? " promoting to " + PIECE[p] : ""}${ck === "+" ? ", check" : ""}`)
+    .replace(/(\d+)\.\.\./g, "move $1 for black,").replace(/\+(\d)/g, "plus $1").replace(/(\s)-(\d)/g, "$1minus $2");
+  function speak(t) {
+    if (!TTS || !cfg.voiceOn || !t) return;
+    TTS.cancel();
+    const u = new SpeechSynthesisUtterance(speakable(t)); const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = cfg.rate; TTS.speak(u);
+  }
+  const hush = () => { if (TTS) TTS.cancel(); };
+  function paintVoice() { $("aiVoice").textContent = cfg.voiceOn ? "🔊" : "🔇"; $("aiVoice").title = cfg.voiceOn ? "Voice on: click to mute" : "Read explanations aloud"; }
 
   /* ---------- talking to Ollama ---------- */
   const api = p => cfg.url.replace(/\/+$/, "") + p;
@@ -184,7 +216,7 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
     if (cls === "bot") Object.defineProperty(d, "textContent", { set(v) { d.innerHTML = md(v); }, get() { return d.innerText; } }); $("aiOut").appendChild(d); $("aiOut").scrollTop = $("aiOut").scrollHeight; return d; }
   function resetIfMoved() {
     const f = facts(); if (!f) return null;
-    if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; if (bBusy) bBusy.abort(); }
+    if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; if (bBusy) bBusy.abort(); hush(); }
     return f;
   }
   async function ask(question, showQ, inBubble) {
@@ -225,6 +257,7 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
       }
       txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
       if (!inBubble) convo.push({ role: "user", content: question }, { role: "assistant", content: txt });
+      speak(txt);
       setDot(true);
     } catch (e) {
       if (e.name === "AbortError") { out.remove(); return; }
@@ -239,16 +272,24 @@ Only use the facts you are given about this game and Stockfish's lines. Do not i
     ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What should the student learn from it?" : "Give a short overview of this opening position and the main plans for each side.", false, true);
   }
   $("aiExplain").onclick = () => { const f = facts(); if (f) bubble.delete(f.key); explain(); };
+  $("aiVoice").onclick = () => {
+    if (!TTS) { alert("This browser has no built-in voice."); return; }
+    cfg.voiceOn = !cfg.voiceOn; saveCfg(); paintVoice();
+    if (cfg.voiceOn) { const f = facts(), b = f && bubble.get(f.key); if (b && !b.err && b.text !== "…") speak(b.text); } else hush();
+  };
+  $("aiVoiceSel").onchange = e => { cfg.voice = e.target.value; saveCfg(); };
+  $("aiRate").oninput = e => { cfg.rate = +e.target.value; saveCfg(); };
+  $("aiVoiceTest").onclick = () => { const on = cfg.voiceOn; cfg.voiceOn = true; speak("White plays knight f3, attacking the pawn on e5 and getting ready to castle."); cfg.voiceOn = on; };
   $("aiChips").onclick = ev => { const b = ev.target.closest("button"); if (b) ask(b.textContent, true); };
   $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true); };
-  $("aiGear").onclick = () => { $("aiSet").hidden = !$("aiSet").hidden; if (!$("aiSet").hidden) { $("aiUrl").value = cfg.url; check(); } };
+  $("aiGear").onclick = () => { $("aiSet").hidden = !$("aiSet").hidden; if (!$("aiSet").hidden) { $("aiUrl").value = cfg.url; $("aiRate").value = cfg.rate; fillVoices(); check(); } };
   $("aiUrl").onchange = e => { cfg.url = e.target.value.trim() || "http://localhost:11434"; saveCfg(); check(); };
   $("aiModelSel").onchange = e => { cfg.model = e.target.value; saveCfg(); setDot(true); };
   $("aiTest").onclick = () => check();
   // moving to another move clears the old conversation
   window.addEventListener("keyup", () => { if (convo.length || $("aiOut").childElementCount) { const f = facts(); if (f && f.key !== convoKey && !busy) { convo = []; $("aiOut").innerHTML = ""; convoKey = f.key; } } });
   document.addEventListener("click", ev => { if (ev.target.closest(".mv[data-ply], #nav button, .gp-graph")) setTimeout(() => { const f = facts(); if (f && f.key !== convoKey && !busy) { convo = []; $("aiOut").innerHTML = ""; convoKey = f.key; } }, 50); });
-  setDot(null, cfg.model);
+  setDot(null, cfg.model); paintVoice();
   // quietly see whether Ollama is there when a review opens
   let checked = false;
   new MutationObserver(() => { if (!checked && side && side.classList.contains("gm")) { checked = true; check(); } }).observe(side, { attributes: true, attributeFilter: ["class"] });
