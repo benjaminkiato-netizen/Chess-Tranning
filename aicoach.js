@@ -229,7 +229,7 @@
   }
   const SYSTEM = `You are a friendly, clear chess coach talking directly to a club player rated about 1500. Call them "you" and the other player "your opponent"; never say "the student" or "the user". Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
 Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead.
-Build your explanation from the CHESS FACTS. Don't claim anything about a move that isn't in them: don't call a move "developing", "attacking", "a threat" or "a pin" unless the facts say so, don't say a file is opened, closed or half-open and don't talk about pawn structure unless the facts say so, and never describe moves from "Moves so far" as if they are still to come. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Never say the game is over or already won unless it is checkmate; a forced mate or a big advantage still has to be played out ("White is winning" / "White has a forced mate"). Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
+Build your explanation from the CHESS FACTS. Don't claim anything about a move that isn't in them: don't call a move "developing", "attacking", "a threat" or "a pin" unless the facts say so, don't say a file is opened, closed or half-open and don't talk about pawn structure unless the facts say so, and never describe moves from "Moves so far" as if they are still to come. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Speak as the coach in your own voice: never mention Stockfish, "the engine" or "the computer", and never quote evaluation numbers (like +0.3 or -2.5); say "White is better", "Black is winning", "this loses a piece" instead. Never say the game is over or already won unless it is checkmate; a forced mate or a big advantage still has to be played out ("White is winning" / "White has a forced mate"). Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
 
   /* ---------- AI explanation inside the coach bubble ---------- */
   const bubble = new Map();   // position key -> {text, err}
@@ -317,7 +317,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       const verdict = mv.san === bestSan || drop < 0.3 ? "about as good as the best move (a fine move)" : drop < 1 ? "a little worse than the best move" : drop < 2.5 ? "clearly worse: a MISTAKE" : `a BLUNDER: ${side} loses a lot`;
       out.push(`If ${side} plays ${mv.san}: the evaluation becomes ${pawns(r.cp, r.mate, fa.split(" ")[1])} (it was ${pawns(base.cp, base.mate, stm)}). Verdict: ${verdict}.`);
       const short = mv.san === bestSan || drop < 0.3 ? "about as good as the best move" : drop < 1 ? "a little worse than the best move" : drop < 2.5 ? "a mistake" : "a blunder";
-      engineCheck.lead = `Stockfish: **${mv.san}** is ${short} (evaluation ${pawns(base.cp, base.mate, stm)} → ${pawns(r.cp, r.mate, fa.split(" ")[1])}${mv.san !== bestSan && bestSan ? `; the best move was **${bestSan}**` : ""}).`;
+      engineCheck.lead = `**${mv.san}** is ${short}${mv.san !== bestSan && bestSan && short !== "about as good as the best move" ? `; **${bestSan}** was better` : ""}.`;
       const line = sanLine(fa, r.pv, 6); if (line.length) out.push(`  ${other}'s best answer and the likely continuation: ${num(line, fa)}`);
       try { const f1 = ChessFacts.move(fenBefore, mv.san); if (f1) out.push(`  Facts about ${mv.san}:\n    - ${f1.facts.join("\n    - ")}`); } catch (e) {}
       try { if (line[0]) { const f2 = ChessFacts.move(fa, line[0]); if (f2) out.push(`  Facts about ${other}'s reply ${line[0]}:\n    - ${f2.facts.join("\n    - ")}`); } } catch (e) {}
@@ -448,6 +448,22 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     return { text: keep.join(" ").trim(), dropped };
   }
 
+  // no "Stockfish says…" and no evaluation numbers in what the player reads or hears
+  function scrub(t) {
+    t = t.replace(/\s*\((?:eval(?:uation)?:?\s*)?[+\-−]?\d+\.\d+(?:\s*(?:→|->|to)\s*[+\-−]?\d+\.\d+)?\)/gi, "")     // "(+0.30 → -0.20)"
+      .replace(/,?\s*\b(?:with|at) an? (?:evaluation|eval|score) of\s+[+\-−]?\d+\.\d+/gi, "")                     // "with an evaluation of +2.47"
+      .replace(/\b(?:according to|per) (?:stockfish|the engine)\s*,?\s*/gi, "")
+      .replace(/\b(?:stockfish|the engine) (?:suggests|recommends|prefers)(?: that)?\s*/gi, "the best idea is that ")
+      .replace(/\b(?:stockfish|the engine) (?:says|thinks|shows)(?: that)?\s*/gi, "")
+      .replace(/\bstockfish's\s+/gi, "the ").replace(/\bthe engine's\s+/gi, "the ")
+      .replace(/\bstockfish\b/gi, "the best line");
+    const parts = t.split(/(?<=[.!?])\s+(?=[A-Za-z*"])/);
+    return parts
+      .filter(x => !/\b(evaluation|eval)\b[^.]*[+\-−]?\d+\.\d|[+\-−]?\d+\.\d+\s*(→|->|to)\s*[+\-−]?\d+\.\d+/i.test(x))   // pure numbers talk
+      .map(x => x.replace(/^(\**)([a-z])/, (m, b, c) => b + c.toUpperCase()))                                   // capital letter at the start
+      .join(" ").replace(/\s{2,}/g, " ").trim();
+  }
+
   /* ---------- conversation ---------- */
   let convo = [], convoKey = "", busy = null, bBusy = null;
   function add(cls, text) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.textContent = text;
@@ -507,10 +523,12 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         const kept = parts.filter(x => !/\b(best move|as good as|worse than|better than|was better|fine move|good move|bad move|mistake|blunder|inaccura\w*|strong move|weak move)\b/i.test(x.replace(/\*\*/g, "")));
         txt = kept.join(" ");
       }
+      txt = scrub(txt);
       const chk = checkText(txt, factsAll);
       if (chk.dropped) {
         const v = /Stockfish's verdict on (\S+): ([^.(]+)/.exec(f.text), bm = /Stockfish's better move instead, ([^:\s]+):/.exec(f.text);
-        const vlead = inBubble && v && !lead ? `Stockfish rates **${v[1]}** as: ${v[2].trim()}${bm ? `; the better move was **${bm[1]}**` : ""}.` : "";
+        const vword = v ? v[2].trim().replace(/ \(.*$/, "").toLowerCase() : "";
+        const vlead = inBubble && v && !lead ? `**${v[1]}** ${/^best/.test(vword) ? "is the best move" : /^brilliant/.test(vword) ? "is brilliant" : /^only/.test(vword) ? "is the only move" : /^good/.test(vword) ? "is a good move" : /^ok/.test(vword) ? "is an OK move" : "was " + (/^[aeiou]/.test(vword) ? "an " : "a ") + vword}${bm ? `; **${bm[1]}** was better` : ""}.` : "";
         const left = chk.text.split(/(?<=[.!?])\s+/).filter(Boolean).length;
         txt = [left < 2 ? vlead : "", chk.text].filter(Boolean).join(" ") || (lead ? "" : "The coach's explanation didn't match the position, so it was hidden. Press ↻ to try again or ask a question.");
         out.textContent = txt + `\n\n(fact check: removed ${chk.dropped} sentence${chk.dropped > 1 ? "s" : ""} that the position didn't back up)`;
