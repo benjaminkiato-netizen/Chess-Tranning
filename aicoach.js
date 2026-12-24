@@ -89,7 +89,7 @@
   // split into sentences without breaking move numbers ("29... Ne4", "30. Rf4") or "e.g."
   const WJ = "\u2060";
   function sentences(t) {
-    const prot = String(t).replace(/\b(\d+)\.(\.\.)?\s+(?=\**(?:O-O|[KQRBN]?[a-h]?x?[a-h]?[1-8]?))/g, (m, n, d) => `${n}.${d || ""}${WJ}`).replace(/\b(e\.g|i\.e|vs)\.\s/gi, m => m.trimEnd() + WJ);
+    const prot = String(t).replace(/\b(\d+)\.(\.\.)?\s+(?=\**(?:O-O|[KQRBN][a-h1-8x]|[a-h][1-8x]))/g, (m, n, d) => `${n}.${d || ""}${WJ}`).replace(/\b(e\.g|i\.e|vs)\.\s/gi, m => m.trimEnd() + WJ);
     return prot.split(/(?<=[.!?])\s+(?=[A-Za-z*"(])/).map(x => x.split(WJ).join(" ").trim()).filter(Boolean);
   }
 
@@ -467,6 +467,13 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
             const owner = ownerOf(m[2]);
             if (owner && owner === moverSide && moves.length <= 1 && (!moves.length || moves[0] === discussed)) return true;
           }
+        }
+        // mate claims: "checkmate on d8", "delivers mate", "threatens mate" need a real mate (or mate in 1) in the facts;
+        // "mate in N" needs that N in the facts
+        if (/checkmat|\bmate\b/.test(sl)) {
+          const realMate = /it is checkmate|mate in 1 for/.test(low);
+          if (/(?:checkmate|\bmate)\s+(?:on|at)\s+[a-h][1-8]|deliver\w*\s+(?:a\s+)?(?:check)?mate|threat\w*\s+(?:to\s+)?(?:deliver\s+)?(?:check)?mate|\bis (?:check)?mate\b|\bwith (?:check)?mate\b/.test(sl) && !realMate) return true;
+          for (const m of sl.matchAll(/mate in (\d+)/g)) if (!new RegExp(`mate in ${m[1]}\\b`).test(low)) return true;
         }
         // verdict words must match the real verdict for the move being discussed
         if (verdictWord && (!moves.length || moves.includes(discussed))) {
