@@ -142,7 +142,26 @@
   }
 
   /* ---------- what the model is told about the position (facts only) ---------- */
+  // facts are worked out once per position (and again only when the analysis changes); everything else reuses them
+  const memo = new Map();
+  function currentKey() {
+    if (typeof curGame === "undefined" || !curGame || typeof mainline === "undefined" || !mainline) return null;
+    const P = Math.max(0, typeof gPly === "number" && gPly >= 0 ? gPly : (typeof viewIdx === "number" ? viewIdx : 0));
+    const fenNow = (typeof positions !== "undefined" && positions[viewIdx]) ? positions[viewIdx].fen : mainline[P]?.fen;
+    return `${curGame.id}|${P}|${fenNow}`;
+  }
   function facts() {
+    if (typeof curGame === "undefined" || !curGame || typeof mainline === "undefined" || !mainline) return null;
+    const P = Math.max(0, typeof gPly === "number" && gPly >= 0 ? gPly : (typeof viewIdx === "number" ? viewIdx : 0));
+    const fenNow = (typeof positions !== "undefined" && positions[viewIdx]) ? positions[viewIdx].fen : mainline[P]?.fen;
+    const A = typeof gAnalysis === "function" ? gAnalysis(curGame) : null;
+    const mk = `${curGame.id}|${P}|${fenNow}|${A?.evals?.length || 0}|${A?.cls ? A.cls.length : 0}`;
+    if (memo.has(mk)) return memo.get(mk);
+    const f = buildFacts();
+    if (memo.size > 300) memo.clear();
+    memo.set(mk, f); return f;
+  }
+  function buildFacts() {
     if (typeof curGame === "undefined" || !curGame || typeof mainline === "undefined" || !mainline) return null;
     const P = Math.max(0, typeof gPly === "number" && gPly >= 0 ? gPly : (typeof viewIdx === "number" ? viewIdx : 0));
     const fenNow = (typeof positions !== "undefined" && positions[viewIdx]) ? positions[viewIdx].fen : mainline[P]?.fen;
@@ -216,15 +235,18 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
   function paintBubble() {
     const box = document.getElementById("gpCoach"); if (!box) return;
     if (gco) gco.classList.toggle("ai-on", aiOk);
-    try { chips(facts()); } catch (e) {}
     box.querySelector(".coach-ai")?.remove();
-    const f = facts(), b = f && bubble.get(f.key);
-    if (!aiOk || !f || f.P < 1 || !box.querySelector(".coach-top")) { if (b && f && f.P >= 1) addAI(box, b); return; }
+    const key = currentKey(), P = typeof gPly === "number" ? gPly : 0, b = key && bubble.get(key);
+    if (!aiOk || !key || P < 1 || !box.querySelector(".coach-top")) { if (b && P >= 1) addAI(box, b); if (P < 1) $("aiChips").innerHTML = ""; return; }
     const txt = box.querySelector(".coach-text");
     if (txt) [...txt.children].forEach(c => { if (!c.classList.contains("coach-note") && !c.classList.contains("coach-own")) c.remove(); });
-    if (b) { addAI(box, b); return; }
-    addAI(box, { text: "…" });
-    clearTimeout(autoT); autoT = setTimeout(() => { const g = facts(); if (g && g.key === f.key && !bubble.has(f.key)) explain(); }, 450);
+    addAI(box, b || { text: "…" });
+    // the chess facts (and the suggested questions that use them) are only worked out once you stop on a move
+    clearTimeout(autoT); autoT = setTimeout(() => {
+      if (currentKey() !== key) return;
+      const f = facts(); try { chips(f); } catch (e) {}
+      if (f && !bubble.has(key)) explain();
+    }, 450);
   }
   const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   function addAI(box, b) {
@@ -255,7 +277,10 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     let out;
     if (inBubble) {
       const rec = { text: "…" }; bubble.set(f.key, rec);
-      out = { set textContent(v) { rec.text = v; paintBubble(); }, get textContent() { return rec.text; }, remove() { bubble.delete(f.key); paintBubble(); }, set className(v) { rec.err = /err/.test(v); paintBubble(); } };
+      let raf = 0;
+      const quick = () => { raf = 0; const el = document.querySelector("#gpCoach .coach-ai"); const g = currentKey();
+        if (el && g === f.key) el.innerHTML = md(rec.text); else if (g === f.key) paintBubble(); };
+      out = { set textContent(v) { rec.text = v; if (!raf) raf = requestAnimationFrame(quick); }, get textContent() { return rec.text; }, remove() { bubble.delete(f.key); paintBubble(); }, set className(v) { rec.err = /err/.test(v); paintBubble(); } };
       paintBubble();
     } else out = add("bot", "…");
     const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text }, ...convo, { role: "user", content: question }];
@@ -318,8 +343,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
   $("aiModelSel").onchange = e => { cfg.model = e.target.value; saveCfg(); setDot(true); };
   $("aiTest").onclick = () => check();
   // moving to another move clears the old conversation
-  window.addEventListener("keyup", () => { if (convo.length || $("aiOut").childElementCount) { const f = facts(); if (f && f.key !== convoKey && !busy) { convo = []; $("aiOut").innerHTML = ""; convoKey = f.key; } } });
-  document.addEventListener("click", ev => { if (ev.target.closest(".mv[data-ply], #nav button, .gp-graph")) setTimeout(() => { const f = facts(); if (f && f.key !== convoKey && !busy) { convo = []; $("aiOut").innerHTML = ""; convoKey = f.key; } }, 50); });
+  const moved = () => { const k = currentKey(); if (k && k !== convoKey && !busy) { convo = []; $("aiOut").innerHTML = ""; convoKey = k; hush(); } };
+  window.addEventListener("keyup", () => { if (convo.length || $("aiOut").childElementCount) moved(); });
+  document.addEventListener("click", ev => { if (ev.target.closest(".mv[data-ply], #nav button, .gp-graph")) setTimeout(moved, 50); });
   setDot(null, cfg.model); paintVoice();
   // quietly see whether Ollama is there when a review opens
   let checked = false;
