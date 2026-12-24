@@ -236,15 +236,16 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     const box = document.getElementById("gpCoach"); if (!box) return;
     if (gco) gco.classList.toggle("ai-on", aiOk);
     box.querySelector(".coach-ai")?.remove();
-    const key = currentKey(), P = typeof gPly === "number" ? gPly : 0, b = key && bubble.get(key);
-    if (!aiOk || !key || P < 1 || !box.querySelector(".coach-top")) { if (b && P >= 1) addAI(box, b); if (P < 1) $("aiChips").innerHTML = ""; return; }
+    const key = currentKey(), P = typeof gPly === "number" ? gPly : 0, b = key && bubble.get(key), own = P < 0 && ownMove();
+    if (own && aiOk) { box.innerHTML = `<div class="coach-text"></div>`; }
+    if (!aiOk || !key || (P < 1 && !own) || (!own && !box.querySelector(".coach-top"))) { if (b && P >= 1) addAI(box, b); if (P < 1) $("aiChips").innerHTML = ""; return; }
     const txt = box.querySelector(".coach-text");
     if (txt) [...txt.children].forEach(c => { if (!c.classList.contains("coach-note") && !c.classList.contains("coach-own")) c.remove(); });
     addAI(box, b || { text: "…" });
     // the chess facts (and the suggested questions that use them) are only worked out once you stop on a move
     clearTimeout(autoT); autoT = setTimeout(() => {
       if (currentKey() !== key) return;
-      const f = facts(); try { chips(f); } catch (e) {}
+      const f = facts(); try { if (!own) chips(f); else $("aiChips").innerHTML = ""; } catch (e) {}
       if (f && !bubble.has(key)) explain();
     }, 450);
   }
@@ -259,6 +260,62 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     renderCoach = function () { const r = orig.apply(this, arguments); try { paintBubble(); } catch (e) {} return r; };
   }
 
+  /* ---------- Stockfish checks for "what if" questions and for moves you try on the board ---------- */
+  const PW = { king: "k", queen: "q", rook: "r", bishop: "b", knight: "n", horse: "n", pawn: "p" };
+  // which legal move(s) a question is about: written moves ("Rxf4"), or words ("take the pawn with my rook", "knight to e4")
+  function resolveMoves(question, fen) {
+    let g; try { g = new Chess(fen); } catch (e) { return []; }
+    const legal = g.moves({ verbose: true }), strip = x => x.replace(/[+#?!]/g, "");
+    const toks = question.match(/\b(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?|[a-h]x[a-h][1-8](=[QRBN])?)[+#]?/g) || [];
+    for (const t of toks) { const m = legal.find(x => strip(x.san) === strip(t)); if (m) return [m]; }
+    const q = question.toLowerCase();
+    const mine = (/(?:with (?:my|the|a)|\bmy|move (?:my|the)|play (?:my|the))\s+(king|queen|rook|bishop|knight|horse|pawn)/.exec(q) || [])[1];
+    const took = (/(?:take|takes|taking|capture|captures|capturing|grab|win|trade for|exchange for)\s+(?:the|his|her|their|that|this|a|an)?\s*(king|queen|rook|bishop|knight|horse|pawn)/.exec(q) || [])[1];
+    const sqs = q.match(/\b[a-h][1-8]\b/g) || [];
+    const castle = /castl/.test(q) ? (/queen ?side|long/.test(q) ? "q" : "k") : null;
+    if (!mine && !took && !sqs.length && !castle) return [];
+    let c = legal;
+    if (castle) c = c.filter(m => m.flags.includes(castle));
+    if (mine) c = c.filter(m => m.piece === PW[mine]);
+    if (took) c = c.filter(m => m.captured === PW[took]);
+    if (sqs.length) { const t = c.filter(m => sqs.includes(m.to)); c = t.length ? t : c.filter(m => sqs.includes(m.from)); }
+    if (!took && /\b(take|capture|grab)\b/.test(q)) c = c.filter(m => m.captured);
+    return c.length && c.length <= 4 ? c : [];
+  }
+  const pawns = (cp, mate, stm) => { // a Stockfish score (side to move's view) as text from White's view
+    if (mate != null) { const w = (stm === "w") === (mate > 0); return `mate in ${Math.abs(mate)} for ${w ? "White" : "Black"}`; }
+    const v = (stm === "w" ? cp : -cp) / 100; return `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
+  };
+  const whiteCp = (r, stm) => r.mate != null ? ((stm === "w") === (r.mate > 0) ? 10000 : -10000) : (stm === "w" ? r.cp : -r.cp);
+  function sanLine(fen, pv, n) { const c = new Chess(fen), out = []; for (const u of (pv || []).slice(0, n)) { const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); if (!m) break; out.push(m.san); } return out; }
+  const num = (list, fen) => { const k0 = (+fen.split(" ")[5] - 1) * 2 + (fen.split(" ")[1] === "b" ? 1 : 0);
+    return list.map((m, i) => { const k = k0 + i, n = Math.floor(k / 2) + 1, w = k % 2 === 0; return `${w ? n + "." : i === 0 ? n + "..." : ""} ${m} (${w ? "White" : "Black"})`.trim(); }).join(" "); };
+  // Stockfish verdict + rule facts for each candidate move from fenBefore
+  async function engineCheck(fenBefore, moves, label) {
+    if (typeof SFQ === "undefined" || !moves.length) return "";
+    const stm = fenBefore.split(" ")[1], side = stm === "w" ? "White" : "Black", other = stm === "w" ? "Black" : "White";
+    const base = await SFQ.eval(fenBefore, 900), baseW = whiteCp(base, stm);
+    const bestSan = sanLine(fenBefore, [base.best], 1)[0];
+    const out = [`STOCKFISH CHECK (${label}). Position before: ${side} to move, evaluation ${pawns(base.cp, base.mate, stm)} with the best move ${bestSan}.`];
+    for (const m of moves) {
+      const c = new Chess(fenBefore); const mv = c.move(m.san); if (!mv) continue;
+      const fa = c.fen(), r = await SFQ.eval(fa, 900), rW = whiteCp(r, fa.split(" ")[1]);
+      const drop = ((stm === "w" ? baseW - rW : rW - baseW)) / 100;
+      const verdict = mv.san === bestSan || drop < 0.3 ? "about as good as the best move (a fine move)" : drop < 1 ? "a little worse than the best move" : drop < 2.5 ? "clearly worse: a MISTAKE" : `a BLUNDER: ${side} loses a lot`;
+      out.push(`If ${side} plays ${mv.san}: the evaluation becomes ${pawns(r.cp, r.mate, fa.split(" ")[1])} (it was ${pawns(base.cp, base.mate, stm)}). Verdict: ${verdict}.`);
+      const line = sanLine(fa, r.pv, 6); if (line.length) out.push(`  ${other}'s best answer and the likely continuation: ${num(line, fa)}`);
+      try { const f1 = ChessFacts.move(fenBefore, mv.san); if (f1) out.push(`  Facts about ${mv.san}:\n    - ${f1.facts.join("\n    - ")}`); } catch (e) {}
+      try { if (line[0]) { const f2 = ChessFacts.move(fa, line[0]); if (f2) out.push(`  Facts about ${other}'s reply ${line[0]}:\n    - ${f2.facts.join("\n    - ")}`); } } catch (e) {}
+    }
+    return out.join("\n");
+  }
+  // the move you tried yourself on the board (off the game), if that's where you are
+  function ownMove() {
+    if (typeof gPly !== "number" || gPly >= 0 || typeof positions === "undefined" || !(viewIdx > 0)) return null;
+    const a = positions[viewIdx - 1], b = positions[viewIdx]; if (!a || !b || !b.lm) return null;
+    try { const c = new Chess(a.fen); const m = c.move({ from: b.lm[0], to: b.lm[1], promotion: "q" }); return m ? { fenBefore: a.fen, fen: b.fen, move: m } : null; } catch (e) { return null; }
+  }
+
   /* ---------- conversation ---------- */
   let convo = [], convoKey = "", busy = null, bBusy = null;
   function add(cls, text) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.textContent = text;
@@ -268,7 +325,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     if (f.key !== convoKey) { convo = []; convoKey = f.key; $("aiOut").innerHTML = ""; if (bBusy) bBusy.abort(); hush(); }
     return f;
   }
-  async function ask(question, showQ, inBubble) {
+  async function ask(question, showQ, inBubble, extraP) {
     const f = resetIfMoved(); if (!f) return;
     if (!inBubble && busy) busy.abort();
     if (inBubble && bBusy) bBusy.abort();
@@ -283,8 +340,10 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
       out = { set textContent(v) { rec.text = v; if (!raf) raf = requestAnimationFrame(quick); }, get textContent() { return rec.text; }, remove() { bubble.delete(f.key); paintBubble(); }, set className(v) { rec.err = /err/.test(v); paintBubble(); } };
       paintBubble();
     } else out = add("bot", "…");
-    const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text }, ...convo, { role: "user", content: question }];
     const ctl = new AbortController(); if (inBubble) bBusy = ctl; else busy = ctl;
+    let extra = "";
+    if (extraP) { out.textContent = "Checking with Stockfish…"; try { extra = await extraP; } catch (e) {} if (ctl.signal.aborted) { out.remove(); return; } out.textContent = "…"; }
+    const msgs = [{ role: "system", content: SYSTEM + "\n\nFACTS ABOUT THE GAME:\n" + f.text + (extra ? "\n\n" + extra + "\nThe STOCKFISH CHECK is the truth about these moves: follow its verdict exactly (if it says MISTAKE or BLUNDER, say so plainly and explain why using the reply line and facts)." : "") }, ...convo, { role: "user", content: question }];
     let txt = "";
     // until the first words arrive: say what's happening (the first answer also loads the model into memory)
     const t0 = Date.now(), wait = setInterval(() => {
@@ -321,6 +380,8 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
 
   function explain() {
     const f = facts(); if (!f) return;
+    const own = ownMove();
+    if (own) { ask(`I tried ${own.move.san} on the board instead of the game move. Using the STOCKFISH CHECK, tell me in 2 to 4 sentences whether ${own.move.san} is good or bad and why (use the reply line and facts).`, false, true, engineCheck(own.fenBefore, [own.move], "the move you tried on the board")); return; }
     let q;
     if (f.P < 1) q = "Give a short overview of this opening position and the main plans for each side.";
     else if (f.isTop || ["good", "ok"].includes(f.kind)) q = `In 2 or 3 sentences, explain what the move being discussed does and why it is ${f.isTop ? "the best move" : "a good move"} here${f.early ? " (it's the opening, so keep it to the main idea)" : ""}. Don't compare it with other moves and don't talk about later moves.`;
@@ -336,8 +397,20 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
   $("aiVoiceSel").onchange = e => { cfg.voice = e.target.value; saveCfg(); };
   $("aiRate").oninput = e => { cfg.rate = +e.target.value; saveCfg(); };
   $("aiVoiceTest").onclick = () => { const on = cfg.voiceOn; cfg.voiceOn = true; speak("White plays knight f3, attacking the pawn on e5 and getting ready to castle."); cfg.voiceOn = on; };
-  $("aiChips").onclick = ev => { const b = ev.target.closest("button"); if (b) ask(b.textContent, true); };
-  $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true); };
+  // a question that mentions a move ("what if I take the pawn with my rook?") gets that move checked by Stockfish first.
+  // If it's your opponent's turn on the board, "I" means instead of the move you just played.
+  function questionCheck(q) {
+    const f = facts(); if (!f) return null;
+    const own = ownMove(), fenNow = (typeof positions !== "undefined" && positions[viewIdx]) ? positions[viewIdx].fen : null; if (!fenNow) return null;
+    const me = color, iWant = /\b(i|my|me)\b/i.test(q);
+    let fen = fenNow;
+    if (iWant && fenNow.split(" ")[1] !== me) fen = own ? own.fenBefore : (f.P > 0 ? mainline[f.P - 1]?.fen : fenNow);
+    let moves = resolveMoves(q, fen);
+    if (!moves.length && fen !== fenNow) { fen = fenNow; moves = resolveMoves(q, fen); }
+    return moves.length ? engineCheck(fen, moves, "the move(s) in the question") : null;
+  }
+  $("aiChips").onclick = ev => { const b = ev.target.closest("button"); if (b) ask(b.textContent, true, false, questionCheck(b.textContent)); };
+  $("aiForm").onsubmit = ev => { ev.preventDefault(); const q = $("aiIn").value.trim(); if (!q) return; $("aiIn").value = ""; ask(q, true, false, questionCheck(q)); };
   $("aiGear").onclick = () => { $("aiSet").hidden = !$("aiSet").hidden; if (!$("aiSet").hidden) { $("aiUrl").value = cfg.url; $("aiRate").value = cfg.rate; fillVoices(); check(); } };
   $("aiUrl").onchange = e => { cfg.url = e.target.value.trim() || "http://localhost:11434"; saveCfg(); check(); };
   $("aiModelSel").onchange = e => { cfg.model = e.target.value; saveCfg(); setDot(true); };
