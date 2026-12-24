@@ -3,7 +3,9 @@
    glows, soft rounded shapes, drifting light). Saved in this browser; pick it from 🎨 on the chess
    pages or from the small ◐ button on the other pages. Load this in <head>, before the page draws. */
 (() => {
-  const KEY = "site.pageTheme";
+  // the chess pages keep their own style (Cocoa by default); every other page has a separate one (Default unless you pick another)
+  const CHESS = /(?:chess\.html|scout\.html|\/chess-lab\/)/i.test(location.pathname);
+  const KEY = CHESS ? "site.pageTheme" : "site.pageTheme.other", FALLBACK = CHESS ? "cocoa" : "default";
   const STYLES = [
     { id: "default", name: "Default" },
     { id: "boron", name: "Boron" },
@@ -12,11 +14,11 @@
   // new defaults (Dec 2026): Cocoa page, Sand board, clean finish. Switched over once in every browser; after that your own picks stay.
   try {
     if (!localStorage.getItem("site.defaults.v1")) {
-      localStorage.setItem(KEY, "cocoa"); localStorage.setItem("chesslab.boardTheme", "sand"); localStorage.setItem("chesslab.boardWear", "clean");
+      localStorage.setItem("site.pageTheme", "cocoa"); localStorage.setItem("chesslab.boardTheme", "sand"); localStorage.setItem("chesslab.boardWear", "clean");
       localStorage.setItem("site.defaults.v1", "1");
     }
   } catch (e) {}
-  const get = () => { try { const v = localStorage.getItem(KEY); return STYLES.some(s => s.id === v) ? v : "cocoa"; } catch (e) { return "cocoa"; } };
+  const get = () => { try { const v = localStorage.getItem(KEY); return STYLES.some(s => s.id === v) ? v : FALLBACK; } catch (e) { return FALLBACK; } };
 
   const css = document.createElement("style");
   css.id = "pt-boron-css";
