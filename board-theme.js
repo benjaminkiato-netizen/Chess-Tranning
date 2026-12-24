@@ -198,14 +198,14 @@
   const FKEY = 'chesslab.boardFrame';
   const frame = document.createElement('style');
   frame.textContent = `
-    html.bt-frame .cg-wrap{background:linear-gradient(160deg,#6a5544,#4f3f33);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)}
-    html.bt-frame .cg-wrap cg-container{left:4.6% !important;top:4.6% !important;width:90.8% !important;height:90.8% !important}
+    html.bt-frame .cg-wrap{background:linear-gradient(160deg,#6a5544,#4f3f33);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)}
+    html.bt-frame .cg-wrap cg-container{left:2.76% !important;top:2.76% !important;width:94.48% !important;height:94.48% !important}
     html.bt-frame .cg-wrap cg-board{border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-    html.bt-frame .cg-wrap coords{color:#e2cfae !important;font-weight:600 !important;font-size:clamp(9px, 2.1cqw, 18px) !important}
+    html.bt-frame .cg-wrap coords{color:#e2cfae !important;font-weight:600 !important;font-size:clamp(8px, 1.6cqw, 14px) !important}
     html.bt-frame .cg-wrap coords coord{color:#e2cfae !important;padding:0 !important}
-    html.bt-frame .cg-wrap coords.ranks{left:-5.07% !important;width:5.07% !important;align-items:center !important;justify-content:center}
+    html.bt-frame .cg-wrap coords.ranks{left:-2.92% !important;width:2.92% !important;align-items:center !important;justify-content:center}
     html.bt-frame .cg-wrap coords.ranks coord{display:flex;align-items:center;justify-content:center;text-align:center}
-    html.bt-frame .cg-wrap coords.files{bottom:-5.07% !important;height:5.07% !important;align-items:center !important;text-align:center !important}
+    html.bt-frame .cg-wrap coords.files{bottom:-2.92% !important;height:2.92% !important;align-items:center !important;text-align:center !important}
     html.bt-frame .cg-wrap coords.files coord{display:flex;align-items:center;justify-content:center}
     .bt-swatch i.bt-fr{display:grid;place-items:center;font:700 12px system-ui;color:#e2cfae}
     .bt-swatch i.bt-fr-frame{box-shadow:inset 0 0 0 7px #5b4a3c}`;
