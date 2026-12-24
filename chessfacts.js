@@ -45,7 +45,7 @@
         if (m.captured === "k") continue;
         const D = defenders(fen, m.to);
         const worth = VAL[m.captured] > VAL[pc.type] || !D.length;
-        if (worth) out.push(`attacks the ${NAME[m.captured]} on ${m.to}${D.length ? "" : " (undefended)"}`);
+        out.push(`attacks the ${NAME[m.captured]} on ${m.to}${!D.length ? " (undefended)" : worth ? " (defended, but worth more than the attacker)" : " (it is defended)"}`);
         // pin / skewer: take the target away and see whether this piece then hits something bigger behind it
         if ("brq".includes(pc.type)) {
           const g2 = new ChessCtor(fen); g2.remove(m.to);

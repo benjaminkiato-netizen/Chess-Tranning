@@ -166,12 +166,19 @@
     L.push(`Game: ${pn(curGame.players.white)} plays White, ${pn(curGame.players.black)} plays Black. "You" (the person you are talking to) played ${youAre}; the other player is "your opponent".`);
     if (curGame.opening?.name) L.push(`Opening: ${curGame.opening.eco || ""} ${curGame.opening.name}`.trim());
     L.push(`Moves so far: ${numbered(sans, 0) || "(none, starting position)"}`);
+    let kind = null, isTop = false;
     if (P > 0) {
       const mover = P % 2 === 1 ? "White" : "Black", byYou = mover === youAre;
+      kind = typeof moveKind === "function" ? moveKind(P) : (A?.cls?.[P - 1] || null);
+      const bestSan = e?.variation?.split(" ")[0];
+      isTop = bestSan === gSan[P - 1] || ["best", "brill", "only"].includes(kind);
       L.push(`MOVE BEING DISCUSSED: ${Math.ceil(P / 2)}${P % 2 ? "." : "..."} ${gSan[P - 1]}, played by ${mover} (${byYou ? "you" : "your opponent"}).`);
       L.push(`Evaluation before this move: ${evs(before)}. After it: ${evs(e)}. (Positive numbers favour White, negative favour Black.)`);
+      const KIND = { brill: "Brilliant (a sacrifice that is also one of the best moves)", best: "Best move (Stockfish's top choice)", only: "Only move (everything else loses ground)", good: "Good (Stockfish's second choice, nearly as good)", ok: "OK (playable, a little weaker than the best)", inacc: "Inaccuracy", mist: "Mistake", blun: "Blunder" };
       if (e?.judgment) L.push(`Stockfish's verdict on ${gSan[P - 1]}: ${e.judgment.name}. ${e.judgment.comment || ""}`);
-      if (e?.variation) L.push(`Stockfish's best line INSTEAD of ${gSan[P - 1]} (what ${byYou ? "you" : "your opponent"} should have played; its first move is ${mover}'s): ${numbered(e.variation.split(" ").slice(0, 8), P - 1)}`);
+      else if (kind && KIND[kind]) L.push(`Stockfish's verdict on ${gSan[P - 1]}: ${KIND[kind]}.`);
+      if (isTop) L.push(`${gSan[P - 1]} WAS Stockfish's top choice here, so there is no better move to compare it with.`);
+      else if (e?.variation) L.push(`Stockfish's best line INSTEAD of ${gSan[P - 1]} (what ${byYou ? "you" : "your opponent"} should have played; its first move is ${mover}'s): ${numbered(e.variation.split(" ").slice(0, 8), P - 1)}`);
     }
     // facts worked out by the chess rules (chessfacts.js), so the model doesn't have to read the board itself
     if (P > 0 && window.ChessFacts) {
@@ -179,15 +186,15 @@
       const one = (title, fen, san) => { try { const r = fen && san && ChessFacts.move(fen, san); if (r) CF.push(`${title}:\n  - ${r.facts.join("\n  - ")}`); } catch (e) {} };
       one(`The move played, ${gSan[P - 1]}`, fb, gSan[P - 1]);
       const best = e?.variation?.split(" ")[0];
-      if (best && best !== gSan[P - 1]) one(`Stockfish's better move instead, ${best}`, fb, best);
+      if (best && best !== gSan[P - 1] && !isTop) one(`Stockfish's better move instead, ${best}`, fb, best);
       const reply = A?.evals?.[P]?.variation?.split(" ")[0] || null;
-      if (reply) one(`The opponent's best reply after ${gSan[P - 1]}, ${reply}`, fa, reply);
-      if (reply) CF.push(`Stockfish's best continuation after ${gSan[P - 1]}: ${numbered(A.evals[P].variation.split(" ").slice(0, 6), P)}`);
-      if (gSan[P] && gSan[P] !== reply) one(`What was actually played next, ${gSan[P]}`, fa, gSan[P]);
+      if (reply && !isTop) one(`The opponent's best reply after ${gSan[P - 1]}, ${reply}`, fa, reply);
+      if (reply && !isTop) CF.push(`Stockfish's best continuation after ${gSan[P - 1]}: ${numbered(A.evals[P].variation.split(" ").slice(0, 6), P)}`);
+      if (gSan[P] && gSan[P] !== reply && !isTop) one(`What was actually played next, ${gSan[P]}`, fa, gSan[P]);
       if (CF.length) L.push(`CHESS FACTS (checked by the rules of chess; these are true):\n${CF.join("\n")}`);
     }
     if (fenNow) { L.push(`Pieces on the board now: ${pieces(fenNow)}`); L.push(`FEN: ${fenNow}. ${fenNow.split(" ")[1] === "w" ? "White" : "Black"} to move.`); }
-    return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P };
+    return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P, kind, isTop, early: P <= 12 };
   }
   const SYSTEM = `You are a friendly, clear chess coach talking directly to a club player rated about 1500. Call them "you" and the other player "your opponent"; never say "the student" or "the user". Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
 Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead.
@@ -289,7 +296,11 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
 
   function explain() {
     const f = facts(); if (!f) return;
-    ask(f.P > 0 ? "Explain the move being discussed: what was the idea, and why is it good or bad compared with Stockfish's best line? What's the lesson?" : "Give a short overview of this opening position and the main plans for each side.", false, true);
+    let q;
+    if (f.P < 1) q = "Give a short overview of this opening position and the main plans for each side.";
+    else if (f.isTop || ["good", "ok"].includes(f.kind)) q = `In 2 or 3 sentences, explain what the move being discussed does and why it is ${f.isTop ? "the best move" : "a good move"} here${f.early ? " (it's the opening, so keep it to the main idea)" : ""}. Don't compare it with other moves and don't talk about later moves.`;
+    else q = "Explain the move being discussed: what was the idea, what does it allow (use the opponent's best reply), and why is Stockfish's better move stronger? End with a one-sentence lesson.";
+    ask(q, false, true);
   }
   $("aiExplain").onclick = () => { const f = facts(); if (f) bubble.delete(f.key); explain(); };
   $("aiVoice").onclick = () => {
