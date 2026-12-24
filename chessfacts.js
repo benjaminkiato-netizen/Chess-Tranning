@@ -1,0 +1,103 @@
+/* Chess facts worked out by code (chess.js rules), so the AI coach only has to put them into words.
+   ChessFacts.move(fenBefore, san) -> plain-English facts about one move: what it does, whether it develops a piece
+   or is an early queen move, checks, captures, what it attacks or pins, and what is left hanging afterwards.
+   Works in the browser (uses the page's Chess) and in node (pass Chess in) for testing. */
+(function (root) {
+  const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+  const NAME = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+  const SIDE = { w: "White", b: "Black" };
+  const opp = c => (c === "w" ? "b" : "w");
+  const SQS = []; for (const f of "abcdefgh") for (let r = 1; r <= 8; r++) SQS.push(f + r);
+
+  function make(ChessCtor) {
+    const withTurn = (fen, c) => { const p = fen.split(" "); p[1] = c; p[3] = "-"; return p.join(" "); };
+    // pieces of colour c that can capture on square sq (pseudo-legal, so pins and checks don't hide attackers)
+    function attackers(fen, sq, c) {
+      const g = new ChessCtor(withTurn(fen, c));
+      return g.moves({ verbose: true, legal: false }).filter(m => m.to === sq && m.captured)
+        .map(m => ({ from: m.from, piece: m.piece })).filter((a, i, A) => A.findIndex(x => x.from === a.from) === i);
+    }
+    // own pieces that protect the piece on sq (pretend it's an enemy piece and see who could take it)
+    function defenders(fen, sq) {
+      const g = new ChessCtor(fen), pc = g.get(sq); if (!pc) return [];
+      g.remove(sq); g.put({ type: pc.type, color: opp(pc.color) }, sq);
+      return attackers(g.fen(), sq, pc.color);
+    }
+    const piecesOf = (fen, c) => { const g = new ChessCtor(fen); return SQS.map(s => ({ sq: s, pc: g.get(s) })).filter(x => x.pc && x.pc.color === c); };
+    // pieces of colour c that are attacked and not safe (no defender, or attacked by something cheaper)
+    function hanging(fen, c) {
+      const out = [];
+      for (const { sq, pc } of piecesOf(fen, c)) {
+        if (pc.type === "k") continue;
+        const A = attackers(fen, sq, opp(c)); if (!A.length) continue;
+        const D = defenders(fen, sq), cheapest = Math.min(...A.map(a => VAL[a.piece]));
+        if (!D.length || cheapest < VAL[pc.type]) out.push(`${SIDE[c]}'s ${NAME[pc.type]} on ${sq} is attacked by the ${A.map(a => NAME[a.piece] + " on " + a.from).join(" and the ")}${D.length ? " (defended, but the attacker is worth less)" : " and not defended"}`);
+      }
+      return out;
+    }
+    const kingSq = (fen, c) => (piecesOf(fen, c).find(x => x.pc.type === "k") || {}).sq;
+    // what the piece now on sq attacks (enemy pieces), plus pins/skewers for long-range pieces
+    function targets(fen, sq) {
+      const g = new ChessCtor(fen), pc = g.get(sq); if (!pc) return [];
+      const c = pc.color, out = [];
+      const caps = new ChessCtor(withTurn(fen, c)).moves({ verbose: true, legal: false }).filter(m => m.from === sq && m.captured);
+      for (const m of caps) {
+        if (m.captured === "k") continue;
+        const D = defenders(fen, m.to);
+        const worth = VAL[m.captured] > VAL[pc.type] || !D.length;
+        if (worth) out.push(`attacks the ${NAME[m.captured]} on ${m.to}${D.length ? "" : " (undefended)"}`);
+        // pin / skewer: take the target away and see whether this piece then hits something bigger behind it
+        if ("brq".includes(pc.type)) {
+          const g2 = new ChessCtor(fen); g2.remove(m.to);
+          const behind = new ChessCtor(withTurn(g2.fen(), c)).moves({ verbose: true, legal: false })
+            .filter(x => x.from === sq && x.captured && !caps.some(y => y.to === x.to));
+          for (const b of behind) {
+            if (b.captured === "k") out.push(`pins the ${NAME[m.captured]} on ${m.to} to the king (it can't move)`);
+            else if (VAL[b.captured] > VAL[m.captured] && VAL[b.captured] > VAL[pc.type]) out.push(`pins the ${NAME[m.captured]} on ${m.to} to the ${NAME[b.captured]} on ${b.to}`);
+            else if (VAL[m.captured] > VAL[b.captured] && VAL[m.captured] > VAL[pc.type] && VAL[m.captured] >= 5) out.push(`skewers the ${NAME[m.captured]} on ${m.to} (the ${NAME[b.captured]} on ${b.to} is behind it)`);
+          }
+        }
+      }
+      return out;
+    }
+    const undeveloped = (fen, c) => {
+      const home = c === "w" ? "1" : "8", g = new ChessCtor(fen);
+      return ["b", "c", "f", "g"].map(f => f + home).filter(s => { const p = g.get(s); return p && p.color === c && (p.type === "n" || p.type === "b") && ((p.type === "n") === (s[0] === "b" || s[0] === "g")); });
+    };
+
+    // facts about one move from fenBefore
+    function move(fenBefore, san) {
+      const g = new ChessCtor(fenBefore), side = g.turn(), mv = g.move(san, { sloppy: true });
+      if (!mv) return null;
+      const after = g.fen(), F = [], who = SIDE[side], P = NAME[mv.piece], fullmove = +fenBefore.split(" ")[5] || 1;
+      if (mv.flags.includes("k")) F.push(`${who} castles kingside, tucking the king away and bringing the rook toward the centre`);
+      else if (mv.flags.includes("q")) F.push(`${who} castles queenside`);
+      else F.push(`${who} moves the ${P} from ${mv.from} to ${mv.to}${mv.captured ? `, capturing the ${NAME[mv.captured]} on ${mv.to}` : ""}${mv.promotion ? `, promoting to a ${NAME[mv.promotion]}` : ""}`);
+      if (g.in_checkmate()) F.push("it is checkmate");
+      else if (g.in_check()) F.push(`it gives check to the ${SIDE[opp(side)]} king`);
+      // development
+      const home = side === "w" ? "1" : "8";
+      if ((mv.piece === "n" || mv.piece === "b") && mv.from[1] === home) F.push(`it develops a ${P} (its first move off the starting square)`);
+      else if (mv.piece === "q" && fullmove <= 12) {
+        const u = undeveloped(fenBefore, side).filter(s => s !== mv.from);
+        F.push(`it is a queen move, not a developing move${u.length ? `; ${who} still has ${u.length} minor piece${u.length > 1 ? "s" : ""} on the starting square${u.length > 1 ? "s" : ""} (${u.join(", ")})` : ""}`);
+      } else if (mv.piece === "k" && !mv.flags.match(/[kq]/)) F.push(`it is a king move${fullmove <= 20 ? ", which gives up the right to castle if it hadn't already" : ""}`);
+      else if ((mv.piece === "n" || mv.piece === "b") && fullmove <= 10 && !mv.captured) F.push(`it moves a ${P} that was already developed (a second move with the same piece)`);
+      // what it attacks / pins now
+      const T = targets(after, mv.to); if (T.length) F.push(`the ${P} on ${mv.to} ${T.join("; ")}`);
+      // safety afterwards
+      const chk = g.in_check() && !g.in_checkmate();
+      const H1 = hanging(after, side); if (H1.length) F.push(`after this move: ${H1.join("; ")}${chk ? ` (but it's check, so ${SIDE[opp(side)]} has to answer the check first)` : ""}`);
+      const H2 = hanging(after, opp(side)); if (H2.length) F.push(`after this move, ${SIDE[opp(side)]} has loose pieces too: ${H2.join("; ")}`);
+      // was something of the mover's hanging before and is it still?
+      const before = hanging(fenBefore, side), was = before.find(h => h.includes(` on ${mv.from} is attacked`));
+      if (was) { const by = (/attacked by (.*?)(?: \(defended| and not defended|$)/.exec(was) || [])[1]; F.push(`it moves the ${P} out of attack${by ? ` (it was attacked by the ${by.replace(/^the /, "")})` : ""}`); }
+      if (before.length && !mv.captured && !was && !chk) { const still = before.filter(h => H1.some(x => x.split(" is ")[0] === h.split(" is ")[0])); if (still.length && still.length === before.length) F.push("it doesn't deal with the piece that was already under attack"); }
+      return { side, san: mv.san, facts: F, after };
+    }
+    return { move, hanging, targets, attackers, defenders };
+  }
+  const api = { make };
+  if (typeof module !== "undefined") module.exports = api;
+  if (typeof window !== "undefined" && window.Chess) root.ChessFacts = make(window.Chess);
+})(typeof window !== "undefined" ? window : globalThis);

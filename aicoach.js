@@ -173,11 +173,25 @@
       if (e?.judgment) L.push(`Stockfish's verdict on ${gSan[P - 1]}: ${e.judgment.name}. ${e.judgment.comment || ""}`);
       if (e?.variation) L.push(`Stockfish's best line INSTEAD of ${gSan[P - 1]} (what ${byYou ? "you" : "your opponent"} should have played; its first move is ${mover}'s): ${numbered(e.variation.split(" ").slice(0, 8), P - 1)}`);
     }
+    // facts worked out by the chess rules (chessfacts.js), so the model doesn't have to read the board itself
+    if (P > 0 && window.ChessFacts) {
+      const fb = mainline[P - 1]?.fen, fa = mainline[P]?.fen, CF = [];
+      const one = (title, fen, san) => { try { const r = fen && san && ChessFacts.move(fen, san); if (r) CF.push(`${title}:\n  - ${r.facts.join("\n  - ")}`); } catch (e) {} };
+      one(`The move played, ${gSan[P - 1]}`, fb, gSan[P - 1]);
+      const best = e?.variation?.split(" ")[0];
+      if (best && best !== gSan[P - 1]) one(`Stockfish's better move instead, ${best}`, fb, best);
+      const reply = A?.evals?.[P]?.variation?.split(" ")[0] || null;
+      if (reply) one(`The opponent's best reply after ${gSan[P - 1]}, ${reply}`, fa, reply);
+      if (reply) CF.push(`Stockfish's best continuation after ${gSan[P - 1]}: ${numbered(A.evals[P].variation.split(" ").slice(0, 6), P)}`);
+      if (gSan[P] && gSan[P] !== reply) one(`What was actually played next, ${gSan[P]}`, fa, gSan[P]);
+      if (CF.length) L.push(`CHESS FACTS (checked by the rules of chess; these are true):\n${CF.join("\n")}`);
+    }
     if (fenNow) { L.push(`Pieces on the board now: ${pieces(fenNow)}`); L.push(`FEN: ${fenNow}. ${fenNow.split(" ")[1] === "w" ? "White" : "Black"} to move.`); }
     return { key: `${curGame.id}|${P}|${fenNow}`, text: L.join("\n"), P };
   }
   const SYSTEM = `You are a friendly, clear chess coach talking directly to a club player rated about 1500. Call them "you" and the other player "your opponent"; never say "the student" or "the user". Explain ideas in plain English: threats, piece activity, king safety, pawn structure, tactics. Keep answers short (3 to 5 sentences) unless asked for more. Put the 2 to 4 most important squares, pieces or ideas in **double asterisks** (for example **d5**, **king safety**); no other formatting, no headings or lists.
-Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
+Only use the facts you are given about this game and Stockfish's lines. Every move in the facts is labelled with who plays it (White or Black); keep that straight, and remember that Stockfish's best line is what the mover should have played instead.
+Build your explanation from the CHESS FACTS. Don't claim anything about a move that isn't in them: don't call a move "developing", "attacking", "a threat" or "a pin" unless the facts say so, and never describe moves from "Moves so far" as if they are still to come. Do not invent other moves or long variations; if you mention a move, it must be one from the game or from Stockfish's lines. If you are not sure, say so. Write moves in normal chess notation (like Nf3, exd5), never as UCI (like g1f3); translate any UCI moves you are given.`;
 
   /* ---------- AI explanation inside the coach bubble ---------- */
   const bubble = new Map();   // position key -> {text, err}
