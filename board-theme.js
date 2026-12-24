@@ -24,6 +24,7 @@
     { id: 'taupe', name: 'Taupe', l: '#f2e2c9', d: '#7d6d61' },
     { id: 'amber', name: 'Amber', l: '#d29141', d: '#6a6f52' },
     { id: 'lemon', name: 'Lemon', l: '#feef51', d: '#6ca7ac' },
+    { id: 'sand', name: 'Sand', l: '#dfc29a', d: '#8a6f54' },   // tan and mid brown, from Dede's screenshot
     { id: 'linen', name: 'Linen', l: '#ebddb6', d: '#908f91', tex: 'linen' },   // cream and grey with a woven cloth texture
   ];
   const SETS = [
