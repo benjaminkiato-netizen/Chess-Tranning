@@ -471,7 +471,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     const anySq = new Set([...boardLine.matchAll(/(?:king|queen|rook|bishop|knight|pawn) ([a-h][1-8])/g)].map(m => m[1]));
     const pawnMoves = new Set([...factsAll.matchAll(/(?:,|about|reply|DISCUSSED: \d+\.+) ([a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?(?::|,| played)/g)].map(m => m[1]));
     // a pawn move counts as named when it's written as a move: in bold, or right after "move"/"play(s|ed)"/"reply"
-    const pawnRefs = s => [...s.matchAll(/(?:\*\*([a-h](?:x[a-h])?[1-8])[+#]?\*\*|\b(?:move|moves|play|plays|played|playing|reply|push|pushing)\s+([a-h](?:x[a-h])?[1-8])\b)/gi)].map(m => m[1] || m[2]);
+    const pawnRefs = s => [...s.matchAll(/(?:(?<!\b(?:on|to|at|from|of|the|square|squares|and|pawn|knight|bishop|rook|queen|king|towards?) )\*\*([a-h](?:x[a-h])?[1-8])[+#]?\*\*|\b(?:move|moves|play|plays|played|playing|reply|push|pushing)\s+([a-h](?:x[a-h])?[1-8])\b)/gi)].map(m => m[1] || m[2]);
     const sents = sentences(txt);
     let dropped = 0;
     const keep = sents.filter(s0 => {
@@ -484,7 +484,9 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         if (/\bblock/.test(sl) && !/block/.test(low)) return true;
         // "attacks/pressures the knight on e4" when that knight belongs to the side making the move
         if (moverSide && /(attack|pressure|target|threat|hits?\b)/.test(sl)) {
+          const vi = sl.search(/(attack|pressure|target|threat|hits?\b)/);
           for (const m of sl.matchAll(/\b(king|queen|rook|bishop|knight|pawn) on ([a-h][1-8])\b/g)) {
+            if (m.index < vi) continue;   // the piece doing the attacking, not the one attacked
             const owner = ownerOf(m[2]);
             if (owner && owner === moverSide && moves.length <= 1 && (!moves.length || moves[0] === discussed)) return true;
           }
@@ -500,7 +502,7 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
         // to the nearest "you" / "your opponent" before it in the sentence
         if (youAre) {
           const them = youAre === "white" ? "black" : "white", plain = s0.replace(/\*\*/g, "");
-          const refs = [...plain.matchAll(/\b(your opponent|the opponent|opponent|they|white|black|you|your)\b/gi)].map(m => ({ i: m.index, who: /opponent|they/i.test(m[1]) ? them : /^white$/i.test(m[1]) ? "white" : /^black$/i.test(m[1]) ? "black" : youAre }));
+          const refs = [...plain.matchAll(/\b(your opponent|the opponent|opponent|they|white|black|you)\b(?!'s|’s)/gi)].map(m => ({ i: m.index, who: /opponent|they/i.test(m[1]) ? them : /^white$/i.test(m[1]) ? "white" : /^black$/i.test(m[1]) ? "black" : youAre }));
           for (const m of plain.matchAll(MOVE_RE)) {
             const mv = clean(m[0]), sides = moveSide[mv]; if (!sides || sides.size !== 1) continue;
             const before = refs.filter(r => r.i < m.index && m.index - r.i < 60).pop(); if (!before) continue;
@@ -599,8 +601,8 @@ Build your explanation from the CHESS FACTS. Don't claim anything about a move t
     const m = /The move played, ([^:\n]+):\n((?:\s+-[^\n]*\n?)+)/.exec(f.text); if (!m) return "";
     const lines = m[2].split("\n").map(x => x.replace(/^\s*-\s*/, "").trim()).filter(Boolean)
       .filter(x => !/loose pieces too/.test(x)).slice(0, 3)
-      .map(x => x.replace(/^it /, `**${m[1]}** `).replace(/^(white|black) \(you\) (\w+)s\b/i, "you $2").replace(/^(white|black) \(your opponent\) /i, "your opponent "));
-    return lines.map(x => x[0].toUpperCase() + x.slice(1) + (/[.!?)]$/.test(x) ? "" : ".")).join(" ");
+      .map(x => x.replace(/ \((?:its first move|it is defended|from)[^)]*\)/g, "").replace(/^it /, `**${m[1]}** `).replace(/^(white|black) \(you\) (\w+)s\b/i, "you $2").replace(/^(white|black) \(your opponent\) /i, "your opponent "));
+    return lines.map(x => x[0].toUpperCase() + x.slice(1) + (/[.!?]$/.test(x) ? "" : ".")).join(" ");
   }
 
   /* ---------- conversation ---------- */
