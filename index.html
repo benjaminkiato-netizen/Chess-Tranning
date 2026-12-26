@@ -12,7 +12,7 @@
 /* Layout: centered greeting, equal doors (Trading | Chess | Library | Countdown | Habits) that stack on phones. Dark to match the apps. */
 :root{
   --bg:#0b0d10; --panel:#13171c; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
-  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8; --hb:#39d353;
+  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8; --hb:#39d353; --ar:#fb923c;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -37,6 +37,12 @@ a.door.chess:hover,a.door.chess:focus-visible{border-color:var(--chess)}
 a.door.lib:hover,a.door.lib:focus-visible{border-color:var(--lib)}
 a.door.cd:hover,a.door.cd:focus-visible{border-color:var(--cd)}
 a.door.hb:hover,a.door.hb:focus-visible{border-color:var(--hb)}
+a.door.ar:hover,a.door.ar:focus-visible{border-color:var(--ar)}
+.ar .go{color:var(--ar)}
+.ar .art{background:#140c06;border:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px}
+.ar .art i{display:block;border-radius:6px;background:#22150b;border:1px solid #3a2412;position:relative}
+.ar .art i::after{content:"";position:absolute;inset:30% 30%;border-radius:50%;background:var(--ar);opacity:.85}
+.ar .art i:nth-child(2)::after{border-radius:3px;background:#fdba74;inset:25% 38%}
 a.door:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
 .art{height:150px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .trade .art{background:#0e1115;border:1px solid var(--line)}
@@ -118,6 +124,13 @@ h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
       <div><h2>Habits</h2><p>Tick your daily habits and grow the green grid.</p></div>
       <div class="stat" id="hbStat"></div>
       <span class="go">Open habits →</span>
+    </a>
+
+    <a class="door ar" href="arena.html">
+      <div class="art" aria-hidden="true"><i></i><i></i></div>
+      <div><h2>LLM Arena</h2><p>Games your local models make, side by side and rated.</p></div>
+      <div class="stat" id="arStat"></div>
+      <span class="go">Open arena →</span>
     </a>
   </div>
 </div>
@@ -206,6 +219,8 @@ document.getElementById("greet").textContent = (h<12?"Good morning, Dede.":h<18?
   }
   document.getElementById("hbGrid").innerHTML = g;
   const n = H.filter(h => did(h, ts)).length;
+  try { const a = JSON.parse(localStorage.getItem("arena.summary") || "null");
+    document.getElementById("arStat").innerHTML = a && a.games ? `<span>Games <b>${a.games}</b></span><span>Models <b>${a.models}</b></span>${a.top ? `<span>Top <b>${String(a.top.model).replace(/[<&>]/g, "")} · ${a.top.avg.toFixed(1)}</b></span>` : ""}` : `<span>No games yet</span>`; } catch (e) {}
   document.getElementById("hbStat").innerHTML = H.length ? `<span>Today <b>${n}/${H.length}</b></span>` : `<span>No habits yet</span>`;
 })();
 
