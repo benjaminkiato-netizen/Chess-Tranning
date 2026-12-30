@@ -31,7 +31,7 @@ header select{max-width:200px}#find{width:150px;min-height:44px}
 <span id="menu"><button id="add" class="go">Add</button><div></div></span>
 <input id="find" type="search" placeholder="Find" aria-label="Find a node">
 <select id="only" aria-label="Show only what one thing needs"></select>
-<button id="undo">Undo</button><button id="redo">Redo</button><button id="tidy">Tidy up</button><button id="copy">Copy for Claude</button><button id="help">Help</button><button id="syncBtn">☁ Sync</button>
+<button id="undo">Undo</button><button id="redo">Redo</button><button id="tidy">Tidy up</button><button id="copy">Copy</button><button id="exp">Export</button><button id="imp">Import</button><input id="file" type="file" accept=".json,application/json" hidden><button id="help">Help</button><button id="syncBtn">☁ Sync</button>
 <span id="say" role="status"></span></header>
 <style>
 main{flex:1;display:flex;position:relative;min-height:0}
@@ -53,7 +53,7 @@ main{flex:1;display:flex;position:relative;min-height:0}
 #zoom{position:absolute;right:16px;bottom:16px;display:flex;gap:6px}
 #hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--gold);color:#1b1305;font-weight:700;padding:8px 14px;border-radius:4px;display:none;width:max-content;max-width:90%}
 aside{width:330px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:16px}
-aside[hidden],#tray[hidden]{display:none}#x{float:right}
+aside[hidden],#tray[hidden]{display:none}#x{float:right}#find{width:120px}header button,header select{padding:0 11px}
 aside h2{font-size:24px;line-height:1.1;margin:0 0 4px}aside h3{font-size:16px;margin:20px 0 6px;color:var(--gold)}aside p{margin:6px 0;color:var(--dim);font-size:15px}
 aside label{display:block;font-size:14px;color:var(--dim);margin-top:12px}aside label>*{margin-top:4px;width:100%;color:var(--ink);font-size:16px}
 .r{display:flex;align-items:center;gap:8px;margin-bottom:6px}.r span{flex:1;cursor:pointer}.r span:hover{color:var(--gold)}.r input{width:70px;text-align:right}.r button{padding:0 9px;flex:none;font-size:14px;color:#ff9c8c}
@@ -202,6 +202,13 @@ $('tidy').onclick=()=>{change(tidy);fit(only?chain(only):null)};
 $('only').onchange=e=>{const was=only,v={...view},now=e.target.value;if(now)self.Back?.push(()=>{if(only===now){only=node(was)?was:'';view=v;draw();put()}});only=now;sel=null;wire=-1;draw();fit(only?chain(only):null)};
 $('find').oninput=()=>{sel=null;draw()};$('find').onkeydown=e=>{if(e.key==='Enter'){const q=e.target.value.trim().toLowerCase(),n=q&&S.nodes.find(n=>shown(n)&&n.n.toLowerCase().includes(q));if(n){e.target.value='';pick(n.id,1)}}};
 $('menu').lastElementChild.innerHTML=Object.keys(KIND).map(k=>'<button data-k="'+k+'">'+KIND[k][0]+'</button>').join('');
+// a file with the whole board, plus the recipes in plain words for whoever reads it
+const plain=()=>S.nodes.filter(n=>shown(n)&&n.k!=='place').map(n=>{const o={name:n.n,kind:KIND[n.k][0],inGame:!!n.g},set=(k,L,i)=>{if(L.length)o[k]=Object.fromEntries(L.map(([l])=>[node(l[i]).n,+l[2]]))},I=into(n.id).filter(q=>!isPlace(q[0][0]));if(n.k==='raw')o.price=n.p||0;if((n.m||1)!==1)o.makes=+n.m;if(n.note)o.note=n.note;set(n.k==='mach'?'goesIn':'madeFrom',I.filter(q=>!isMach(q[0][0])),0);set('madeIn',I.filter(q=>isMach(q[0][0])),0);if(n.k==='mach')set('comesOut',out(n.id),1);set('byproducts',gives(n.id),1);set('builtFrom',builds(n.id),0);return o});
+$('exp').onclick=()=>{const d=new Date(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'long-orbit-recipes',saved:d.toLocaleString(),recipes:plain(),board:S},null,1)],{type:'application/json'}));a.download='long-orbit-recipes.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);hint('Saved long-orbit-recipes.json to your downloads',1)};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let b;try{const j=JSON.parse(await f.text());b=j.board||j}catch{}
+  const ids=new Set(Array.isArray(b?.nodes)?b.nodes.map(n=>n?.id):[]);if(!ids.size||!Array.isArray(b.links)||!b.nodes.every(n=>n&&typeof n.id==='string'&&KIND[n.k])||!b.links.every(l=>Array.isArray(l)&&ids.has(l[0])&&ids.has(l[1])))return hint('That file is not a recipe board',1);
+  sel=null;wire=-1;only='';past.push(pack());next=[];use(b);save();draw();home();hint('Board loaded. Undo brings the old one back',1)};
 $('help').onclick=()=>{help=!(help&&!sel&&wire<0);sel=null;wire=-1;draw()};
 $('tt').onclick=()=>{const t=$('tray');t.hidden=!t.hidden;$('tt').textContent=t.hidden?'Show tray':'Hide tray';$('tt').setAttribute('aria-expanded',!t.hidden)};
 $('add').onclick=()=>$('menu').classList.toggle('on');$('menu').lastElementChild.onclick=e=>{const k=e.target.dataset.k;if(!k)return;$('menu').classList.remove('on');make(k,(B.clientWidth/2-view.x)/view.z-110,(B.clientHeight/2-view.y)/view.z-40)};
