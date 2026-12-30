@@ -42,7 +42,8 @@ button.sm{padding:5px 10px;font-size:13px;border-radius:8px}
 .quick button{padding:6px 10px;font-size:13px;border-radius:8px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.stat b{display:block;font:700 clamp(24px,3.4vw,34px)/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.stat b{display:block;font:700 clamp(18px,2.1vw,28px)/1.15 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{grid-template-columns:repeat(auto-fit,minmax(200px,1fr)) !important}
 .stat span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .stat.rep b{color:var(--sh)}
 .stat.rep.zero b{color:var(--ok)}
@@ -205,7 +206,7 @@ function addLife(m) {
 const big = n => n >= 1e15 ? n.toExponential(2).replace("e+", " × 10^") : fmt(n);
 function showLife() {
   $("life").innerHTML = `<div class="stat"><span>Decks shuffled</span><b>${big(life.decks)}</b></div>
-    <div class="stat"><span>Pairs compared</span><b>${big(life.pairs)}</b></div>
+    <div class="stat"><span title="Deck-against-deck checks">Pairs compared</span><b>${big(life.pairs)}</b></div>
     <div class="stat rep ${life.repeats ? "" : "zero"}"><span>Whole-deck repeats</span><b>${fmt(life.repeats)}</b></div>
     <div class="stat"><span>Time shuffling</span><b>${hms(life.ms)}</b></div>`;
 }
