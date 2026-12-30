@@ -130,7 +130,8 @@ const putBack=id=>{const n=node(id);n.tray=1;S.links=S.links.filter(l=>!(l[0]===
 
 // ---- the panel
 // Back closes the panel, or goes to the thing you looked at before. See back.js
-function steps(){const open=!!(sel||wire>=0||help),B=self.Back;if(!B)return;if(open&&step===null)step=B.push(()=>{step=null;wire=-1;const t=trail.pop();if(t&&node(t.sel)){sel=t.sel;view=t.view;help=false;draw();put()}else{sel=null;help=false;trail=[];draw()}});else if(!open){trail=[];if(step!==null){const s=step;step=null;B.done(s)}}}
+const undoStep=()=>{step=null;wire=-1;const t=trail.pop();if(t&&node(t.sel)){sel=t.sel;view=t.view;help=false;draw();put()}else{sel=null;help=false;trail=[];draw()}};
+function steps(){const open=!!(sel||wire>=0||help),B=self.Back;if(!B)return;if(open&&step===null)step=B.push(undoStep);else if(!open){trail=[];if(step!==null){const s=step;step=null;B.done(s)}}}
 function pick(id,go){if(go&&sel&&id!==sel)trail.push({sel,view:{...view}});else if(!go)trail=[];sel=id;wire=-1;help=false;draw();if(go&&id)look(id)}
 function opts(f){return S.nodes.filter(f).sort((a,b)=>KIND[a.k][2]-KIND[b.k][2]||a.n.localeCompare(b.n)).map(n=>'<option value="'+esc(n.id)+'">'+esc(n.n)+'</option>').join('')}
 const row=([l,i],o)=>{const n=node(l[o]);return'<div class="r"><span data-go="'+esc(n.id)+'">'+esc(n.n)+'</span>'+(isPlace(l[0])?'':'<input type="number" min="0" step="any" data-q="'+i+'" value="'+(+l[2])+'" aria-label="How much">')+'<button data-cut="'+i+'" title="Remove this wire">Unlink</button></div>'};
@@ -179,7 +180,7 @@ B.addEventListener('pointermove',e=>{const old=fingers.get(e.pointerId);if(old&&
   else{const a=pt(act.id,act.s);$('tmp')?.setAttribute('d',act.s?curve(a,p):curve(p,a));document.querySelector('.aim')?.classList.remove('aim');const o=over(e);if(o&&o!==act.id)els.get(o)?.classList.add('aim')}});
 function up(e){fingers.delete(e.pointerId);const a=act;B.classList.remove('pan');if(!a)return;if(a.how==='pinch'){if(!fingers.size)act=null;return}act=null;
   if(e.type==='pointercancel'){if(a.how==='node'&&a.moved)S=JSON.parse(a.was);return draw()}
-  if(a.how==='pan'&&!a.moved){sel=null;help=false;wire=a.g;draw()}
+  if(a.how==='pan'&&!a.moved){if(a.g>=0){sel=null;help=false;wire=a.g;draw()}} // empty space leaves the panel as it is
   if(a.how==='node'){if(a.moved){past.push(a.was);next=[];save();draw()}else pick(a.id)}
   if(a.how==='wire'){if(a.moved){const o=over(e);draw();if(o&&o!==a.id)a.s?link(a.id,o,a.s===2):link(o,a.id)}else{pend={id:a.id,s:a.s};hint('Now click the node to connect. Esc stops')}}}
 B.addEventListener('pointerup',up);B.addEventListener('pointercancel',up);
@@ -220,6 +221,13 @@ function use(x){S=x;let was=false;if((S.v||0)<3&&!S.nodes.some(n=>n.tray)&&same(
   if((S.v||0)<3){S.v=3;if(!S.nodes.some(n=>n.id==='rocket'))S.nodes.push({id:'rocket',k:'ref',n:'Rocket fuel',tray:1})}if(S.v<4){S.v=4;for(const n of S.nodes)if(['refinery','factory'].includes(n.id)&&n.k==='final')n.k='mach';S.links=S.links.map(l=>isMach(l[1])&&!l[3]&&!isPlace(l[0])?[...l.slice(0,3),['part','sys'].includes(node(l[0])?.k)?2:0]:l)}S.links=S.links.filter(l=>node(l[0])&&node(l[1]));draw();if(S.nodes.some(n=>shown(n)&&n.x===undefined)){tidy();draw()}return was}
 function home(){const L=S.nodes.filter(shown);if(L.some(n=>n.k!=='raw'))return fit();const Y=Math.max(...L.map(n=>n.y))+100;view.z=Math.max(.45,Math.min(.85,B.clientHeight/Y));view.x=26;view.y=16;put()}
 let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
-use(saved?.nodes?saved:$('mine').textContent.trim()?JSON.parse($('mine').textContent):fresh());home();document.fonts?.ready.then(()=>wires());
+use(saved?.nodes?saved:$('mine').textContent.trim()?JSON.parse($('mine').textContent):fresh());
+// where you were: position, zoom, open panel, filter and tray. Kept in this browser only (not synced)
+const SEEN='recipeBoard.view';let vt;const keep=()=>{clearTimeout(vt);try{localStorage.setItem(SEEN,JSON.stringify({view,sel,only,help,tray:!$('tray').hidden}))}catch{}};
+let last=null;try{last=JSON.parse(localStorage.getItem(SEEN))}catch{}
+if(last?.view&&[last.view.x,last.view.y,last.view.z].every(Number.isFinite)&&last.view.z>0){view=last.view;if(shown(node(last.sel)))sel=last.sel;if(shown(node(last.only)))only=last.only;help=!!last.help&&!sel;if(last.tray===false)$('tt').click();if((sel||help)&&history.state?.__b)step='old';draw();put()}else home();
+addEventListener('popstate',()=>{if(step==='old')undoStep()});
+new MutationObserver(()=>{clearTimeout(vt);vt=setTimeout(keep,250)}).observe($('world'),{attributes:true,attributeFilter:['style'],childList:true});addEventListener('pagehide',keep);
+document.fonts?.ready.then(()=>wires());
 if(self.HubSync){const b=$('syncBtn');b.onclick=()=>HubSync.openPanel();if(HubSync.connected())b.textContent='☁ Sync on'}else $('syncBtn').remove();
 }</script></body></html>
