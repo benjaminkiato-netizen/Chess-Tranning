@@ -82,10 +82,12 @@ td{font-family:var(--mono)}
       <button class="pri" id="once">Shuffle once</button>
       <label class="f">How many shuffles<input id="count" type="number" min="1" max="5000000" value="100000"></label>
       <button class="pri" id="many">Shuffle</button>
+      <button id="auto" class="pri" title="Keeps shuffling until you press Stop">∞ Auto (all night)</button>
       <button id="stop" disabled>Stop</button>
       <button id="reset">Reset</button>
     </div>
     <div class="quick" id="quick"><button data-n="1000">1k</button><button data-n="10000">10k</button><button data-n="100000">100k</button><button data-n="1000000">1M</button></div>
+    <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="awake" checked style="width:auto"> Keep the screen awake while it runs (the laptop still needs to be plugged in and not set to sleep)</label>
     <div class="prog"><i id="bar"></i></div>
     <div class="hint" id="status">Ready. Changing the number of decks or what counts as a repeat starts a fresh run.</div>
   </div>
@@ -96,6 +98,13 @@ td{font-family:var(--mono)}
     <div class="stat"><span>Unique decks</span><b id="sUnique">0</b></div>
     <div class="stat rep zero" id="repBox"><span>Repeats</span><b id="sRep">0</b></div>
     <div class="stat"><span>Speed</span><b id="sSpeed">–</b></div>
+    <div class="stat"><span>Running for</span><b id="sTime">–</b></div>
+  </div>
+
+  <div class="panel">
+    <h3>All-time record</h3>
+    <div class="stats" id="life"></div>
+    <div class="row" style="margin-top:10px;align-items:center"><span class="hint">Saved in this browser and added to during every whole-deck run, even after Reset.</span><button class="sm" id="lifeReset">Clear record</button></div>
   </div>
 
   <div class="panel">
@@ -121,7 +130,8 @@ td{font-family:var(--mono)}
 // Each "shuffle" shuffles D separate 52-card decks. Every deck gets a 64-bit fingerprint (two different hashes) and is
 // looked up in a hash table of all earlier decks; the table stores which deck number it first appeared as.
 let D = 100, N = 0, decks, round = 0, count = 0, repeats = [], nRep = 0, stop = false;
-let cap, hi, lo, at, used;   // open-addressing table: fingerprint (hi, lo) -> deck number (at); slot empty when at = 0
+let cap, hi, lo, at, used, pairs = 0;
+const POOL = 20000000;       // decks kept for comparison (about 400 MB); after that new decks are checked, not stored   // open-addressing table: fingerprint (hi, lo) -> deck number (at); slot empty when at = 0
 function table(n) { cap = n; hi = new Uint32Array(n); lo = new Uint32Array(n); at = new Uint32Array(n); used = 0; }
 function grow() {
   const H = hi, L = lo, A = at; table(cap * 2);
@@ -132,7 +142,7 @@ function find(h, l) { let i = (h ^ Math.imul(l, 0x9e3779b1)) & (cap - 1); while 
 const buf = new Uint32Array(8192); let bi = buf.length;
 const r32 = () => { if (bi >= buf.length) { crypto.getRandomValues(buf); bi = 0; } return buf[bi++]; };
 const rint = n => { const lim = 4294967296 - (4294967296 % n); let x; do x = r32(); while (x >= lim); return x % n; };   // no modulo bias
-function init(d, n) { D = d; N = n; decks = new Uint8Array(52 * D); for (let i = 0; i < decks.length; i++) decks[i] = i % 52; round = 0; count = 0; repeats = []; nRep = 0; table(1 << 20); }
+function init(d, n) { D = d; N = n; decks = new Uint8Array(52 * D); for (let i = 0; i < decks.length; i++) decks[i] = i % 52; round = 0; count = 0; repeats = []; nRep = 0; pairs = 0; table(1 << 20); }
 function step() {
   round++;
   for (let d = 0; d < D; d++) {
@@ -141,15 +151,15 @@ function step() {
     const len = N > 0 ? N : 52;
     let a = 0x811c9dc5, b = 0x5bd1e995;
     for (let i = 0; i < len; i++) { const v = decks[o + i]; a = Math.imul(a ^ v, 0x01000193); b = Math.imul(b ^ (v + 101), 0x5bd1e995); b ^= b >>> 15; }
-    a >>>= 0; b >>>= 0; count++;
+    a >>>= 0; b >>>= 0; count++; pairs += used;   // this deck is compared with every stored deck
     const prev = find(a, b);
     if (prev) { nRep++; if (repeats.length < 500) repeats.push([count, prev, Array.from(decks.subarray(o, o + 52))]); }
-    else { if (used > cap * 0.6) grow(); place(a, b, count); }
+    else if (used < POOL) { if (used > cap * 0.6) grow(); place(a, b, count); }
   }
 }
 function report(done, target, t0, n0) {
   const dt = (performance.now() - t0) / 1000;
-  postMessage({ type: "stats", rounds: round, total: count, unique: count - nRep, repeats: nRep, list: repeats.slice(-50),
+  postMessage({ type: "stats", rounds: round, total: count, pairs, stored: used, full: used >= POOL, unique: count - nRep, repeats: nRep, list: repeats.slice(-50),
     last: Array.from(decks), done, target, speed: dt > 0 ? (count - n0) / dt : 0 });
 }
 onmessage = e => {
@@ -161,7 +171,7 @@ onmessage = e => {
     const chunk = () => {
       const end = performance.now() + 40;
       while (done < m.count && performance.now() < end) { step(); done++; }
-      if (performance.now() - lastPost > 120 || done >= m.count || stop) { report(done, m.count, t0, n0); lastPost = performance.now(); }
+      if (performance.now() - lastPost > 250 || done >= m.count || stop) { report(done, m.count === Infinity ? null : m.count, t0, n0); lastPost = performance.now(); }
       if (done < m.count && !stop) setTimeout(chunk, 0); else postMessage({ type: "end", done, stopped: stop });
     };
     chunk();
@@ -175,7 +185,32 @@ const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString();
 const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"], SUITS = ["♠","♥","♦","♣"];
 const card = v => { const s = Math.floor(v / 13), r = v % 13; return `<div class="c ${s === 1 || s === 2 ? "r" : ""}">${RANKS[r]}<i>${SUITS[s]}</i></div>`; };
-const MAX_DECKS = 20000000;   // memory: about 12 bytes per deck kept
+const POOL = 20000000;
+let auto = false, t0 = 0, tick = null, wake = null;
+const hms = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+async function keepAwake(on) {
+  try { if (on && $("awake").checked && navigator.wakeLock) { wake = await navigator.wakeLock.request("screen"); } else if (!on && wake) { await wake.release(); wake = null; } } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (running && document.visibilityState === "visible") keepAwake(true); });   // the lock drops when the tab is hidden
+/* all-time record: added to as decks are shuffled */
+const LKEY = "shuffle.lifetime";
+let life = (() => { try { return JSON.parse(localStorage.getItem(LKEY)) || null; } catch (e) { return null; } })() || { decks: 0, pairs: 0, repeats: 0, ms: 0 };
+let base = { decks: 0, pairs: 0, repeats: 0 };   // what this run had already added
+function addLife(m) {
+  if (!m || settings().top) return;   // only whole-deck runs count toward the record
+  life.decks += m.total - base.decks; life.pairs += m.pairs - base.pairs; life.repeats += m.repeats - base.repeats;
+  base = { decks: m.total, pairs: m.pairs, repeats: m.repeats };
+  try { localStorage.setItem(LKEY, JSON.stringify(life)); } catch (e) {}
+}
+const big = n => n >= 1e15 ? n.toExponential(2).replace("e+", " × 10^") : fmt(n);
+function showLife() {
+  $("life").innerHTML = `<div class="stat"><span>Decks shuffled</span><b>${big(life.decks)}</b></div>
+    <div class="stat"><span>Pairs compared</span><b>${big(life.pairs)}</b></div>
+    <div class="stat rep ${life.repeats ? "" : "zero"}"><span>Whole-deck repeats</span><b>${fmt(life.repeats)}</b></div>
+    <div class="stat"><span>Time shuffling</span><b>${hms(life.ms)}</b></div>`;
+}
+$("lifeReset").onclick = () => { if (confirm("Clear the all-time record?")) { life = { decks: 0, pairs: 0, repeats: 0, ms: 0 }; base = { decks: S.total || 0, pairs: S.pairs || 0, repeats: S.repeats || 0 }; try { localStorage.removeItem(LKEY); } catch (e) {} showLife(); } };
+showLife();
 
 const w = new Worker(URL.createObjectURL(new Blob([$("workerSrc").textContent], { type: "text/javascript" })));
 let running = false, S = { total: 0 };
@@ -185,20 +220,23 @@ function settings() {
   const top = $("mode").value === "top" ? Math.max(1, Math.min(52, Math.floor(+$("topN").value || 1))) : 0;
   return { decks, top };
 }
-function restart() { const s = settings(); $("decks").value = s.decks; if (s.top) $("topN").value = s.top; w.postMessage({ type: "init", decks: s.decks, topN: s.top }); math(0); }
+function restart() { base = { decks: 0, pairs: 0, repeats: 0 }; const s = settings(); $("decks").value = s.decks; if (s.top) $("topN").value = s.top; w.postMessage({ type: "init", decks: s.decks, topN: s.top }); math(0); }
 ["decks", "topN"].forEach(id => $(id).addEventListener("change", () => { if (!running) restart(); }));
 $("mode").onchange = () => { $("topWrap").style.display = $("mode").value === "top" ? "" : "none"; if (!running) restart(); };
 
 function run(n) {
   if (running) return;
-  n = Math.max(1, Math.floor(n));
+  auto = n === Infinity; if (!auto) n = Math.max(1, Math.floor(n));
   const per = settings().decks;
-  if (S.total + n * per > MAX_DECKS) { n = Math.floor((MAX_DECKS - S.total) / per); if (n <= 0) { $("status").textContent = `Limit of ${fmt(MAX_DECKS)} decks per run reached (memory). Press Reset to start again.`; return; } }
-  running = true; ["once", "many", "reset", "decks", "mode", "topN"].forEach(id => $(id).disabled = true); $("stop").disabled = false;
-  $("status").textContent = `Shuffling ${fmt(n)} × ${per} deck${per > 1 ? "s" : ""}…`;
+  running = true; ["once", "many", "auto", "reset", "decks", "mode", "topN"].forEach(id => $(id).disabled = true); $("stop").disabled = false;
+  $("status").textContent = auto ? "Auto-shuffling until you press Stop…" : `Shuffling ${fmt(n)} × ${per} deck${per > 1 ? "s" : ""}…`;
+  t0 = performance.now(); let lastT = t0;
+  tick = setInterval(() => { const now = performance.now(); if (!settings().top) life.ms += now - lastT; lastT = now; $("sTime").textContent = hms(now - t0); showLife(); }, 1000);
+  if (n > 1) keepAwake(true);
   w.postMessage({ type: "run", count: n });
 }
 $("once").onclick = () => run(1);
+$("auto").onclick = () => run(Infinity);
 $("many").onclick = () => run(+$("count").value || 1);
 $("quick").onclick = e => { const b = e.target.closest("button"); if (b) { $("count").value = b.dataset.n; } };
 $("stop").onclick = () => w.postMessage({ type: "stop" });
@@ -211,12 +249,15 @@ w.onmessage = e => {
     $("sRounds").textContent = fmt(m.rounds); $("sTotal").textContent = fmt(m.total); $("sUnique").textContent = fmt(m.unique); $("sRep").textContent = fmt(m.repeats);
     $("repBox").classList.toggle("zero", m.repeats === 0);
     $("sSpeed").textContent = m.speed ? fmt(m.speed) + "/s" : "–";
-    $("bar").style.width = m.target ? (100 * m.done / m.target) + "%" : "0";
+    $("bar").style.width = m.target === null ? "100%" : m.target ? (100 * m.done / m.target) + "%" : "0";
+    if (auto) $("status").textContent = `Auto-shuffling… ${fmt(m.done)} shuffles this run.${m.full ? ` Memory is full at ${fmt(m.stored)} stored decks: every new deck is still compared with all of them.` : ""}`;
+    addLife(m);
     showDeck();
-    reps(m); math(m.total);
+    reps(m); math(m.total, m.pairs);
   }
   if (m.type === "end") {
-    running = false; ["once", "many", "reset", "decks", "mode", "topN"].forEach(id => $(id).disabled = false); $("stop").disabled = true;
+    running = false; ["once", "many", "auto", "reset", "decks", "mode", "topN"].forEach(id => $(id).disabled = false); $("stop").disabled = true;
+    clearInterval(tick); keepAwake(false); addLife(S); showLife(); auto = false;
     $("status").textContent = `${m.stopped ? "Stopped after" : "Done:"} ${fmt(m.done)} shuffle${m.done === 1 ? "" : "s"} (${fmt(m.done * settings().decks)} decks). ${S.repeats ? `${fmt(S.repeats)} repeat${S.repeats === 1 ? "" : "s"} so far.` : "Still no repeats."}`;
   }
 };
@@ -243,20 +284,22 @@ function reps(m) {
 // log10 of n!, exact enough via a sum for n up to 5200
 const lf = (() => { const c = [0]; return n => { for (let i = c.length; i <= n; i++) c[i] = c[i - 1] + Math.log10(i); return c[n]; }; })();
 let cacheKey = "", cacheLog = 0;
-function math(n) {
+function math(n, pairs) {
   const s = settings(), len = s.top || 52, k = String(len);
   if (k !== cacheKey) { cacheKey = k; cacheLog = lf(52) - lf(52 - len); }
   const L = cacheLog, sci = l => { const e = Math.floor(l), m = Math.pow(10, l - e); return l < 15 ? fmt(Math.pow(10, l)) : `${m.toFixed(2)} × 10^${e}`; };
   // chance of at least one repeat after n shuffles ≈ 1 − e^(−n(n−1)/2M); expected repeats ≈ n(n−1)/2M
-  const lx = n > 1 ? Math.log10(n) + Math.log10(n - 1) - Math.log10(2) - L : -Infinity;
+  const P = pairs != null ? pairs : n * (n - 1) / 2;
+  const lx = P > 0 ? Math.log10(P) - L : -Infinity;
   const exp = Math.pow(10, lx), chance = lx > -15 ? 1 - Math.exp(-exp) : exp;
   const chanceTxt = n < 2 ? "–" : chance >= 0.9999 ? "practically 100%" : chance > 1e-6 ? (chance * 100).toPrecision(3) + "%" : `about 1 in ${sci(-lx)}`;
   const half = 0.5 * Math.log10(2 * Math.LN2) + L / 2;      // shuffles for a 50% chance of a repeat
   const what = s.top ? `the first ${len} card${len > 1 ? "s" : ""} of a deck` : `one 52-card deck`;
   $("math").innerHTML = `
     <p>Different possible orders for ${what}:</p><p class="big">${sci(L)}</p>
-    <p>Chance that any two of your ${fmt(n)} decks match so far: <b>${chanceTxt}</b>${n > 1 && L < 15 ? ` · expected repeats about <b>${fmt(n - Math.pow(10, L) * (1 - Math.exp(-n / Math.pow(10, L))))}</b>` : ""}</p>
+    <p>Pairs of decks compared: <b>${big(P)}</b>. Chance that any of them should have matched: <b>${chanceTxt}</b>${n > 1 && L < 15 ? ` · expected repeats about <b>${fmt(n - Math.pow(10, L) * (1 - Math.exp(-n / Math.pow(10, L))))}</b>` : ""}</p>
     <p>Decks needed for a 50/50 chance of even one repeat: <b>${sci(half)}</b>${half > 9 ? `. At ${fmt(S.speed || 1000000)} decks a second that's about <b>${sci(half - Math.log10((S.speed || 1000000) * 31557600))}</b> years.` : "."}</p>
+    ${S.full ? `<p class="hint">Memory holds ${fmt(POOL)} decks. Past that, new decks are still checked against all of those, which is why the pairs keep climbing.</p>` : ""}
     ${s.top ? "" : `<p class="hint">For scale: 52! ≈ 8.07 × 10^67, more than the number of atoms on Earth (about 10^50). Try “Only the first N cards” with N = 3 or 4 to watch repeats show up and match the maths.</p>`}`;
 }
 restart();
