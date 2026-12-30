@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="pagetheme.js?v=5"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shuffle Lab · Ben's Practice Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Shuffle Lab: shuffle a shoe of 1–100 decks, over and over, and check every shuffle against all earlier ones.
+   Shuffling runs in a Web Worker (Fisher–Yates with crypto random numbers) so the page stays responsive. */
+:root{
+  --bg:#0b0d10; --panel:#13171c; --panel2:#181d23; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
+  --sh:#f472b6; --ok:#22c55e; --red:#ef4444;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding:28px max(16px,env(safe-area-inset-left,0px)) 64px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.homelink{color:var(--muted);text-decoration:none;font-weight:600}
+.homelink:hover{color:var(--fg)}
+h1{font-family:var(--display);font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;max-width:760px}
+h3{font-family:var(--display);font-size:20px;margin:0 0 10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted);font-weight:600}
+input,select{font:16px var(--mono);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:150px}
+select{font-family:var(--body);width:auto}
+input:focus,select:focus{outline:none;border-color:var(--sh)}
+button{font:600 15px var(--body);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer}
+button:hover{border-color:#3a434f}
+button.pri{color:#2a0717;background:var(--sh);border-color:var(--sh)}
+button:disabled{opacity:.4;cursor:default}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{padding:6px 10px;font-size:13px;border-radius:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font:700 clamp(24px,3.4vw,34px)/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stat.rep b{color:var(--sh)}
+.stat.rep.zero b{color:var(--ok)}
+.prog{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--sh);transition:width .15s}
+.hint{color:var(--muted);font-size:13px}
+.cards{display:flex;flex-wrap:wrap;gap:4px}
+.c{width:38px;height:52px;border-radius:6px;background:#f8f5ef;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 14px/1 var(--body);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.c i{font-style:normal;font-size:16px;margin-top:2px}
+.c.r{color:#c81e3c}
+.more{align-self:center;color:var(--muted);font-size:13px;margin-left:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+td{font-family:var(--mono)}
+.math p{margin:6px 0}
+.math b{font-family:var(--mono);color:var(--sh)}
+.big{font:700 15px var(--mono);word-break:break-all;color:#fbcfe8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><a class="homelink" href="index.html">← Home</a></div>
+  <div>
+    <h1>Shuffle Lab</h1>
+    <p class="sub">People say every properly shuffled deck is an order that has probably never existed before. Test it: shuffle as many times as you like, and every shuffle is checked against all the shuffles before it.</p>
+  </div>
+
+  <div class="panel" style="display:flex;flex-direction:column;gap:14px">
+    <div class="row">
+      <label class="f">Decks in the shoe<input id="decks" type="number" min="1" max="100" value="100"></label>
+      <label class="f">What counts as a repeat
+        <select id="mode"><option value="all">The whole order of every card</option><option value="top">Only the first N cards</option></select></label>
+      <label class="f" id="topWrap" style="display:none">N (first cards)<input id="topN" type="number" min="1" value="5"></label>
+    </div>
+    <div class="row">
+      <button class="pri" id="once">Shuffle once</button>
+      <label class="f">How many shuffles<input id="count" type="number" min="1" max="5000000" value="100000"></label>
+      <button class="pri" id="many">Shuffle</button>
+      <button id="stop" disabled>Stop</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="quick" id="quick"><button data-n="1000">1k</button><button data-n="10000">10k</button><button data-n="100000">100k</button><button data-n="1000000">1M</button></div>
+    <div class="prog"><i id="bar"></i></div>
+    <div class="hint" id="status">Ready. Changing the number of decks or what counts as a repeat starts a fresh run.</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span>Shuffles</span><b id="sTotal">0</b></div>
+    <div class="stat"><span>Unique orders</span><b id="sUnique">0</b></div>
+    <div class="stat rep zero" id="repBox"><span>Repeats</span><b id="sRep">0</b></div>
+    <div class="stat"><span>Speed</span><b id="sSpeed">–</b></div>
+  </div>
+
+  <div class="panel">
+    <h3>Last shuffle</h3>
+    <div class="cards" id="last"><span class="hint">Press Shuffle.</span></div>
+  </div>
+
+  <div class="panel math">
+    <h3>The maths</h3>
+    <div id="math"></div>
+  </div>
+
+  <div class="panel">
+    <h3>Repeats found</h3>
+    <div id="reps"><span class="hint">None yet.</span></div>
+  </div>
+</div>
+
+<!-- the worker: shuffles and checks. Each shuffle's order is turned into a 53-bit fingerprint (two different hashes
+     combined); a repeat is a fingerprint seen before. Two different orders sharing a fingerprint is about a 1 in 10^11
+     event at a million shuffles, so in practice a match means the same order. -->
+<script id="workerSrc" type="text/js-worker">
+let D = 100, N = 0, deck, seen = new Map(), total = 0, repeats = [], stop = false;
+const buf = new Uint32Array(4096); let bi = buf.length;
+const r32 = () => { if (bi >= buf.length) { crypto.getRandomValues(buf); bi = 0; } return buf[bi++]; };
+// unbiased number from 0 to n-1 (rejection sampling, no modulo bias)
+const rint = n => { const lim = 4294967296 - (4294967296 % n); let x; do x = r32(); while (x >= lim); return x % n; };
+function init(d, n) { D = d; N = n; deck = new Uint8Array(52 * D); for (let i = 0; i < deck.length; i++) deck[i] = i % 52; seen = new Map(); total = 0; repeats = []; }
+function shuffle() { for (let i = deck.length - 1; i > 0; i--) { const j = rint(i + 1), t = deck[i]; deck[i] = deck[j]; deck[j] = t; } }
+function key() {
+  const len = N > 0 ? Math.min(N, deck.length) : deck.length;
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < len; i++) { const v = deck[i]; a = Math.imul(a ^ v, 0x01000193); b = Math.imul(b ^ (v + 101), 0x5bd1e995); b ^= b >>> 15; }
+  return (a >>> 0) * 2097152 + ((b >>> 0) & 0x1fffff);
+}
+function step() {
+  shuffle(); total++;
+  const k = key(), prev = seen.get(k);
+  if (prev !== undefined) { if (repeats.length < 500) repeats.push([total, prev, Array.from(deck.subarray(0, Math.min(N > 0 ? N : 52, 52)))]); }
+  else seen.set(k, total);
+}
+function report(done, target, t0, n0) {
+  const dt = (performance.now() - t0) / 1000;
+  postMessage({ type: "stats", total, unique: seen.size, repeats: total - seen.size, list: repeats.slice(-50), nRep: repeats.length,
+    last: Array.from(deck.subarray(0, 52)), done, target, speed: dt > 0 ? (total - n0) / dt : 0 });
+}
+onmessage = e => {
+  const m = e.data;
+  if (m.type === "init") { init(m.decks, m.topN); report(0, 0, performance.now(), 0); }
+  if (m.type === "stop") stop = true;
+  if (m.type === "run") {
+    stop = false; const t0 = performance.now(), n0 = total; let done = 0, lastPost = t0;
+    const chunk = () => {
+      const end = performance.now() + 40;
+      while (done < m.count && performance.now() < end) { step(); done++; }
+      if (performance.now() - lastPost > 120 || done >= m.count || stop) { report(done, m.count, t0, n0); lastPost = performance.now(); }
+      if (done < m.count && !stop) setTimeout(chunk, 0); else postMessage({ type: "end", done, stopped: stop });
+    };
+    chunk();
+  }
+};
+</script>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString();
+const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"], SUITS = ["♠","♥","♦","♣"];
+const card = v => { const s = Math.floor(v / 13), r = v % 13; return `<div class="c ${s === 1 || s === 2 ? "r" : ""}">${RANKS[r]}<i>${SUITS[s]}</i></div>`; };
+const MAX_TOTAL = 5000000;
+
+const w = new Worker(URL.createObjectURL(new Blob([$("workerSrc").textContent], { type: "text/javascript" })));
+let running = false, S = { total: 0 };
+
+function settings() {
+  const decks = Math.max(1, Math.min(100, Math.floor(+$("decks").value || 1)));
+  const top = $("mode").value === "top" ? Math.max(1, Math.min(52 * decks, Math.floor(+$("topN").value || 1))) : 0;
+  return { decks, top };
+}
+function restart() { const s = settings(); $("decks").value = s.decks; if (s.top) $("topN").value = s.top; w.postMessage({ type: "init", decks: s.decks, topN: s.top }); math(0); }
+["decks", "topN"].forEach(id => $(id).addEventListener("change", () => { if (!running) restart(); }));
+$("mode").onchange = () => { $("topWrap").style.display = $("mode").value === "top" ? "" : "none"; if (!running) restart(); };
+
+function run(n) {
+  if (running) return;
+  n = Math.max(1, Math.floor(n));
+  if (S.total + n > MAX_TOTAL) { n = MAX_TOTAL - S.total; if (n <= 0) { $("status").textContent = `Limit of ${fmt(MAX_TOTAL)} shuffles per run reached (memory). Press Reset to start again.`; return; } }
+  running = true; ["once", "many", "reset", "decks", "mode", "topN"].forEach(id => $(id).disabled = true); $("stop").disabled = false;
+  $("status").textContent = `Shuffling ${fmt(n)}…`;
+  w.postMessage({ type: "run", count: n });
+}
+$("once").onclick = () => run(1);
+$("many").onclick = () => run(+$("count").value || 1);
+$("quick").onclick = e => { const b = e.target.closest("button"); if (b) { $("count").value = b.dataset.n; } };
+$("stop").onclick = () => w.postMessage({ type: "stop" });
+$("reset").onclick = restart;
+
+w.onmessage = e => {
+  const m = e.data;
+  if (m.type === "stats") {
+    S = m;
+    $("sTotal").textContent = fmt(m.total); $("sUnique").textContent = fmt(m.unique); $("sRep").textContent = fmt(m.repeats);
+    $("repBox").classList.toggle("zero", m.repeats === 0);
+    $("sSpeed").textContent = m.speed ? fmt(m.speed) + "/s" : "–";
+    $("bar").style.width = m.target ? (100 * m.done / m.target) + "%" : "0";
+    const s = settings();
+    $("last").innerHTML = m.total ? m.last.map(card).join("") + (s.decks > 1 ? `<span class="more">first 52 of ${fmt(52 * s.decks)} cards</span>` : "") : `<span class="hint">Press Shuffle.</span>`;
+    reps(m); math(m.total);
+  }
+  if (m.type === "end") {
+    running = false; ["once", "many", "reset", "decks", "mode", "topN"].forEach(id => $(id).disabled = false); $("stop").disabled = true;
+    $("status").textContent = `${m.stopped ? "Stopped after" : "Done:"} ${fmt(m.done)} shuffle${m.done === 1 ? "" : "s"}. ${S.repeats ? `${fmt(S.repeats)} repeat${S.repeats === 1 ? "" : "s"} so far.` : "Still no repeats."}`;
+  }
+};
+function reps(m) {
+  const s = settings();
+  if (!m.repeats) { $("reps").innerHTML = `<span class="hint">None yet${m.total ? ` after ${fmt(m.total)} shuffles` : ""}.</span>`; return; }
+  const what = s.top ? `first ${s.top} card${s.top > 1 ? "s" : ""}` : (s.decks > 1 ? "first 52 cards shown" : "order");
+  $("reps").innerHTML = `<table><tr><th>Shuffle #</th><th>Same as shuffle #</th><th>${what}</th></tr>${m.list.slice().reverse().map(([a, b, cards]) =>
+    `<tr><td>${fmt(a)}</td><td>${fmt(b)}</td><td><div class="cards" style="gap:2px">${cards.slice(0, 13).map(card).join("")}${cards.length > 13 ? `<span class="more">+${cards.length - 13}</span>` : ""}</div></td></tr>`).join("")}</table>
+    ${m.repeats > m.list.length ? `<p class="hint">Showing the latest ${m.list.length} of ${fmt(m.repeats)}.</p>` : ""}`;
+}
+
+/* ---------- the maths: how many different orders, and the chance of any repeat (the birthday problem) ---------- */
+// log10 of n!, exact enough via a sum for n up to 5200
+const lf = (() => { const c = [0]; return n => { for (let i = c.length; i <= n; i++) c[i] = c[i - 1] + Math.log10(i); return c[n]; }; })();
+// log10 of the number of different sequences of the first N cards from a shoe of D decks (52 kinds, at most D of each):
+// N! × [x^N] (sum_{k<=D} x^k/k!)^52, done with logs to avoid overflow
+function log10Sequences(N, D) {
+  if (N <= D) return N * Math.log10(52);                    // every card can be any of the 52
+  let p = [0];                                               // log10 coefficients of the running product, -Infinity = 0
+  const term = []; for (let k = 0; k <= Math.min(D, N); k++) term.push(-lf(k));
+  const add = (a, b) => a === -Infinity ? b : b === -Infinity ? a : Math.max(a, b) + Math.log10(1 + Math.pow(10, -Math.abs(a - b)));
+  for (let s = 0; s < 52; s++) {
+    const q = new Array(Math.min(p.length + term.length - 1, N + 1)).fill(-Infinity);
+    for (let i = 0; i < p.length; i++) if (p[i] !== -Infinity) for (let k = 0; k < term.length && i + k <= N; k++) q[i + k] = add(q[i + k], p[i] + term[k]);
+    p = q;
+  }
+  return lf(N) + (p[N] ?? -Infinity);
+}
+let cacheKey = "", cacheLog = 0;
+function math(n) {
+  const s = settings(), len = s.top || 52 * s.decks, k = s.decks + "|" + len;
+  if (k !== cacheKey) { cacheKey = k; cacheLog = len === 52 * s.decks ? lf(52 * s.decks) - 52 * lf(s.decks) : log10Sequences(len, s.decks); }
+  const L = cacheLog, sci = l => { const e = Math.floor(l), m = Math.pow(10, l - e); return l < 15 ? fmt(Math.pow(10, l)) : `${m.toFixed(2)} × 10^${e}`; };
+  // chance of at least one repeat after n shuffles ≈ 1 − e^(−n(n−1)/2M); expected repeats ≈ n(n−1)/2M
+  const lx = n > 1 ? Math.log10(n) + Math.log10(n - 1) - Math.log10(2) - L : -Infinity;
+  const exp = Math.pow(10, lx), chance = lx > -15 ? 1 - Math.exp(-exp) : exp;
+  const chanceTxt = n < 2 ? "–" : chance >= 0.9999 ? "practically 100%" : chance > 1e-6 ? (chance * 100).toPrecision(3) + "%" : `about 1 in ${sci(-lx)}`;
+  const half = 0.5 * Math.log10(2 * Math.LN2) + L / 2;      // shuffles for a 50% chance of a repeat
+  const what = s.top ? `the first ${fmt(len)} card${len > 1 ? "s" : ""} of a ${s.decks}-deck shoe` : `a shoe of ${s.decks} deck${s.decks > 1 ? "s" : ""} (${fmt(len)} cards)`;
+  $("math").innerHTML = `
+    <p>Different possible orders for ${what}:</p><p class="big">${sci(L)}</p>
+    <p>Chance that any two of your ${fmt(n)} shuffles match so far: <b>${chanceTxt}</b>${n > 1 && L < 15 ? ` · expected repeats about <b>${fmt(n - Math.pow(10, L) * (1 - Math.exp(-n / Math.pow(10, L))))}</b>` : ""}</p>
+    <p>Shuffles needed for a 50/50 chance of even one repeat: <b>${sci(half)}</b>${half > 9 ? `. At ${fmt(S.speed || 100000)} shuffles a second that's about <b>${sci(half - Math.log10((S.speed || 100000) * 31557600))}</b> years.` : "."}</p>
+    ${s.top ? "" : `<p class="hint">For scale: one deck already has 52! ≈ 8.07 × 10^67 orders, more than the number of atoms on Earth (about 10^50). Try “Only the first N cards” with N = 3 or 4 to watch repeats show up and match the maths.</p>`}`;
+}
+restart();
+})();
+</script>
+</body>
+</html>

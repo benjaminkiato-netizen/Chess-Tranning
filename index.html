@@ -12,7 +12,7 @@
 /* Layout: centered greeting, equal doors (Trading | Chess | Library | Countdown | Habits) that stack on phones. Dark to match the apps. */
 :root{
   --bg:#0b0d10; --panel:#13171c; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
-  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8; --hb:#39d353; --ar:#fb923c;
+  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8; --hb:#39d353; --ar:#fb923c; --sh:#f472b6;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -38,6 +38,11 @@ a.door.lib:hover,a.door.lib:focus-visible{border-color:var(--lib)}
 a.door.cd:hover,a.door.cd:focus-visible{border-color:var(--cd)}
 a.door.hb:hover,a.door.hb:focus-visible{border-color:var(--hb)}
 a.door.ar:hover,a.door.ar:focus-visible{border-color:var(--ar)}
+a.door.sh:hover,a.door.sh:focus-visible{border-color:var(--sh)}
+.sh .go{color:var(--sh)}
+.sh .art{background:#16080f;border:1px solid var(--line);position:relative}
+.sh .art span{position:absolute;width:52px;height:72px;border-radius:7px;background:#f8f5ef;color:#111;font:700 20px/1 var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.5);left:50%;top:50%}
+.sh .art span.r{color:#c81e3c}
 .ar .go{color:var(--ar)}
 .ar .art{background:#140c06;border:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px}
 .ar .art i{display:block;border-radius:6px;background:#22150b;border:1px solid #3a2412;position:relative}
@@ -131,6 +136,12 @@ h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
       <div><h2>LLM Arena</h2><p>Games your local models make, side by side and rated.</p></div>
       <div class="stat" id="arStat"></div>
       <span class="go">Open arena →</span>
+    </a>
+
+    <a class="door sh" href="shuffle.html">
+      <div class="art" aria-hidden="true"><span style="transform:translate(-95%,-50%) rotate(-14deg)">A<small>♠</small></span><span class="r" style="transform:translate(-50%,-55%)">K<small>♥</small></span><span class="r" style="transform:translate(-5%,-50%) rotate(14deg)">7<small>♦</small></span></div>
+      <div><h2>Shuffle Lab</h2><p>Shuffle up to 100 decks millions of times and hunt for a repeat.</p></div>
+      <span class="go">Open shuffle lab →</span>
     </a>
   </div>
 </div>
