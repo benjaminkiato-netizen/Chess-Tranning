@@ -12,7 +12,7 @@
 /* Layout: centered greeting, equal doors (Trading | Chess | Library | Countdown | Habits) that stack on phones. Dark to match the apps. */
 :root{
   --bg:#0b0d10; --panel:#13171c; --line:#262d36; --fg:#e6e9ee; --muted:#8b95a3;
-  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8; --hb:#39d353; --ar:#fb923c; --sh:#f472b6;
+  --trade:#22c55e; --trade-red:#ef4444; --chess:#eed5a4; --chess-dark:#355a31; --lib:#a78bfa; --cd:#38bdf8; --hb:#39d353; --ar:#fb923c; --sh:#f472b6; --lo:#e8b04a;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -39,6 +39,10 @@ a.door.cd:hover,a.door.cd:focus-visible{border-color:var(--cd)}
 a.door.hb:hover,a.door.hb:focus-visible{border-color:var(--hb)}
 a.door.ar:hover,a.door.ar:focus-visible{border-color:var(--ar)}
 a.door.sh:hover,a.door.sh:focus-visible{border-color:var(--sh)}
+a.door.lo:hover,a.door.lo:focus-visible{border-color:var(--lo)}
+.lo .go{color:var(--lo)}
+.lo .art{background:#0c0a12;border:1px solid var(--line)}
+.lo .art svg{width:100%;height:100%}
 .sh .go{color:var(--sh)}
 .sh .art{background:#16080f;border:1px solid var(--line);position:relative}
 .sh .art span{position:absolute;width:52px;height:72px;border-radius:7px;background:#f8f5ef;color:#111;font:700 20px/1 var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.5);left:50%;top:50%}
@@ -143,6 +147,18 @@ h2{font-family:var(--display);font-size:28px;margin:0;line-height:1.1}
       <div><h2>Shuffle Lab</h2><p>Shuffle 100 separate decks at a time, millions of times, and hunt for a repeat.</p></div>
       <span class="go">Open shuffle lab →</span>
     </a>
+
+    <a class="door lo" href="recipes.html">
+      <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 300 150" preserveAspectRatio="xMidYMid meet">
+          <g fill="none" stroke-width="2.5"><path d="M86 34C112 34 104 62 122 62" stroke="#8a6242"/><path d="M86 75C104 75 104 64 122 62" stroke="#8a6242"/><path d="M86 116C104 116 104 106 122 106" stroke="#8a6242"/><path d="M182 62C200 62 198 84 214 84" stroke="#4c7f8c"/><path d="M182 106C200 106 198 86 214 84" stroke="#4f8a56"/></g>
+          <g><rect x="26" y="23" width="60" height="22" rx="4" fill="#8a6242"/><rect x="26" y="64" width="60" height="22" rx="4" fill="#8a6242"/><rect x="26" y="105" width="60" height="22" rx="4" fill="#8a6242"/><rect x="122" y="51" width="60" height="22" rx="4" fill="#4c7f8c"/><rect x="122" y="95" width="60" height="22" rx="4" fill="#4f8a56"/><rect x="214" y="73" width="60" height="22" rx="4" fill="#e8b04a"/></g>
+        </svg>
+      </div>
+      <div><h2>Long Orbit</h2><p>Recipe board for the game: what every part, ship and station is made from.</p></div>
+      <div class="stat" id="loStat"></div>
+      <span class="go">Open recipes →</span>
+    </a>
   </div>
 </div>
 
@@ -233,6 +249,14 @@ document.getElementById("greet").textContent = (h<12?"Good morning, Ben.":h<18?"
   try { const a = JSON.parse(localStorage.getItem("arena.summary") || "null");
     document.getElementById("arStat").innerHTML = a && a.games ? `<span>Games <b>${a.games}</b></span><span>Models <b>${a.models}</b></span>${a.top ? `<span>Top <b>${String(a.top.model).replace(/[<&>]/g, "")} · ${a.top.avg.toFixed(1)}</b></span>` : ""}` : `<span>No games yet</span>`; } catch (e) {}
   document.getElementById("hbStat").innerHTML = H.length ? `<span>Today <b>${n}/${H.length}</b></span>` : `<span>No habits yet</span>`;
+})();
+
+// Long Orbit card: how many things have a recipe
+(function(){
+  let B = null; try{ B = JSON.parse(localStorage.getItem("recipes.board")); }catch(e){}
+  if(!B || !B.nodes) return;
+  const made = new Set((B.links || []).filter(l => !String(l[0]).startsWith("p:") && l[3] !== 1).map(l => l[1])).size;
+  document.getElementById("loStat").innerHTML = `<span>Recipes <b>${made}/${B.nodes.filter(n => n.k !== "raw" && n.k !== "place").length}</b></span>`;
 })();
 
 // Countdown card: the goal with the nearest deadline, in days left
